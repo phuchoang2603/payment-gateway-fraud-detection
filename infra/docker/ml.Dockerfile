@@ -1,10 +1,10 @@
-FROM ghcr.io/astral-sh/uv:0.13.1 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.7 AS uv
 
-FROM python:3.12.15-slim-bookworm AS jars
+FROM python:3.12.16-slim-bookworm AS jars
 COPY src/data-pipeline/feast/fraud_feast/spark_jars.py src/data-pipeline/feast/fraud_feast/spark_jars.json /runtime/
 RUN python /runtime/spark_jars.py /jars
 
-FROM nvidia/cuda:12.6.3-runtime-ubuntu24.04 AS base
+FROM nvidia/cuda:12.9.2-runtime-ubuntu24.04 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3.12 python3.12-venv openjdk-17-jre-headless procps tini \
     && rm -rf /var/lib/apt/lists/*
