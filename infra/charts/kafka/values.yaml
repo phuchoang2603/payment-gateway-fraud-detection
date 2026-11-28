@@ -4,7 +4,7 @@ global:
     ghcr.io/phuchoang2603/payment-gateway-fraud-detection/connect-debezium: dev
 kafka:
   clusterName: payment-gateway-kafka
-  version: 4.3.1
+  version: 4.3.2
   metadataVersion: 4.3-IV0
   replicas: 1
   replicationFactor: 1
