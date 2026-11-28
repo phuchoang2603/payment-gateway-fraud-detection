@@ -6,7 +6,7 @@
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <flink.version>2.2.1</flink.version>
+    <flink.version>2.3.0</flink.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -47,7 +47,7 @@
     <dependency>
       <groupId>org.apache.flink</groupId>
       <artifactId>flink-connector-kafka</artifactId>
-      <version>5.0.0-2.2</version>
+      <version>5.1.0-2.3</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
@@ -199,12 +199,6 @@
                 </relocation>
               </relocations>
               <filters>
-                <filter>
-                  <artifact>org.apache.flink:flink-connector-kafka</artifact>
-                  <excludes>
-                    <exclude>org/apache/flink/connector/kafka/source/enumerator/KafkaSourceEnumerator*.class</exclude>
-                  </excludes>
-                </filter>
                 <filter>
                   <artifact>*:*</artifact>
                   <excludes>

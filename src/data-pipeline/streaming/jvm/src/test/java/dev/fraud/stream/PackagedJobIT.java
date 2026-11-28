@@ -88,7 +88,7 @@ class PackagedJobIT {
       }
       Path root = Path.of(".").toAbsolutePath();
       try (GenericContainer<?> flink =
-          new GenericContainer<>(DockerImageName.parse("flink:2.2.1-java17"))) {
+          new GenericContainer<>(DockerImageName.parse("flink:2.3.0-java17"))) {
         flink
             .withNetwork(network)
             .withEnv("KAFKA_BROKERS", "kafka:19092")
