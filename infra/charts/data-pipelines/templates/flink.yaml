@@ -51,7 +51,7 @@ metadata:
 spec:
   image: {{ include "data-pipelines.image" (dict "image" .Values.images.streaming "global" $.Values.global) | quote }}
   imagePullPolicy: {{ .Values.images.streaming.pullPolicy }}
-  flinkVersion: v2_2
+  flinkVersion: v2_3
   serviceAccount: fraud-streaming
   flinkConfiguration:
     taskmanager.numberOfTaskSlots: '1'
@@ -110,7 +110,7 @@ spec:
           env:
             {{- if eq .Values.config.S3_ENDPOINT "https://storage.googleapis.com" }}
             - name: ENABLE_BUILT_IN_PLUGINS
-              value: flink-s3-fs-hadoop-2.2.1.jar
+              value: flink-s3-fs-hadoop-2.3.0.jar
             {{- end }}
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
