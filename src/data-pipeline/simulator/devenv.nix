@@ -1,4 +1,4 @@
 { pkgs, ... }:
 {
-  languages.python.package = pkgs.python314;
+  languages.python.package = pkgs.python315;
 }
