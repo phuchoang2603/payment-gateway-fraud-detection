@@ -271,7 +271,7 @@ langfuse:
       telemetryEnabled: false
       signUpDisabled: true
     image:
-      tag: "4.72.0"
+      tag: "4.88.0"
       pullPolicy: IfNotPresent
     podSecurityContext:
       runAsNonRoot: true
