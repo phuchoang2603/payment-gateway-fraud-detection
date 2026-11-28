@@ -1,1 +1,2 @@
 infra/charts/ml-training/files/** linguist-generated=true
+infra/charts/*/charts/*.tgz linguist-generated=true
