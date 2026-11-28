@@ -29,7 +29,7 @@ The simulator continues the historical entity world: it rebuilds the world from 
 
 ### Flink processing
 
-- Flink 2.2.1 with Java 17 on the platform's Flink operator, Kubernetes HA, checkpoints and savepoints in object storage under `runs/payment-gateway/flink/`.
+- Flink 2.3.0 with Java 17 on the platform's Flink operator, Kubernetes HA, checkpoints and savepoints in object storage under `runs/payment-gateway/flink/`.
 - Parallelism one; each manager requests one CPU, the TaskManager 2 GiB.
 - Each epoch has its own feature journal topic and state; a state layout change starts a fresh epoch instead of restoring incompatible state.
 - Per-record data errors go to `fraud.feature-rejects.v1.<epoch>`. This is the real-time triage path, not the durable copy: Bronze Kafka mode independently keeps every raw delivery, in `bronze.rejected_records` or the Bronze tables.
