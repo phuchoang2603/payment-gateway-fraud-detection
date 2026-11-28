@@ -247,7 +247,7 @@ langfuseStores:
       limits: {memory: 256Mi}
   redis:
     name: langfuse-redis
-    image: quay.io/opstree/redis:v7.2.16
+    image: quay.io/opstree/redis:v8.10.1
     maxmemory: 200mb
     resources:
       requests: {cpu: 50m}
