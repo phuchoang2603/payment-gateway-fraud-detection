@@ -60,7 +60,7 @@ embedding:
 database:
   name: rag-pgvector
   dbname: rag
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.3-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
   size: 2Gi
   nodeSelector: {}
   writerPasswordKey: RAG_DB_WRITER_PASSWORD

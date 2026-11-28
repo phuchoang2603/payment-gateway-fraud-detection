@@ -239,7 +239,7 @@ catalog:
 langfuseStores:
   postgres:
     name: langfuse-postgres
-    imageName: ghcr.io/cloudnative-pg/postgresql:18.3-system-trixie
+    imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
     size: 5Gi
     nodeSelector: {}
     resources:
