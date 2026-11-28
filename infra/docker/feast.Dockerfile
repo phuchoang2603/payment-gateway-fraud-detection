@@ -1,11 +1,11 @@
-FROM ghcr.io/astral-sh/uv:0.13.1 AS uv
-FROM python:3.12.15-slim-bookworm AS build
+FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
+FROM python:3.12.16-slim-trixie AS build
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 COPY src/data-pipeline/feast/pyproject.toml src/data-pipeline/feast/uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-FROM python:3.12.15-slim-bookworm
+FROM python:3.12.16-slim-trixie
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY src/data-pipeline/feast/fraud_feast ./fraud_feast
