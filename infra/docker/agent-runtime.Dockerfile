@@ -1,4 +1,4 @@
-FROM golang:1.27.3-bookworm AS builder
+FROM golang:1.27.3-trixie AS builder
 
 ENV GOWORK=off
 WORKDIR /src

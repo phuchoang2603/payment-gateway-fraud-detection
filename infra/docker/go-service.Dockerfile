@@ -1,4 +1,4 @@
-FROM golang:1.26-bookworm AS builder
+FROM golang:1.27.3-trixie AS builder
 
 ARG SERVICE_PATH=src/payment-gateway/edge
 ARG BUILD_PKG=./cmd/edge
@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags='-s -w' -o /out/${BUILD_BIN} ${BUILD_PKG}
 
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 ARG BUILD_BIN=edge
 ARG EXPOSE_PORT=8080
 COPY --from=builder /out/${BUILD_BIN} /app/service
