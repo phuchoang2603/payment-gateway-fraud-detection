@@ -296,7 +296,7 @@ features:
     name: payment-gateway-feast-redis
     image:
       repository: quay.io/opstree/redis
-      tag: v7.2.16
+      tag: v8.10.1
       pullPolicy: IfNotPresent
     appendonly: 'yes'
     storageSize: 2Gi

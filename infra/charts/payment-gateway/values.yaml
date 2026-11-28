@@ -306,7 +306,7 @@ redis:
   name: payment-gateway-redis
   image:
     repository: quay.io/opstree/redis
-    tag: v7.2.16
+    tag: v8.10.1
     pullPolicy: IfNotPresent
   resources:
     requests:
