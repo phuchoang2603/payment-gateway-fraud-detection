@@ -144,8 +144,8 @@ func (s *Stack) FlushRedis(t testing.TB) {
 	ctx := context.Background()
 	client := s.Cache.Client()
 	iterator := client.Scan(ctx, 0, s.Prefix+":*", 1000).Iterator()
-	for iterator.Next(ctx) {
-		client.Del(ctx, iterator.Val())
+	for key := range iterator.Vals(ctx) {
+		client.Del(ctx, key)
 	}
 	if err := iterator.Err(); err != nil {
 		t.Fatal(err)
@@ -158,8 +158,8 @@ func (s *Stack) RedisEntries(t testing.TB) map[string]string {
 	client := s.Cache.Client()
 	entries := map[string]string{}
 	iterator := client.Scan(ctx, 0, s.Prefix+":*", 1000).Iterator()
-	for iterator.Next(ctx) {
-		entries[iterator.Val()] = client.Get(ctx, iterator.Val()).Val()
+	for key := range iterator.Vals(ctx) {
+		entries[key] = client.Get(ctx, key).Val()
 	}
 	if err := iterator.Err(); err != nil {
 		t.Fatal(err)
