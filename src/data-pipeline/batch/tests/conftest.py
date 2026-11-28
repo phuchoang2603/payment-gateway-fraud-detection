@@ -1,3 +1,4 @@
+import fcntl
 import os
 import time
 from pathlib import Path
@@ -71,7 +72,10 @@ def spark(tmp_path_factory, contract_inputs):
     os.environ["BATCH_LOCAL_WAREHOUSE"] = str(tmp_path_factory.mktemp("warehouse"))
     from batch.spark import session
 
-    session_ = session("batch-tests")
+    # NOTE: xdist workers share one Ivy cache, so only one JVM may resolve spark.jars.packages at a time.
+    with open(tmp_path_factory.getbasetemp().parent / "spark-ivy.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        session_ = session("batch-tests")
     yield session_
     session_.stop()
 
