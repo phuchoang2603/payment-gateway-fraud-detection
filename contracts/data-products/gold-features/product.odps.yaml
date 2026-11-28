@@ -31,7 +31,7 @@ customProperties:
 - property: schema
   value: gold
 - property: runtime
-  value: Spark 4.1.3 on pinned Silver snapshots. A run over a range of UTC days overwrites
+  value: Spark 4.1.4 on pinned Silver snapshots. A run over a range of UTC days overwrites
     only those days, so it is safe to re-run; the daily run covers yesterday plus
     a lookback, and a backfill is a longer range. Each commit records the Silver snapshot
     IDs it read. Checks run as ClickHouse SQL in OpenMetadata.
