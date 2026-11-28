@@ -51,7 +51,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: setup
-          image: python:3.13.9-alpine3.22
+          image: {{ required "setupImage is required" .Values.setupImage }}
           command: [python, /setup/setup.py]
           env:
             - name: CLIENT_ID
