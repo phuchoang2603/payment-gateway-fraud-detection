@@ -374,8 +374,8 @@ github.com/jjti/go-spancheck v0.6.5 h1:lmi7pKxa37oKYIMScialXUK6hP3iY5F1gu+mLBPgY
 github.com/jjti/go-spancheck v0.6.5/go.mod h1:aEogkeatBrbYsyW6y5TgDfihCulDYciL1B7rG2vSsrU=
 github.com/julz/importas v0.2.0 h1:y+MJN/UdL63QbFJHws9BVC5RpA2iq0kpjrFajTGivjQ=
 github.com/julz/importas v0.2.0/go.mod h1:pThlt589EnCYtMnmhmRYY/qn9lCf/frPOK+WMx3xiJY=
-github.com/kagent-dev/kagent/go v0.0.0-20261124202812-68b2d1973032 h1:WSGJLFxZETTt99YX5fnFmQ8bL8e9GT02PznWiE645Tg=
-github.com/kagent-dev/kagent/go v0.0.0-20261124202812-68b2d1973032/go.mod h1:Mj+KpAHvC6PoMiyYhzQbnBoUVWkC6aQyC3gp/4wWPd0=
+github.com/kagent-dev/kagent/go v0.0.0-20261111150159-558e3d761d8e h1:WzkMZ8zGhG+EnmDLSOGHbuIC6nJkgB4GyppZ9Q3h1NI=
+github.com/kagent-dev/kagent/go v0.0.0-20261111150159-558e3d761d8e/go.mod h1:NKU6s2dR2gHN4TTLwcr+TvNyhhUmArZ+n/d47FvGyyw=
 github.com/kagent-dev/mockllm v0.1.0 h1:EkBE7BhMnL4Unfu78OazQVDAWi00aWXiswErkVoE4iU=
 github.com/kagent-dev/mockllm v0.1.0/go.mod h1:RLp2ZL/UPY6qqbHNogvf70apXX9R670tESJdDuIli9A=
 github.com/kagent-dev/substrate v1.0.1 h1:U4Qfk+iYH0JDoNharc3aaCmksEsDt74BRQssCEuT/AI=

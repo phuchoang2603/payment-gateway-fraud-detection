@@ -6,7 +6,7 @@ replace go.ate.dev/substrate => github.com/kagent-dev/substrate v1.0.1
 
 require (
 	github.com/a2aproject/a2a-go/v2 v2.9.0
-	github.com/kagent-dev/kagent/go v0.0.0-20261124202812-68b2d1973032
+	github.com/kagent-dev/kagent/go v0.0.0-20261111150159-558e3d761d8e
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
