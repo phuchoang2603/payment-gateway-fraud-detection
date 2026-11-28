@@ -19,7 +19,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: locust
-          image: locustio/locust:2.46.7
+          image: locustio/locust:2.47.0
           command: [sh, -c]
           args:
             - |

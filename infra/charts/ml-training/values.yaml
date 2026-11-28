@@ -7,7 +7,7 @@ namespace: ml
 image:
   repository: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/ml
 triton:
-  image: nvcr.io/nvidia/tritonserver:26.10-py3@sha256:b404f7de5dbeeefe0b17d7d149745a50d0989a25d0d831433b5ba63c716c2fcd
+  image: nvcr.io/nvidia/tritonserver:26.11-py3@sha256:cdd351866b6dfbbae6abefee8bab47f2808cd0be33b6fb7825c6f591e5cb11e9
 gpu:
   claim: ml-gpu
 training:
