@@ -1,6 +1,6 @@
 namespace: data
-image: clickhouse/clickhouse-server:26.10.2.103
-setupImage: python:3.13.9-alpine3.22
+image: clickhouse/clickhouse-server:26.11.5.8
+setupImage: python:3.12.16-alpine3.23
 storageClass: local-path
 storageSize: 30Gi
 nodeSelector: {}
