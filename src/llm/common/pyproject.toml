@@ -3,10 +3,10 @@ name = "fraud-rag-common"
 version = "0.1.0"
 description = "Shared knowledge-store definitions, embedding client and MCP release analysis"
 requires-python = ">=3.12,<3.13"
-dependencies = ["feast[postgres]==0.67.0", "httpx==0.28.1"]
+dependencies = ["feast[postgres]==0.68.0", "httpx==0.29.0"]
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "ruff==0.17.3"]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
