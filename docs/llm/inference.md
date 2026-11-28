@@ -9,9 +9,9 @@ Self-hosted chat, embedding and decision models for the agents, the RAG pipeline
 
 | Model | Served name | Weights (pinned revision) | Runtime | Role |
 |---|---|---|---|---|
-| [Qwen3.5-4B FP8 (RedHatAI, dynamic)](https://huggingface.co/RedHatAI/Qwen3.5-4B-FP8-dynamic) | `qwen35-4b` | `397b7ba47a99b3221ebfc0cfc5a279118cb733ad` | vLLM v0.32, FP8 weights and KV cache, text only, max length 32 768, 32 concurrent sequences, `qwen3_coder` tool-call parser, thinking off; sampling 0.7 / top-p 0.8 / presence 1.5 | Agents' chat model with tool calling |
+| [Qwen3.5-4B FP8 (RedHatAI, dynamic)](https://huggingface.co/RedHatAI/Qwen3.5-4B-FP8-dynamic) | `qwen35-4b` | `397b7ba47a99b3221ebfc0cfc5a279118cb733ad` | vLLM v0.34, FP8 weights and KV cache, text only, max length 32 768, 32 concurrent sequences, `qwen3_coder` tool-call parser, thinking off; sampling 0.7 / top-p 0.8 / presence 1.5 | Agents' chat model with tool calling |
 | [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) | `qwen3-embedding` | `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3` | vLLM pooling runner, 1024 dimensions, max length 2 048 | Knowledge-base and query embeddings |
-| [d3-edge](https://huggingface.co/vllm-sr/d3-edge) | `d3-edge` | `c454ee39b862248d70abd7f84195d2f54ffe6d43` | vLLM nightly `2b009fc6` pinned by digest (release 0.32 does not serve `/v1/systemone`), text only, max length 2 048, 16 concurrent sequences | Decision model classifying prompts as action, jailbreak or safe |
+| [d3-edge](https://huggingface.co/vllm-sr/d3-edge) | `d3-edge` | `c454ee39b862248d70abd7f84195d2f54ffe6d43` | vLLM v0.34 (serves `/v1/systemone`), text only, max length 2 048, 16 concurrent sequences | Decision model classifying prompts as action, jailbreak or safe |
 
 All three are KServe `LLMInferenceService`s. The chat model runs behind llm-d's endpoint picker (EPP) and an InferencePool, so a second replica would join the same pool rather than a new route.
 
@@ -39,7 +39,7 @@ The Grafana sample for 2026-11-05, 05:50–06:15 UTC, shows vLLM p95 time to fir
 How fast the chat model serves agent-shaped traffic, which server settings were tried, which one was kept, and what the gateway adds. Run on 2026-10-31, 18:11 to 23:10 UTC, against `qwen35-4b` on the dev RTX 5060 Ti (16 GiB, Blackwell), sharing the GPU with the other model servers.
 
 - Manifests: [`infra/charts/llm-platform/benchmark/`](../../infra/charts/llm-platform/benchmark): [`job.yaml`](../../infra/charts/llm-platform/benchmark/job.yaml) (the load generator) and [`server.yaml`](../../infra/charts/llm-platform/benchmark/server.yaml) (a standalone server for one variant), applied with `kubectl`. Argo CD never renders them.
-- Tool: `vllm bench serve` from the serving image `vllm/vllm-openai:v0.32.0`, so no benchmark image is built.
+- Tool: `vllm bench serve` from the serving image `vllm/vllm-openai:v0.34.0`, so no benchmark image is built.
 
 ### Workload
 

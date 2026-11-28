@@ -19,7 +19,7 @@ dashboards:
   folder: LLM
 
 vllm:
-  image: vllm/vllm-openai:v0.32.0
+  image: vllm/vllm-openai:v0.34.0
   uid: 1000
   startupFailureThreshold: 180
   instantTensorIODepth: 32
@@ -87,7 +87,7 @@ models:
     repo: vllm-sr/d3-edge
     revision: c454ee39b862248d70abd7f84195d2f54ffe6d43
     cacheSize: 2Gi
-    image: vllm/vllm-openai:nightly-2b009fc6d1493a9a1ad19f4d0c7230b7e6b7e63a@sha256:1b7aee4c157c2c8f48aaf34de137d1eebfb2eea8445549789188c2280883f8d7
+    image: vllm/vllm-openai:v0.34.0
     replicas: 1
     gpuMemoryUtilization: "0.10"
     args:
@@ -180,7 +180,7 @@ agents:
   snapshotRoot: s3://platform-dev/substrate/llm-agents/
   workerPool:
     name: llm-agents
-    image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0-rc1
+    image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
     sandboxClass: gvisor
     sandboxConfig: gvisor-default
     resources:
