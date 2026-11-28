@@ -25,6 +25,16 @@ def kafka():
         yield container.get_bootstrap_server()
 
 
+def concrete(kind):
+    if pa.types.is_null(kind):
+        return pa.string()
+    if pa.types.is_struct(kind):
+        return pa.struct([field.with_type(concrete(field.type)) for field in kind])
+    if pa.types.is_list(kind):
+        return pa.list_(concrete(kind.value_type))
+    return kind
+
+
 @pytest.fixture
 def bronze_table(tmp_path, monkeypatch):
     """A local Bronze table holding one attempt start per row, out of order across files and days."""
@@ -59,6 +69,7 @@ def bronze_table(tmp_path, monkeypatch):
     table = table.select(
         [name for name in table.column_names if not pa.types.is_null(table[name].type)]
     )
+    table = table.cast(pa.schema([field.with_type(concrete(field.type)) for field in table.schema]))
     created = catalog.create_table("bronze.payment_events", schema=table.schema)
     created.append(table)
     monkeypatch.setattr(history, "lake", lambda: catalog)
