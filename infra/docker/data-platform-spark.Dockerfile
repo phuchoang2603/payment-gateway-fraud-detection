@@ -1,5 +1,5 @@
 FROM apache/spark:4.1.4-scala2.13-java17-python3-ubuntu AS spark-runtime
-FROM ghcr.io/astral-sh/uv:0.13.10 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.7 AS uv
 
 FROM python:3.12.16-slim-bookworm AS jars
 COPY src/data-pipeline/feast/fraud_feast/spark_jars.py src/data-pipeline/feast/fraud_feast/spark_jars.json /runtime/
