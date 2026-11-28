@@ -77,7 +77,7 @@ root:
       version:
         parameterType: STRING
 schemaVersion: 2.1.0
-sdkVersion: kfp-2.18.0
+sdkVersion: kfp-2.18.2
 ---
 platforms:
   kubernetes:
