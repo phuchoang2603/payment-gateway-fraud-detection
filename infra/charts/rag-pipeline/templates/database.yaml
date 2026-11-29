@@ -60,8 +60,8 @@ spec:
     - from:
         - source:
             principals:
-              - cluster.local/ns/{{ .Release.Namespace }}/sa/rag-api
-              - cluster.local/ns/{{ .Values.pipelineNamespace }}/sa/rag-pipeline
+              - cluster.local/ns/{{ .Release.Namespace }}/sa/rag
+              - cluster.local/ns/{{ .Release.Namespace }}/sa/rag-pipeline
       to:
         - operation:
             ports: ["5432"]

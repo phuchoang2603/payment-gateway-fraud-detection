@@ -35,12 +35,11 @@ capabilities:
 
 {{- define "rag-pipeline.gatewayEnv" -}}
 - name: GATEWAY_URL
-  value: {{ .root.Values.gateway.url }}
-- name: GATEWAY_API_KEY
-  valueFrom:
-    secretKeyRef: {name: {{ .secret }}, key: key}
+  value: {{ .Values.gateway.url }}
+- name: GATEWAY_TOKEN_FILE
+  value: {{ printf "%s/token" .Values.gateway.tokenDir }}
 - name: EMBEDDING_MODEL
-  value: {{ .root.Values.embedding.model }}
+  value: {{ .Values.embedding.model }}
 {{- end -}}
 
 {{- define "rag-pipeline.storageEnv" -}}
@@ -50,16 +49,16 @@ capabilities:
   value: {{ .Values.storage.checksums.requestCalculation | quote }}
 - name: AWS_RESPONSE_CHECKSUM_VALIDATION
   value: {{ .Values.storage.checksums.responseValidation | quote }}
+- name: AWS_WEB_IDENTITY_TOKEN_FILE
+  value: {{ printf "%s/token" .Values.storage.identity.tokenDir | quote }}
+- name: AWS_ROLE_ARN
+  value: {{ .Values.storage.identity.roleArn | quote }}
+- name: AWS_ENDPOINT_URL_STS
+  value: {{ .Values.storage.identity.stsEndpoint | quote }}
 - name: S3_ENDPOINT
   value: {{ .Values.storage.endpoint }}
 - name: S3_PATH_STYLE
   value: {{ .Values.storage.pathStyle | quote }}
-- name: AWS_ACCESS_KEY_ID
-  valueFrom:
-    secretKeyRef: {name: rag-storage, key: AWS_ACCESS_KEY_ID}
-- name: AWS_SECRET_ACCESS_KEY
-  valueFrom:
-    secretKeyRef: {name: rag-storage, key: AWS_SECRET_ACCESS_KEY}
 - name: ICEBERG_REST_URI
   value: {{ .Values.catalog.restUri }}
 - name: ICEBERG_WAREHOUSE
@@ -84,4 +83,36 @@ capabilities:
   value: {{ .Values.openmetadata.clickhouseDatabase }}
 - name: DATA_PRODUCTS_ROOT
   value: /contracts/data-products
+{{- end -}}
+
+{{- define "rag-pipeline.storageVolume" -}}
+- name: rustfs-token
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ .Values.storage.identity.audience }}
+          expirationSeconds: {{ .Values.storage.identity.expirationSeconds }}
+          path: token
+{{- end -}}
+
+{{- define "rag-pipeline.storageMount" -}}
+- name: rustfs-token
+  mountPath: {{ .Values.storage.identity.tokenDir }}
+  readOnly: true
+{{- end -}}
+
+{{- define "rag-pipeline.gatewayVolume" -}}
+- name: llm-gateway-token
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: {{ .Values.gateway.tokenAudience }}
+          expirationSeconds: {{ .Values.gateway.tokenExpirationSeconds }}
+          path: token
+{{- end -}}
+
+{{- define "rag-pipeline.gatewayMount" -}}
+- name: llm-gateway-token
+  mountPath: {{ .Values.gateway.tokenDir }}
+  readOnly: true
 {{- end -}}
