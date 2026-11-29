@@ -8,7 +8,7 @@ Doppler → External Secrets → Kubernetes Secret → workload `secretKeyRef`. 
 |---|---|
 | `doppler-gateway` store, project `payment-gateway-fraud-detection`, configs `dev` / `prd` | Platform-owned `ClusterSecretStore` rendered by the [tenants chart](https://github.com/phuchoang2603/talos-proxmox/tree/main/apps/components/tenants), limited to the gateway namespaces |
 | Integration keys (Doppler) and generated database, Redis and encryption keys | [Doppler ExternalSecrets](../../infra/charts/payment-gateway/templates/external-secrets.yaml), [generated secrets](../../infra/charts/payment-gateway/templates/generated-secrets.yaml), [database role secrets](../../infra/charts/payment-gateway/templates/database-secrets.yaml), [service values](../../infra/charts/payment-gateway/values.yaml) |
-| LLM/RAG client keys and backing-service credentials | [LLM chart](../../infra/charts/llm-platform), [RAG chart](../../infra/charts/rag-pipeline) |
+| LLM/RAG public API keys and backing-service credentials | [LLM chart](../../infra/charts/gateway-llm), [RAG chart](../../infra/charts/rag-pipeline) |
 
 The platform provisions the `doppler-gateway` store from a read-only token for the environment; this repo consumes the store and bootstraps no token. Doppler holds only externally issued values: the integrations JSON and the live simulator's API key. Database, Redis and service keys are generated in-cluster with `refreshInterval: "0"`, so rotating them means recreating the secret and restarting its consumers. After rotation, restart affected workloads so environment variables refresh, using a new Edge Rollout revision when its environment changes.
 

@@ -54,7 +54,7 @@ Solid arrows are synchronous calls or storage writes; dotted arrows are asynchro
 flowchart TB
     M["Marketplace"]
     B["Buyer browser"]
-    subgraph gateway["payment-gateway namespace"]
+    subgraph gateway["gateway namespace"]
         E["Edge / hosted checkout"]
         V["Vault simulator"]
         P["Payments"]

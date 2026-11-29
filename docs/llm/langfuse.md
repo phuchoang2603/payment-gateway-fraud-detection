@@ -1,6 +1,6 @@
 # Langfuse
 
-Self-hosted Langfuse v4 (4.88.0, chart 2.3.0) in `llm`, on the shared ClickHouse, behind the platform's Dex proxy ([`langfuse.yaml`](../../infra/charts/llm-platform/templates/langfuse.yaml)). It holds the agents' prompts and their A/B tests, and their traces.
+Self-hosted Langfuse v4 (4.88.0, chart 2.3.0) in the platform namespace `langfuse`, on its own ClickHouse, behind the platform's Dex proxy ([`apps/components/langfuse`](https://github.com/phuchoang2603/talos-proxmox/tree/main/apps/components/langfuse)). It holds the agents' prompts and their A/B tests, and their traces.
 
 ## Traces
 
@@ -14,7 +14,7 @@ The earlier risk scoring conversation also records both MCP tools between model 
 
 ## Prompts
 
-Each agent's system prompt is the Langfuse prompt `<agent>-system-prompt`. Its `production` label is what agents use; the release catalog job only creates a prompt that does not exist yet, from [`files/prompts/<agent>.md`](../../infra/charts/llm-platform/files/prompts), so edits made in Langfuse are kept. The [runtime note](custom-go-adk-runtime.md) describes prompt caching and includes the dev prompt-version evidence.
+Each agent's system prompt is the Langfuse prompt `<agent>-system-prompt`. Its `production` label is what agents use; the release catalog job only creates a prompt that does not exist yet, from [`files/prompts/<agent>.md`](../../infra/charts/gateway-llm/files/prompts), so edits made in Langfuse are kept. The [runtime note](custom-go-adk-runtime.md) describes prompt caching and includes the dev prompt-version evidence.
 
 The Langfuse prompt `risk-agent-system-prompt` was published as `production` version 3 and `variant-b` as version 4; the catalog seeds only missing prompts, so an existing prompt needs new versions in Langfuse. The 2026-11-05 06:04 UTC retry used version 3: trace `4b62897784005dc59bf0c00aced8cdcf` links all three risk model calls to that prompt version.
 
@@ -37,7 +37,7 @@ Langfuse's own metrics view for the prompt sums every run since the versions wer
 
 ### Model versions
 
-The chat model has an A/B candidate: Qwen3-4B-Instruct-2507 in FP8 (`qwen3-4b`) against the served Qwen3.5-4B in FP8 (`qwen35-4b`), the same size and precision, so the difference is the model generation. The candidate is the `models.candidate` block in the [`llm-platform` values](../../infra/charts/llm-platform/values.yaml) and a gateway backend weighted by `weight`. The two do not fit the dev GPU together: with the chat server cut to 0.36 of the card, vLLM's startup profiling left no memory for its cache and the pod crash-looped. On dev they take turns on the full `llm-gpu` claim with the same settings (0.72 of the card, 32k context, 32 sequences, FP8 KV cache); one is stopped while the other serves.
+The chat model has an A/B candidate: Qwen3-4B-Instruct-2507 in FP8 (`qwen3-4b`) against the served Qwen3.5-4B in FP8 (`qwen35-4b`), the same size and precision, so the difference is the model generation. The candidate is the `models.candidate` block in the [`llm-platform` values](../../infra/charts/gateway-llm/values.yaml) and a gateway backend weighted by `weight`. The two do not fit the dev GPU together: with the chat server cut to 0.36 of the card, vLLM's startup profiling left no memory for its cache and the pod crash-looped. On dev they take turns on the full `llm-gpu` claim with the same settings (0.72 of the card, 32k context, 32 sequences, FP8 KV cache); one is stopped while the other serves.
 
 The weighted split is built and renders at 50/50, but the two servers could not run together, so this comparison is by time window and not a live traffic split: the Qwen3-4B run finished before the Qwen3.5-4B run began, and the route sent every request to whichever server was up. The same twelve conversations (six rounds of two, the question from the prompt test with varying amounts) ran in each window. Langfuse records the model the agent requests, `qwen35-4b` from the `ModelConfig` in both runs, so it cannot tell the windows apart by model. The model that answered is the gateway's `gen_ai_response_model` label, charted per window below; the windows do not overlap, and the gateway's counts, 37 and 69 model calls, equal Langfuse's counts for the same windows.
 

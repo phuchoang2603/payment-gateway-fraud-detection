@@ -17,7 +17,7 @@ flowchart LR
   jobs[fit, Katib, gate and experiment TrainJobs] --> ml
 ```
 
-- **Claims, not counts.** Pods reference a claim by name under `resourceClaims`: the vLLM servers in [`models.yaml`](../../infra/charts/llm-platform/templates/models.yaml), Triton in [`serving-runtime.yaml`](../../infra/charts/ml-training/templates/serving-runtime.yaml), and the training jobs in [`training-runtime.yaml`](../../infra/charts/ml-training/templates/training-runtime.yaml). The `TrainingRuntime` carries the claim because a TrainJob cannot patch `resourceClaims` itself. The claims are platform-owned; the chart value `gpu.claim` names the ML one.
+- **Claims, not counts.** Pods reference a claim by name under `resourceClaims`: the vLLM servers in [`models.yaml`](https://github.com/phuchoang2603/talos-proxmox/tree/main/apps/components/models), Triton in [`serving-runtime.yaml`](../../infra/charts/ml-training/templates/serving-runtime.yaml), and the training jobs in [`training-runtime.yaml`](../../infra/charts/ml-training/templates/training-runtime.yaml). The `TrainingRuntime` carries the claim because a TrainJob cannot patch `resourceClaims` itself. The claims are platform-owned; the chart value `gpu.claim` names the ML one.
 - **Device selection.** The dev `ml-gpu` claim selects the GTX 1650 by its DRA product name, so the RTX 5060 Ti stays with the LLM claim. On prod the same chart used one NVIDIA L4.
 - **GPU only.** Triton's instance group is `KIND_GPU`, never `KIND_AUTO`, and the fit runs XGBoost with `device=cuda`; nothing falls back to the CPU.
 

@@ -4,7 +4,7 @@ Fraud analysts ask an agent about decline codes, risk decisions and payment beha
 
 **Status:** built and running on dev: the `coordinator` entry agent with the `evidence-agent` and `risk-agent` sub-agents, the A2A route and request screening. The dev captures below do not establish production readiness.
 
-- Chart: [`infra/charts/llm-platform`](../../infra/charts/llm-platform): [`agents.yaml`](../../infra/charts/llm-platform/templates/agents.yaml) (model config, MCP servers, templates, the entry agent, worker pool and its autoscaler), [`a2a.yaml`](../../infra/charts/llm-platform/templates/a2a.yaml) (the A2A route), [`catalog.yaml`](../../infra/charts/llm-platform/templates/catalog.yaml) and [`files/catalog.py`](../../infra/charts/llm-platform/files/catalog.py) (registry, prompt seeds), prompt seeds in [`files/prompts/`](../../infra/charts/llm-platform/files/prompts).
+- Chart: [`infra/charts/gateway-llm`](../../infra/charts/gateway-llm): [`agents.yaml`](../../infra/charts/gateway-llm/templates/agents.yaml) (model config, MCP servers, templates, the entry agent, worker pool and its autoscaler), [`a2a.yaml`](../../infra/charts/gateway-llm/templates/a2a.yaml) (the A2A route), [`catalog.yaml`](../../infra/charts/gateway-llm/templates/catalog.yaml) and [`files/catalog.py`](../../infra/charts/gateway-llm/files/catalog.py) (registry, prompt seeds), prompt seeds in [`files/prompts/`](../../infra/charts/gateway-llm/files/prompts).
 - Runtime: kagent 1.0.0-rc1 with Agent Substrate 1.0.0-rc1, installed by the platform; the agent runtime image is [`src/llm/agent_runtime`](../../src/llm/agent_runtime).
 
 ## Who does what
@@ -45,7 +45,7 @@ flowchart LR
 
 One kagent `ModelConfig`, `default-model-config`, used by every agent: provider OpenAI, model `qwen35-4b` with the model card's non-thinking sampling, the agents' gateway key, and the gateway's `/v1` route as base URL. Changing the model, the gateway or the key for all agents is one edit. Its sampling settings are the ones every agent uses; kagent's Go runtime takes them only from here.
 
-[`agents.yaml`](../../infra/charts/llm-platform/templates/agents.yaml) generates this shared base URL and binds the ModelConfig to every template. Dev calls through this gateway returned chat completions and 1024-dimensional embeddings; direct model access from an unapproved pod was reset. The model-version runs match the gateway's chat counts to Langfuse's model calls per window ([Langfuse](langfuse.md#model-versions)).
+[`agents.yaml`](../../infra/charts/gateway-llm/templates/agents.yaml) generates this shared base URL and binds the ModelConfig to every template. Dev calls through this gateway returned chat completions and 1024-dimensional embeddings; direct model access from an unapproved pod was reset. The model-version runs match the gateway's chat counts to Langfuse's model calls per window ([Langfuse](langfuse.md#model-versions)).
 
 ## Agents
 
@@ -128,7 +128,7 @@ Every agent runs the project's [custom Go ADK runtime (novel)](custom-go-adk-run
 
 ## Sandbox, warm start and autoscaling
 
-Agents run on Agent Substrate in their own namespace, `llm-agents` (Pod Security `privileged`, outside the mesh, created by the platform):
+Agents run on Agent Substrate in the tenant namespace `gateway-llm` (Pod Security `privileged`, outside the mesh, created by the platform):
 
 ![kagent agents: llm-agents/coordinator, Ready, with its template and harness](images/agents-kagent-list.png)
 

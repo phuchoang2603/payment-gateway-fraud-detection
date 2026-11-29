@@ -2,7 +2,7 @@
 
 Self-hosted chat, embedding and decision models for the agents, the RAG pipeline and the gateway's request screen, and how fast the chat model serves agent traffic. Every caller reaches them through agentgateway with per-client API keys, request/token limits and mesh authorization; nothing calls a model server directly.
 
-- Chart: [`infra/charts/llm-platform`](../../infra/charts/llm-platform) (`models.yaml`, values `models`). Application `llm-platform` in namespace `llm`. The three model servers share one GPU through the platform-owned `llm-gpu` claim, each with a fixed memory fraction ([NVIDIA DRA GPU sharing](../ml/nvidia-dra.md)).
+- Platform component: [`apps/components/models`](https://github.com/phuchoang2603/talos-proxmox/tree/main/apps/components/models) in namespace `models`. The three model servers share one GPU through the platform-owned `llm-gpu` claim, each with a fixed memory fraction ([NVIDIA DRA GPU sharing](../ml/nvidia-dra.md)).
 - Platform prerequisites (KServe 0.21 `LLMInferenceService` presets, the GPU DRA driver, the `llm-gpu` node group for the local model cache, agentgateway) come from the platform repository.
 
 ## Models
@@ -38,7 +38,7 @@ The Grafana sample for 2026-11-05, 05:50–06:15 UTC, shows vLLM p95 time to fir
 
 How fast the chat model serves agent-shaped traffic, which server settings were tried, which one was kept, and what the gateway adds. Run on 2026-10-31, 18:11 to 23:10 UTC, against `qwen35-4b` on the dev RTX 5060 Ti (16 GiB, Blackwell), sharing the GPU with the other model servers.
 
-- Manifests: [`infra/charts/llm-platform/benchmark/`](../../infra/charts/llm-platform/benchmark): [`job.yaml`](../../infra/charts/llm-platform/benchmark/job.yaml) (the load generator) and [`server.yaml`](../../infra/charts/llm-platform/benchmark/server.yaml) (a standalone server for one variant), applied with `kubectl`. Argo CD never renders them.
+- Manifests: [`infra/charts/gateway-llm/benchmark/`](../../infra/charts/gateway-llm/benchmark): [`job.yaml`](../../infra/charts/gateway-llm/benchmark/job.yaml) (the load generator), applied with `kubectl`. Argo CD never renders them.
 - Tool: `vllm bench serve` from the serving image `vllm/vllm-openai:v0.34.0`, so no benchmark image is built.
 
 ### Workload
