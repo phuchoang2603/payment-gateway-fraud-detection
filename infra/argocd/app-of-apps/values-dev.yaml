@@ -4,8 +4,6 @@ applications:
     enabled: false
   data-pipelines:
     enabled: false
-  lakehouse:
-    enabled: false
   clickhouse:
     enabled: false
   ml-training:
