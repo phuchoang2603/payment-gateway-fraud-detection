@@ -1,11 +1,16 @@
 environment: prod
-namePrefix: payment-gateway-prod
 applications:
   live-traffic:
-    enabled: true
+    enabled: false
+  data-pipelines:
+    enabled: false
+  lakehouse:
+    enabled: false
+  clickhouse:
+    enabled: false
   ml-training:
-    enabled: true
+    enabled: false
   llm-platform:
-    enabled: true
+    enabled: false
   rag-pipeline:
-    enabled: true
+    enabled: false

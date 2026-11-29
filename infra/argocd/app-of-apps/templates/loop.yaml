@@ -4,8 +4,8 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: {{ printf "%s-%s" $.Values.namePrefix $name }}
-  namespace: argo-cd
+  name: {{ $name }}
+  namespace: {{ $.Values.applicationNamespace }}
   {{- with $application.syncWave }}
   annotations:
     argocd.argoproj.io/sync-wave: {{ . | quote }}
@@ -13,7 +13,7 @@ metadata:
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
-  project: payment-gateway-fraud-detection
+  project: {{ $.Values.project }}
   destination:
     server: {{ $.Values.destinationServer | quote }}
     namespace: {{ $application.destinationNamespace }}
