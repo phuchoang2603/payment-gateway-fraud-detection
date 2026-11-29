@@ -49,6 +49,8 @@ spec:
           image: {{ $image | quote }}
           imagePullPolicy: {{ $svc.image.pullPolicy }}
           args: [migrate]
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
           securityContext:
             {{- include "payment-gateway.container-security" . | nindent 12 }}
           env:
