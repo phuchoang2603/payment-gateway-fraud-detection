@@ -78,7 +78,7 @@ One FastAPI process serves both, so there is one deployment, one reader identity
 
 Both environments render an Argo Rollout with active and preview Services, readiness gating and a bounded pre-promotion MCP check. A PodDisruptionBudget keeps one replica available, and KEDA owns the desired count. Callers retain mesh identity through the fixed active Service.
 
-[`app.py`](../../src/llm/rag_serving/fraud_rag_serving/app.py) implements async MCP tools with a shared `httpx.AsyncClient`, thread-offloaded Feast calls and locked lazy initialization. [`api.yaml`](../../infra/charts/rag-pipeline/templates/api.yaml) owns blue-green release/readiness; [`mcp.yaml`](../../infra/charts/llm-platform/templates/mcp.yaml) owns gateway routing. A failed candidate analysis retains the active revision; the gate and its dev results are on [MCP releases](mcp-releases.md).
+[`app.py`](../../src/llm/rag_serving/fraud_rag_serving/app.py) implements async MCP tools with a shared `httpx.AsyncClient`, thread-offloaded Feast calls and locked lazy initialization. [`api.yaml`](../../infra/charts/rag-pipeline/templates/api.yaml) owns blue-green release/readiness; [`mcp.yaml`](../../infra/charts/gateway-llm/templates/mcp.yaml) owns gateway routing. A failed candidate analysis retains the active revision; the gate and its dev results are on [MCP releases](mcp-releases.md).
 
 ### Checks through the gateway
 
