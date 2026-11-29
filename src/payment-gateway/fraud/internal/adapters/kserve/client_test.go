@@ -378,7 +378,7 @@ func (f *triton) serveConfig(w http.ResponseWriter) {
 }
 
 func TestAnEndpointOrNameThatCouldMisdirectTheCallIsRejected(t *testing.T) {
-	valid := Config{URL: "http://payment-risk-predictor.ml.svc.cluster.local", Model: "payment-risk", DialTimeout: time.Second}
+	valid := Config{URL: "http://payment-risk-predictor.gateway-ml.svc.cluster.local", Model: "payment-risk", DialTimeout: time.Second}
 	if _, err := New(valid); err != nil {
 		t.Fatal(err)
 	}

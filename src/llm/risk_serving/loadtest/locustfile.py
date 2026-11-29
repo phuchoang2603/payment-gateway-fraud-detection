@@ -1,4 +1,4 @@
-"""Load test for the customer features Web API, run in-cluster by infra/charts/llm-platform/benchmark/features-loadtest.yaml."""
+"""Load test for the customer features Web API, run in-cluster by infra/charts/gateway-llm/benchmark/features-loadtest.yaml."""
 
 import os
 import random
