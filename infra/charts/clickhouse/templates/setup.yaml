@@ -30,7 +30,7 @@ data:
             print("waiting for ClickHouse", file=sys.stderr)
             time.sleep(10)
 
-    for database in ("langfuse", "marts", "marts_benchmark"):
+    for database in ("marts", "marts_benchmark"):
         send(f"CREATE DATABASE IF NOT EXISTS {database}")
         print(f"{database} database exists")
 ---
@@ -48,10 +48,17 @@ spec:
   template:
     spec:
       restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: setup
           image: {{ required "setupImage is required" .Values.setupImage }}
           command: [python, /script/setup.py]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           env:
             - {name: CLICKHOUSE_HOST, value: clickhouse}
             - {name: CLICKHOUSE_HTTP_PORT, value: "8123"}

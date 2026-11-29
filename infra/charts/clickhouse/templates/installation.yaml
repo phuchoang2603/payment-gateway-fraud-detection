@@ -42,13 +42,6 @@ spec:
       admin/networks/ip: ["10.0.0.0/8"]
       admin/profile: default
       admin/access_management: 1
-      langfuse/password:
-        valueFrom: {secretKeyRef: {name: clickhouse-langfuse, key: password}}
-      langfuse/networks/ip: ["10.0.0.0/8"]
-      langfuse/profile: default
-      langfuse/grants/query:
-        - GRANT ALL ON langfuse.*
-        - GRANT SELECT ON system.*
       openmetadata/password:
         valueFrom: {secretKeyRef: {name: clickhouse-openmetadata, key: password}}
       openmetadata/networks/ip: ["10.0.0.0/8"]
@@ -93,11 +86,34 @@ spec:
           affinity:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          serviceAccountName: clickhouse
+          volumes:
+            - name: rustfs-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: sts.rustfs
+                      expirationSeconds: 3600
+                      path: token
           containers:
             - name: clickhouse
               image: {{ .Values.image }}
+              env:
+                - {name: AWS_REGION, value: {{ .Values.storage.region | quote }}}
+                - {name: AWS_ROLE_ARN, value: {{ .Values.storage.awsRoleArn | quote }}}
+                - {name: AWS_ENDPOINT_URL_STS, value: {{ .Values.storage.endpoint | quote }}}
+                - {name: AWS_WEB_IDENTITY_TOKEN_FILE, value: /var/run/secrets/rustfs/token}
+              volumeMounts:
+                - {name: rustfs-token, mountPath: /var/run/secrets/rustfs, readOnly: true}
               resources:
                 {{- toYaml .Values.resources | nindent 16 }}
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 101
+                runAsGroup: 101
+                allowPrivilegeEscalation: false
+                seccompProfile: {type: RuntimeDefault}
+                capabilities: {drop: [ALL]}
     volumeClaimTemplates:
       - name: data
         spec:

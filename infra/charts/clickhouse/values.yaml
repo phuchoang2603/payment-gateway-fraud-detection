@@ -1,4 +1,4 @@
-namespace: data
+namespace: gateway-data
 image: clickhouse/clickhouse-server:26.11.5.8
 setupImage: python:3.12.16-alpine3.23
 storageClass: local-path
@@ -7,13 +7,18 @@ nodeSelector: {}
 resources:
   requests: {cpu: "2"}
   limits: {memory: 12Gi}
-externalSecretStore: gateway-doppler
-passwordStores: {}
 grafanaDatasource:
   enabled: true
-passwordKeys:
-  admin: CLICKHOUSE_ADMIN_PASSWORD
-  langfuse: CLICKHOUSE_LANGFUSE_PASSWORD
-  openmetadata: CLICKHOUSE_OPENMETADATA_PASSWORD
-  grafana: CLICKHOUSE_GRAFANA_PASSWORD
-  marts: CLICKHOUSE_MARTS_PASSWORD
+users: [admin, openmetadata, grafana, marts]
+storage:
+  endpoint: https://minio.home.phuchoang.sbs
+  bucket: platform-dev
+  region: us-east-1
+  awsRoleArn: arn:aws:iam::000000000000:role/rustfs
+lakehouse:
+  database: lakehouse
+  warehouse: lakehouse
+  scope: PRINCIPAL_ROLE:ALL
+  secret: polaris-gateway
+  restCatalogUri: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog
+  oauthServerUri: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens

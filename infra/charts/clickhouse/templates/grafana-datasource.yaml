@@ -23,5 +23,5 @@ data:
           username: grafana
           defaultDatabase: marts
         secureJsonData:
-          password: ${{ .Values.passwordKeys.grafana }}
+          password: ${CLICKHOUSE_GRAFANA_PASSWORD}
 {{- end }}
