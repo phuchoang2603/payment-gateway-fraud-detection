@@ -8,7 +8,7 @@ metadata:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: data-pipelines-spark
+  name: spark
   namespace: {{ .Values.namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -44,7 +44,7 @@ roleRef:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: data-pipelines-spark
+  name: spark
   namespace: {{ .Values.namespace }}
 rules:
   - apiGroups: [""]
@@ -54,17 +54,17 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: data-pipelines-spark
+  name: spark
   namespace: {{ .Values.namespace }}
 subjects:
   - kind: ServiceAccount
-    name: data-pipelines-spark
+    name: spark
     namespace: {{ .Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: data-pipelines-spark
-{{- range list .Values.catalog.icebergSecret .Values.catalog.openmetadataSecret }}
+  name: spark
+{{- range list .Values.catalog.openmetadataSecret }}
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret

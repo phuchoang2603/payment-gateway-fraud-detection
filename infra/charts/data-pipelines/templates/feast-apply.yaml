@@ -1,4 +1,11 @@
 {{- if .Values.features.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: feast-apply
+  namespace: {{ .Values.namespace }}
+automountServiceAccountToken: false
+---
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -16,8 +23,11 @@ spec:
         app.kubernetes.io/name: data-pipelines
         feast-client: "true"
     spec:
+      serviceAccountName: feast-apply
       restartPolicy: Never
       automountServiceAccountToken: false
+      volumes:
+        {{- include "data-pipelines.identityVolume" . | nindent 8 }}
       containers:
         - name: apply
           image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
@@ -25,7 +35,10 @@ spec:
           env:
             {{- include "data-pipelines.lakeEnv" . | nindent 12 }}
             {{- include "data-pipelines.feastEnv" . | nindent 12 }}
+          volumeMounts:
+            {{- include "data-pipelines.identityMount" . | nindent 12 }}
           resources:
             requests: {cpu: 500m}
             limits: {memory: 2Gi}
+          {{- include "data-pipelines.securityContext" . | nindent 10 }}
 {{- end }}

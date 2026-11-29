@@ -75,6 +75,7 @@ spec:
           volumeMounts:
             - name: runtime
               mountPath: /tmp
+            {{- include "data-pipelines.identityMount" $ | nindent 12 }}
           resources:
             {{- toYaml $.Values.features.resources | nindent 12 }}
       volumes:
@@ -82,6 +83,7 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -98,13 +100,13 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: payment-gateway
+              kubernetes.io/metadata.name: gateway
           podSelector:
             matchLabels:
               app.kubernetes.io/name: fraud-service
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: llm
+              kubernetes.io/metadata.name: gateway-llm
           podSelector:
             matchLabels:
               app.kubernetes.io/name: risk-serving
@@ -130,7 +132,10 @@ spec:
         - {port: 53, protocol: UDP}
         - {port: 53, protocol: TCP}
     - to:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: polaris
+          podSelector:
             matchLabels:
               app.kubernetes.io/name: polaris
       ports:
@@ -144,7 +149,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: payment-gateway
+              kubernetes.io/metadata.name: gateway
           podSelector:
             matchLabels:
               strimzi.io/cluster: payment-gateway-kafka

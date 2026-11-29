@@ -2,13 +2,13 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: fraud-streaming
+  name: flink
   namespace: {{ .Values.namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: fraud-streaming
+  name: flink
   namespace: {{ .Values.namespace }}
 rules:
   - apiGroups: [apps]
@@ -31,15 +31,15 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: fraud-streaming
+  name: flink
   namespace: {{ .Values.namespace }}
 subjects:
   - kind: ServiceAccount
-    name: fraud-streaming
+    name: flink
     namespace: {{ .Values.namespace }}
 roleRef:
   kind: Role
-  name: fraud-streaming
+  name: flink
   apiGroup: rbac.authorization.k8s.io
 {{- if .Values.features.streaming.enabled }}
 ---
@@ -52,7 +52,7 @@ spec:
   image: {{ include "data-pipelines.image" (dict "image" .Values.images.streaming "global" $.Values.global) | quote }}
   imagePullPolicy: {{ .Values.images.streaming.pullPolicy }}
   flinkVersion: v2_3
-  serviceAccount: fraud-streaming
+  serviceAccount: flink
   flinkConfiguration:
     taskmanager.numberOfTaskSlots: '1'
     taskmanager.rpc.port: '6122'
@@ -78,9 +78,6 @@ spec:
     s3.endpoint: {{ .Values.config.S3_ENDPOINT | quote }}
     s3.path.style.access: {{ .Values.config.S3_PATH_STYLE | toString | quote }}
     s3.region: {{ .Values.config.AWS_REGION | quote }}
-    {{- if eq .Values.config.S3_ENDPOINT "https://storage.googleapis.com" }}
-    fs.s3a.endpoint.region: {{ .Values.config.AWS_REGION | quote }}
-    {{- end }}
     restart-strategy.type: exponential-delay
     resourcemanager.taskmanager-registration.timeout: 10min
     slot.request.timeout: 15min
@@ -103,25 +100,14 @@ spec:
         fsGroup: 9999
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
       containers:
         - name: flink-main-container
           ports:
             - {name: metrics, containerPort: 9249, protocol: TCP}
           env:
-            {{- if eq .Values.config.S3_ENDPOINT "https://storage.googleapis.com" }}
-            - name: ENABLE_BUILT_IN_PLUGINS
-              value: flink-s3-fs-hadoop-2.3.0.jar
-            {{- end }}
-            - name: AWS_ACCESS_KEY_ID
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.storage.externalSecret.name }}
-                  key: AWS_ACCESS_KEY_ID
-            - name: AWS_SECRET_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.storage.externalSecret.name }}
-                  key: AWS_SECRET_ACCESS_KEY
+            {{- include "data-pipelines.storageEnv" $ | nindent 12 }}
             - name: KAFKA_BROKERS
               value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
             - name: FEATURE_EPOCH
@@ -134,6 +120,8 @@ spec:
               value: {{ .Values.features.streaming.sourcePartitions | quote }}
             - name: MAX_ENTITY_ENTRIES
               value: {{ .Values.features.streaming.maxEntityEntries | quote }}
+          volumeMounts:
+            {{- include "data-pipelines.identityMount" $ | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -174,7 +162,7 @@ spec:
         - ports: [{port: '8081', protocol: TCP}]
     - fromEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: data
+            k8s:io.kubernetes.pod.namespace: gateway-data
             app.kubernetes.io/name: data-pipelines
       toPorts:
         - ports: [{port: '8081', protocol: TCP}]
@@ -198,7 +186,7 @@ spec:
             - {port: '8081', protocol: TCP}
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: payment-gateway
+            k8s:io.kubernetes.pod.namespace: gateway
             strimzi.io/cluster: payment-gateway-kafka
       toPorts:
         - ports: [{port: '9092', protocol: TCP}]

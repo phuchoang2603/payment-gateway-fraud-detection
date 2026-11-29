@@ -33,16 +33,6 @@ warehouseBenchmark:
 dashboards:
   enabled: true
 sparkEventLogDir: s3a://platform-dev/runs/payment-gateway/spark-events/
-catalog:
-  connectors:
-    object-storage:
-      source:
-        serviceConnection:
-          config:
-            awsConfig:
-              endPointURL: https://minio.home.phuchoang.sbs
-            bucketNames:
-            - platform-dev
 features:
   enabled: true
   driverMemory: 2g
