@@ -66,4 +66,32 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: pipeline-runner
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-runner-kubeflow-edit
+  namespace: {{ .Values.namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: pipeline-runner
+    namespace: {{ .Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubeflow-edit
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: drift-check-kubeflow-edit
+  namespace: {{ .Values.namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: drift-check
+    namespace: {{ .Values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubeflow-edit
 {{- end }}

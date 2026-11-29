@@ -149,6 +149,10 @@ spec:
                   value: {{ $windows.testDays | quote }}
                 - name: LAG_DAYS
                   value: {{ $windows.lagDays | quote }}
+              volumeMounts:
+                - name: kfp-token
+                  mountPath: /var/run/secrets/kubeflow/pipelines
+                  readOnly: true
               securityContext:
                 allowPrivilegeEscalation: false
                 capabilities:
@@ -156,4 +160,12 @@ spec:
               resources:
                 requests: {cpu: 100m}
                 limits: {memory: 256Mi}
+          volumes:
+            - name: kfp-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: pipelines.kubeflow.org
+                      expirationSeconds: 3600
+                      path: token
 {{- end }}
