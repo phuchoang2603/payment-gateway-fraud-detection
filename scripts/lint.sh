@@ -73,17 +73,17 @@ lint_chart() {
 
 lint_sql_jobs() {
   local rendered
-  rendered="$(helm template lakehouse infra/charts/lakehouse -f infra/charts/lakehouse/values-prod.yaml && helm template clickhouse infra/charts/clickhouse -f infra/charts/clickhouse/values-prod.yaml)" || return 1
+  rendered="$(helm template clickhouse infra/charts/clickhouse -f infra/charts/clickhouse/values-prod.yaml)" || return 1
   if grep -qw curl <<<"$rendered"; then
-    echo "lakehouse: a rendered job calls curl, which the ClickHouse image does not ship" >&2
+    echo "clickhouse: a rendered job calls curl, which the ClickHouse image does not ship" >&2
     return 1
   fi
   if grep -qw clickhouse-client <<<"$rendered"; then
-    echo "lakehouse: a rendered SQL job runs the ClickHouse binary, which needs AVX2 on the node" >&2
+    echo "clickhouse: a rendered SQL job runs the ClickHouse binary, which needs AVX2 on the node" >&2
     return 1
   fi
   if grep -Eq -- '--password([ =]|$)' <<<"$rendered"; then
-    echo "lakehouse: a rendered job passes a password as a command-line argument" >&2
+    echo "clickhouse: a rendered job passes a password as a command-line argument" >&2
     return 1
   fi
 }

@@ -1,6 +1,0 @@
-dependencies:
-- name: polaris
-  repository: https://downloads.apache.org/polaris/helm-chart
-  version: 1.9.0
-digest: sha256:c97a8a0fc67da2d48b655ad73d40cfb467faaee02e55bbee0de4e3f9aa531704
-generated: "2026-11-28T16:06:43.345594602-05:00"
