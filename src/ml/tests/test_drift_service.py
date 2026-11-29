@@ -206,6 +206,10 @@ def test_the_counts_come_from_the_metrics_store_by_feature_and_bin(monkeypatch):
 
 def test_the_api_is_built_from_the_environment(monkeypatch):
     """The factory reads the registry, metrics, environment and policy from the environment."""
+    monkeypatch.setenv(
+        "MODEL_REGISTRY_URL", "http://model-registry-service.kubeflow.svc.cluster.local:8080"
+    )
+    monkeypatch.setenv("FRAUD_NAMESPACE", "gateway")
     monkeypatch.setenv("DRIFT_POLICY", '{"samples": 10}')
     monkeypatch.setenv("ENVIRONMENT", "prod")
     assert drift_service.app().title == "payment-risk drift"
