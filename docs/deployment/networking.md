@@ -16,7 +16,7 @@ flowchart LR
 | Layer | Source of truth | Responsibility |
 |---|---|---|
 | DNS, public certificate, tunnel credentials, `ClusterTunnel` and connector | [Platform repository](https://github.com/phuchoang2603/talos-proxmox/tree/main/apps/components/cloudflare-tunnel) | Connect to Cloudflare without exposing a public Kubernetes load balancer |
-| Hostname binding and internal listener | [`ingress.yaml`](../../infra/charts/payment-gateway/templates/ingress.yaml) | App-owned `TunnelBinding` targets `http://<gateway>-istio.payment-gateway.svc.cluster.local:<port>`; `Gateway` uses class `istio`, a ClusterIP Service and an HTTP listener |
+| Hostname binding and internal listener | [`ingress.yaml`](../../infra/charts/payment-gateway/templates/ingress.yaml) | App-owned `TunnelBinding` targets `http://<gateway>-istio.gateway.svc.cluster.local:<port>`; `Gateway` uses class `istio`, a ClusterIP Service and an HTTP listener |
 | Hostname, checkout path, headers, timeouts and backend references | [`http-route.yaml`](../../infra/charts/payment-gateway/templates/http-route.yaml) | Match the configured host and `/checkout/`; set `X-Forwarded-Proto: https`; route to stable/canary Edge |
 | Public canary weights | [Rollouts strategy](../../infra/charts/payment-gateway/templates/_rollout.tpl) | Rollouts changes route weights; Argo CD ignores those controller-owned fields |
 | Private service access | [`mesh.yaml`](../../infra/charts/payment-gateway/templates/mesh.yaml), [NetworkPolicy](../../infra/charts/payment-gateway/templates/network-policy.yaml) | Strict mTLS, allowed service-account identities and permitted pod connections |
@@ -60,13 +60,13 @@ The `llm/agentgateway` is a separate ClusterIP Gateway with class `agentgateway`
 | `agentgateway.llm.svc.cluster.local:80/knowledge/v1` | Rewrite `/knowledge/v1` to `/v1` on `rag-api:8080` | Client API keys and route policy |
 | `agentgateway.llm.svc.cluster.local:80/mcp/knowledge` | Knowledge MCP backend | `x-api-key` policy and mesh identity |
 | `agentgateway.llm.svc.cluster.local:80/a2a/coordinator` | Coordinator A2A backend | Client-key/route policy; gateway signs the upstream JWT |
-| `payment-risk-predictor.ml.svc.cluster.local:80` | Service-attached HTTPRoute through an Istio waypoint; champion/challenger weights | Internal inference and mesh policies |
-| `edge.payment-gateway.svc.cluster.local:8080` | Internal merchant API, including `/v1/payments`; stable Edge Service | Integration credentials and mesh policy; this path has no public checkout route |
-| `payments`, `fraud-service`, `vault-simulator`, `notifier`, `processor-simulator` in `payment-gateway`, port 8000 | Private Go/gRPC service calls | Service-account identities and NetworkPolicy; Vault fixture resolution uses a separate port 8001 |
-| `payment-gateway-kafka-kafka-bootstrap.payment-gateway.svc.cluster.local:9092` | Internal Kafka clients | Kafka namespace/network configuration; no public hostname |
-| `feast-server.data.svc.cluster.local:6566` | Feast feature retrieval | Internal Service/NetworkPolicy; no public hostname |
-| `clickhouse.data.svc.cluster.local:8123` / `:9000` | SQL HTTP / native protocol | Database users and NetworkPolicy; no public hostname |
-| `iceberg-catalog.data.svc.cluster.local:8181` | Polaris REST catalog | Catalog credentials and NetworkPolicy; no public hostname |
+| `payment-risk-predictor.gateway-ml.svc.cluster.local:80` | Service-attached HTTPRoute through an Istio waypoint; champion/challenger weights | Internal inference and mesh policies |
+| `edge.gateway.svc.cluster.local:8080` | Internal merchant API, including `/v1/payments`; stable Edge Service | Integration credentials and mesh policy; this path has no public checkout route |
+| `payments`, `fraud-service`, `vault-simulator`, `notifier`, `processor-simulator` in `gateway`, port 8000 | Private Go/gRPC service calls | Service-account identities and NetworkPolicy; Vault fixture resolution uses a separate port 8001 |
+| `payment-gateway-kafka-kafka-bootstrap.gateway.svc.cluster.local:9092` | Internal Kafka clients | Kafka namespace/network configuration; no public hostname |
+| `feast-server.gateway-data.svc.cluster.local:6566` | Feast feature retrieval | Internal Service/NetworkPolicy; no public hostname |
+| `clickhouse.gateway-data.svc.cluster.local:8123` / `:9000` | SQL HTTP / native protocol | Database users and NetworkPolicy; no public hostname |
+| `iceberg-catalog.polaris.svc.cluster.local:8181` | Polaris REST catalog | Catalog credentials and NetworkPolicy; no public hostname |
 
 The route definitions live in [LLM gateway](../../infra/charts/llm-platform/templates/gateway.yaml), [REST APIs](../../infra/charts/llm-platform/templates/apis.yaml), [MCP](../../infra/charts/llm-platform/templates/mcp.yaml), [A2A](../../infra/charts/llm-platform/templates/a2a.yaml) and [ML experiment routing](../../infra/charts/ml-training/templates/experiment.yaml). Flink REST UIs (`:8081`) and transient Spark driver UIs (`:4040`) are management endpoints reached by explicit port-forward, not public tunnel hostnames. Dev object storage uses the separately managed `minio.home.phuchoang.sbs`; prod uses `storage.googleapis.com`, as described in [Storage](../data/storage.md#object-storage). Runtime model and tool behavior remains in the [LLM notes](../llm/gateway-and-jev-policy.md); this page owns how traffic reaches those components.
 
