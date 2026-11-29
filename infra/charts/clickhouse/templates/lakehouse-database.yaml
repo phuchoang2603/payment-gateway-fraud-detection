@@ -1,0 +1,116 @@
+{{- $lakehouse := .Values.lakehouse }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-lakehouse-database-script
+  namespace: {{ .Values.namespace }}
+data:
+  setup.py: |
+    import base64
+    import hashlib
+    import os
+    import re
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    env = os.environ
+    database = env["LAKEHOUSE_DATABASE"]
+    url = f"http://{env['CLICKHOUSE_HOST']}:{env['CLICKHOUSE_HTTP_PORT']}/"
+    token = base64.b64encode(f"{env['CLICKHOUSE_ADMIN_USER']}:{env['CLICKHOUSE_PASSWORD']}".encode()).decode()
+
+
+    def send(sql):
+        request = urllib.request.Request(url, data=sql.encode(), headers={"Authorization": f"Basic {token}"}, method="POST")
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read().decode()
+
+
+    def statement(sql):
+        try:
+            send(sql)
+        except urllib.error.HTTPError as error:
+            code = re.search(r"Code: (\d+)", error.read().decode(errors="replace"))
+            sys.exit(f"ClickHouse statement failed: HTTP {error.code}, exception code {code.group(1) if code else 'unknown'}")
+
+
+    while True:
+        try:
+            send("SELECT 1")
+            break
+        except (urllib.error.URLError, OSError):
+            print("waiting for ClickHouse", file=sys.stderr)
+            time.sleep(10)
+
+    definition = (
+        f"CREATE DATABASE {database} ENGINE = DataLakeCatalog('{env['LAKEHOUSE_REST_URI']}') SETTINGS "
+        f"catalog_type = 'rest', catalog_credential = '{env['LAKEHOUSE_CLIENT_ID']}:{env['LAKEHOUSE_CLIENT_SECRET']}', "
+        f"auth_scope = '{env['LAKEHOUSE_SCOPE']}', oauth_server_uri = '{env['LAKEHOUSE_OAUTH_URI']}', "
+        f"warehouse = '{env['LAKEHOUSE_WAREHOUSE']}', storage_endpoint = '{env['STORAGE_ENDPOINT']}', "
+        f"region = '{env['STORAGE_REGION']}', vended_credentials = false"
+    )
+    marker = "definition-sha256:" + hashlib.sha256(definition.encode()).hexdigest()
+    current = send(f"SELECT comment FROM system.databases WHERE name = '{database}' FORMAT TSVRaw").rstrip("\n")
+    if current == marker:
+        print("lakehouse database definition is current")
+    else:
+        statement(f"DROP DATABASE IF EXISTS {database} SYNC")
+        statement(f"{definition} COMMENT '{marker}'")
+        print("lakehouse database created")
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: clickhouse-lakehouse-database
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 20
+  activeDeadlineSeconds: 1200
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: apply
+          image: {{ required "setupImage is required" .Values.setupImage }}
+          command: [python, /script/setup.py]
+          env:
+            - {name: CLICKHOUSE_HOST, value: clickhouse}
+            - {name: CLICKHOUSE_HTTP_PORT, value: "8123"}
+            - {name: CLICKHOUSE_ADMIN_USER, value: admin}
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: clickhouse-admin, key: password}
+            - {name: LAKEHOUSE_DATABASE, value: {{ $lakehouse.database | quote }}}
+            - {name: LAKEHOUSE_REST_URI, value: {{ $lakehouse.restCatalogUri | quote }}}
+            - {name: LAKEHOUSE_WAREHOUSE, value: {{ $lakehouse.warehouse | quote }}}
+            - {name: LAKEHOUSE_SCOPE, value: {{ $lakehouse.scope | quote }}}
+            - {name: LAKEHOUSE_OAUTH_URI, value: {{ $lakehouse.oauthServerUri | quote }}}
+            - name: LAKEHOUSE_CLIENT_ID
+              valueFrom:
+                secretKeyRef: {name: {{ $lakehouse.secret }}, key: client-id}
+            - name: LAKEHOUSE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: {{ $lakehouse.secret }}, key: client-secret}
+            - {name: STORAGE_ENDPOINT, value: {{ printf "%s/%s" .Values.storage.endpoint .Values.storage.bucket | quote }}}
+            - {name: STORAGE_REGION, value: {{ .Values.storage.region | quote }}}
+          volumeMounts:
+            - {name: script, mountPath: /script}
+          resources:
+            requests: {cpu: 50m}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+      volumes:
+        - name: script
+          configMap:
+            name: clickhouse-lakehouse-database-script
