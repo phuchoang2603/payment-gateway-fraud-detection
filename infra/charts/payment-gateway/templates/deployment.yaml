@@ -52,7 +52,7 @@ spec:
           securityContext:
             {{- include "payment-gateway.container-security" . | nindent 12 }}
           env:
-            {{- include "payment-gateway.database-env" (dict "database" $svc.database "migrate" true) | nindent 12 }}
+            {{- include "payment-gateway.database-url-env" (dict "cluster" $.Values.database.name "role" $svc.database "env" (printf "%s_MIGRATE_DATABASE_URL" (upper $svc.database))) | nindent 12 }}
       {{- end }}
       containers:
         - name: {{ $name }}
@@ -96,7 +96,8 @@ spec:
             - name: SERVICE_REVISION
               value: {{ regexFind "[a-f0-9]{40}$" (index $.Values.global.imageTags $svc.image.repository) | default "dev" | quote }}
             {{- if $svc.database }}
-            {{- include "payment-gateway.database-env" (dict "database" $svc.database "migrate" false) | nindent 12 }}
+            {{- $database := index $.Values.database.databases $svc.database }}
+            {{- include "payment-gateway.database-url-env" (dict "cluster" $.Values.database.name "role" (default $svc.database $database.runtimeRole) "env" (printf "%s_DATABASE_URL" (upper $svc.database))) | nindent 12 }}
             {{- end }}
             {{- if and (eq $name "fraud-service") $.Values.features.enabled }}
             - name: FRAUD_FEAST_URL
@@ -117,16 +118,6 @@ spec:
               value: {{ $.Values.model.timeout | quote }}
             - name: FRAUD_MODEL_THRESHOLD
               value: {{ $.Values.model.threshold | quote }}
-            {{- end }}
-            {{- range $svc.externalSecrets }}
-            {{- $secretName := .name }}
-            {{- range .data }}
-            - name: {{ .env }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ $secretName }}
-                  key: {{ .secretKey }}
-            {{- end }}
             {{- end }}
             {{- with $svc.publicUrlEnv }}
             - name: {{ . }}
