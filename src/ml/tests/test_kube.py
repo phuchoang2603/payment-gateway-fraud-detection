@@ -248,8 +248,8 @@ def test_a_completed_train_job_is_created_waited_for_and_kept(cluster):
     cluster.status = {"conditions": [{"type": "Complete", "status": "True"}]}
     kube.train_job("fit-1", {"run": "r"}, "ml:1", ["python"], ["fit"], 60)
     ((plural, namespace, body),) = cluster.created
-    assert (plural, namespace) == ("trainjobs", "ml")
-    assert body["metadata"] == {"name": "fit-1", "namespace": "ml", "labels": {"run": "r"}}
+    assert (plural, namespace) == ("trainjobs", "gateway-ml")
+    assert body["metadata"] == {"name": "fit-1", "namespace": "gateway-ml", "labels": {"run": "r"}}
     assert cluster.deleted == []
 
 
@@ -368,7 +368,7 @@ def test_wait_ready_returns_the_address_once_the_deployment_serves_the_new_model
 
     monkeypatch.setattr(kube, "apps", lambda: Apps())
     assert kube.wait_ready("payment-risk", "v2") == "http://svc"
-    assert asked == [("payment-risk-predictor", "ml")] * 2
+    assert asked == [("payment-risk-predictor", "gateway-ml")] * 2
 
 
 def test_wait_ready_ignores_a_service_without_an_address(cluster, monkeypatch):
@@ -419,7 +419,7 @@ def test_a_json_patch_goes_through_a_client_that_sends_the_json_patch_content_ty
     assert seen["arguments"] == (
         "serving.kserve.io",
         "v1beta1",
-        "ml",
+        "gateway-ml",
         "inferenceservices",
         "payment-risk",
         [{"op": "remove", "path": "/x"}],
@@ -467,12 +467,12 @@ def test_the_champions_service_is_labelled_with_the_waypoint(monkeypatch):
     assert sent == [
         (
             "payment-risk-predictor",
-            "ml",
+            "gateway-ml",
             {"metadata": {"labels": {"istio.io/use-waypoint": "ml-waypoint"}}},
         ),
         (
             "payment-risk-challenger-predictor",
-            "ml",
+            "gateway-ml",
             {"metadata": {"labels": {"istio.io/use-waypoint": "ml-waypoint"}}},
         ),
     ]
