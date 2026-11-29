@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: features-loadtest
-  namespace: llm
+  namespace: gateway-llm
 spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 3600
@@ -23,7 +23,7 @@ spec:
           command: [sh, -c]
           args:
             - |
-              locust -f /loadtest/locustfile.py --headless --host http://risk-serving.llm.svc.cluster.local:8080 \
+              locust -f /loadtest/locustfile.py --headless --host http://risk-serving.gateway-llm.svc.cluster.local:8080 \
                 --html /tmp/report.html --only-summary
               echo ===LOCUST-HTML===; cat /tmp/report.html; echo; echo ===END===
           env:
