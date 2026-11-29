@@ -48,24 +48,6 @@ spec:
   redisConfig:
     additionalRedisConfig: {{ $redis.name }}-config
 ---
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: {{ $redis.password.secretName }}
-  namespace: {{ $.Release.Namespace }}
-spec:
-  refreshInterval: {{ $.Values.externalSecrets.refreshInterval }}
-  secretStoreRef:
-    kind: {{ $.Values.externalSecrets.secretStoreRef.kind }}
-    name: {{ $.Values.externalSecrets.secretStoreRef.name }}
-  target:
-    name: {{ $redis.password.secretName }}
-    creationPolicy: Owner
-  data:
-    - secretKey: {{ $redis.password.secretKey }}
-      remoteRef:
-        key: {{ $redis.password.remoteKey }}
----
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

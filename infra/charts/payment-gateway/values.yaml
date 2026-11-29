@@ -10,7 +10,24 @@ externalSecrets:
   refreshInterval: 1h
   secretStoreRef:
     kind: ClusterSecretStore
-    name: gateway-doppler
+    name: doppler-gateway
+dopplerSecrets:
+  - name: gateway-integrations
+    data:
+      - secretKey: integrations.json
+        remoteKey: GATEWAY_INTEGRATIONS_JSON
+generators:
+  gateway-db-password:
+    spec: {length: 32, symbols: 0}
+  gateway-redis-password:
+    spec: {length: 32, symbols: 0}
+    secrets: [payment-gateway-redis]
+  gateway-raw-key-64:
+    spec: {length: 64}
+    secrets: [edge-fingerprint-key, edge-checkout-cookie-key, payments-checkout-token-key]
+  gateway-aes-key-base64:
+    spec: {length: 32, encoding: base64}
+    secrets: [payments-encryption-key, vault-encryption-key]
 defaults:
   enabled: true
   replicaCount: 1
@@ -50,7 +67,6 @@ defaults:
     limits:
       memory: 64Mi
   terminationGracePeriodSeconds: 30
-  externalSecrets: []
   networkPolicy:
     enabled: true
     ingressFrom: []
@@ -70,7 +86,7 @@ services:
       - payment-gateway-ingress-istio
       - live-simulator
       callerNamespaces:
-      - ecommerce
+      - marketplace
     ports:
     - name: http
       containerPort: 8080
@@ -78,29 +94,30 @@ services:
     - name: EDGE_HTTP_ADDR
       value: :8080
     - name: EDGE_PAYMENTS_ADDR
-      value: payments.payment-gateway.svc.cluster.local:8000
+      value: payments.gateway.svc.cluster.local:8000
     - name: EDGE_VAULT_ADDRESS
-      value: vault-simulator.payment-gateway.svc.cluster.local:8000
+      value: vault-simulator.gateway.svc.cluster.local:8000
     - name: EDGE_TRUSTED_PROXY_HEADER
       value: X-Forwarded-For
     - name: EDGE_TRUSTED_PROXY_HOPS
       value: '1'
     - name: EDGE_SYNTHETIC_FINGERPRINT_KEY
       value: synthetic-fingerprint-v1
-    externalSecrets:
-    - name: edge-integrations
-      data:
-      - secretKey: integrations.json
-        remoteKey: GATEWAY_INTEGRATIONS_JSON
-        env: EDGE_INTEGRATIONS_JSON
-    - name: edge-secrets
-      data:
-      - secretKey: fingerprint-key
-        remoteKey: GATEWAY_FINGERPRINT_KEY
-        env: EDGE_FINGERPRINT_KEY
-      - secretKey: cookie-key
-        remoteKey: GATEWAY_CHECKOUT_COOKIE_KEY
-        env: EDGE_CHECKOUT_COOKIE_KEY
+    - name: EDGE_INTEGRATIONS_JSON
+      valueFrom:
+        secretKeyRef:
+          name: gateway-integrations
+          key: integrations.json
+    - name: EDGE_FINGERPRINT_KEY
+      valueFrom:
+        secretKeyRef:
+          name: edge-fingerprint-key
+          key: password
+    - name: EDGE_CHECKOUT_COOKIE_KEY
+      valueFrom:
+        secretKeyRef:
+          name: edge-checkout-cookie-key
+          key: password
     networkPolicy:
       ingressFrom:
       - podSelector:
@@ -124,17 +141,16 @@ services:
       repository: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/notifier
     env:
     - name: NOTIFIER_KAFKA_BROKERS
-      value: payment-gateway-kafka-kafka-bootstrap.payment-gateway.svc.cluster.local:9092
+      value: payment-gateway-kafka-kafka-bootstrap.gateway.svc.cluster.local:9092
     - name: NOTIFIER_KAFKA_TOPIC
       value: payments.events.v1
     - name: NOTIFIER_KAFKA_GROUP
       value: gateway-notifier
-    externalSecrets:
-    - name: notifier-integrations
-      data:
-      - secretKey: integrations.json
-        remoteKey: GATEWAY_INTEGRATIONS_JSON
-        env: NOTIFIER_INTEGRATIONS_JSON
+    - name: NOTIFIER_INTEGRATIONS_JSON
+      valueFrom:
+        secretKeyRef:
+          name: gateway-integrations
+          key: integrations.json
     networkPolicy:
       egress:
       - to:
@@ -179,7 +195,7 @@ services:
       - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ecommerce
+              kubernetes.io/metadata.name: marketplace
           podSelector:
             matchLabels:
               app.kubernetes.io/name: web
@@ -199,23 +215,26 @@ services:
     - name: PAYMENTS_GRPC_ADDR
       value: :8000
     - name: PAYMENTS_FRAUD_ADDR
-      value: fraud-service.payment-gateway.svc.cluster.local:8000
+      value: fraud-service.gateway.svc.cluster.local:8000
     - name: PAYMENTS_PROCESSOR_ADDR
-      value: processor-simulator.payment-gateway.svc.cluster.local:8000
+      value: processor-simulator.gateway.svc.cluster.local:8000
     - name: PAYMENTS_REDIS_ADDR
-      value: payment-gateway-redis.payment-gateway.svc.cluster.local:6379
-    externalSecrets:
-    - name: payments-secrets
-      data:
-      - secretKey: redis-password
-        remoteKey: GATEWAY_REDIS_PASSWORD
-        env: PAYMENTS_REDIS_PASSWORD
-      - secretKey: encryption-key
-        remoteKey: GATEWAY_PAYMENTS_ENCRYPTION_KEY
-        env: PAYMENTS_ENCRYPTION_KEY
-      - secretKey: checkout-token-key
-        remoteKey: GATEWAY_CHECKOUT_TOKEN_KEY
-        env: PAYMENTS_CHECKOUT_TOKEN_KEY
+      value: payment-gateway-redis.gateway.svc.cluster.local:6379
+    - name: PAYMENTS_REDIS_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: payment-gateway-redis
+          key: password
+    - name: PAYMENTS_ENCRYPTION_KEY
+      valueFrom:
+        secretKeyRef:
+          name: payments-encryption-key
+          key: password
+    - name: PAYMENTS_CHECKOUT_TOKEN_KEY
+      valueFrom:
+        secretKeyRef:
+          name: payments-checkout-token-key
+          key: password
     resources:
       requests:
         cpu: 50m
@@ -240,7 +259,7 @@ services:
     - name: PROCESSOR_TIMEOUT_RATE
       value: '0'
     - name: VAULT_ADDRESS
-      value: vault-simulator.payment-gateway.svc.cluster.local:8001
+      value: vault-simulator.gateway.svc.cluster.local:8001
     database: processor
   vault-simulator:
     image:
@@ -269,12 +288,11 @@ services:
       value: :8001
     - name: VAULT_FINGERPRINT_KEY
       value: synthetic-fingerprint-v1
-    externalSecrets:
-    - name: vault-keys
-      data:
-      - secretKey: encryption-key
-        remoteKey: GATEWAY_VAULT_ENCRYPTION_KEY
-        env: VAULT_ENCRYPTION_KEY
+    - name: VAULT_ENCRYPTION_KEY
+      valueFrom:
+        secretKeyRef:
+          name: vault-encryption-key
+          key: password
     database: vault
 database:
   name: payment-gateway-pg
@@ -317,7 +335,6 @@ redis:
   password:
     secretName: payment-gateway-redis
     secretKey: password
-    remoteKey: GATEWAY_REDIS_PASSWORD
   clients:
   - payments
 ingress:
@@ -330,7 +347,7 @@ ingress:
     hostname: pay-gateway.phuchoang.sbs
 features:
   enabled: false
-  url: http://feast-server.data.svc.cluster.local:6566
+  url: http://feast-server.gateway-data.svc.cluster.local:6566
   service: payment_risk_v1
   timeout: 250ms
   ttlDaily: 756h
@@ -356,7 +373,7 @@ rollout:
     maximumP95Seconds: 1
     maximumSampleAgeSeconds: 120
 model:
-  url: http://payment-risk-predictor.ml.svc.cluster.local
+  url: http://payment-risk-predictor.gateway-ml.svc.cluster.local
   name: payment-risk
   timeout: 150ms
   threshold: 0.512

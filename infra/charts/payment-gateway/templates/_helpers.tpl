@@ -27,20 +27,20 @@ capabilities:
 {{- define "payment-gateway.database-roles" -}}
 {{- $roles := list -}}
 {{- range $name, $database := .Values.database.databases -}}
-{{- $roles = append $roles (dict "name" $name) -}}
+{{- $roles = append $roles (dict "name" $name "database" $name) -}}
 {{- range $role, $settings := $database.roles -}}
-{{- $roles = append $roles (mergeOverwrite (dict "name" $role) $settings) -}}
+{{- $roles = append $roles (mergeOverwrite (dict "name" $role "database" $name) $settings) -}}
 {{- end -}}
 {{- end -}}
 {{- toYaml $roles -}}
 {{- end -}}
 
-{{- define "payment-gateway.database-env" -}}
-- name: {{ .database | upper }}_{{ if .migrate }}MIGRATE_{{ end }}DATABASE_URL
+{{- define "payment-gateway.database-url-env" -}}
+- name: {{ .env }}
   valueFrom:
     secretKeyRef:
-      name: {{ .database }}-database
-      key: {{ if .migrate }}migrate-{{ end }}database-url
+      name: {{ printf "%s-%s" .cluster (.role | replace "_" "-") }}
+      key: url
 {{- end -}}
 
 {{- define "payment-gateway.image" -}}
