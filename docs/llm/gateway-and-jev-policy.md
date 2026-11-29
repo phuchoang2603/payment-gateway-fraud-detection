@@ -33,7 +33,7 @@ The shared kagent model configuration sends model calls to the gateway’s `/v1`
 | Mesh authorization | Istio ambient `AuthorizationPolicy`: only the gateway (and the endpoint picker, benchmark and metrics agent where needed) may reach vLLM, `rag-api` and `risk-serving`; only listed identities may reach the gateway | A pod that skips the gateway is refused at the connection, before any key check |
 | Agent egress | Agents run in Substrate actors outside the mesh; their only way out is Substrate's egress gateway, which injects the agents' key and is admitted by its own identity | Credentials stay outside the actor; the egress gateway injects them from Secrets |
 
-Gateway clients admitted by identity: Substrate's egress gateway (agents), `rag-api`, the RAG workflow (`data/rag-pipeline`), the kagent controller (MCP tool discovery) and the benchmark.
+Gateway clients admitted by identity: Substrate's egress gateway (agents), `rag-api`, the RAG workflow (`gateway-llm/rag-pipeline`), the kagent controller (MCP tool discovery) and the benchmark.
 
 ## Jev policy
 
