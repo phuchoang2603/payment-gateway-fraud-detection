@@ -103,10 +103,10 @@ def create_app(transport=None):
         async with httpx.AsyncClient(transport=transport, follow_redirects=False, trust_env=False) as client:
             state["client"] = client
             state["model"] = Model(
-                client, os.getenv("MODEL_URL", "http://payment-risk-predictor.ml.svc.cluster.local")
+                client, os.getenv("MODEL_URL", "http://payment-risk-predictor.gateway-ml.svc.cluster.local")
             )
             state["reference"] = Reference(
-                client, os.getenv("REFERENCE_URL", "http://payment-risk-drift.ml.svc.cluster.local")
+                client, os.getenv("REFERENCE_URL", "http://payment-risk-drift.gateway-ml.svc.cluster.local")
             )
             async with mcp.session_manager.run():
                 yield
