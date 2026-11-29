@@ -258,6 +258,10 @@ spec:
       script:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
         command: [python3]
+        resources:
+          requests: {cpu: 50m}
+          limits: {memory: 256Mi}
+        {{- include "data-pipelines.securityContext" . | nindent 8 }}
         source: |
           import json
           from datetime import date, timedelta
