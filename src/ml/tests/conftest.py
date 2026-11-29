@@ -7,7 +7,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def tenant_namespace(monkeypatch):
-    monkeypatch.setenv("ML_NAMESPACE", "ml")
+    """Sets the tenant ML namespace that the in-cluster steps read from their environment."""
+    monkeypatch.setenv("ML_NAMESPACE", "gateway-ml")
 
 
 @pytest.fixture(scope="session")
