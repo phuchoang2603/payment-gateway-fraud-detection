@@ -17,48 +17,49 @@ global:
     ghcr.io/phuchoang2603/payment-gateway-fraud-detection/drift: dev
     ghcr.io/phuchoang2603/payment-gateway-fraud-detection/risk-serving: dev
 destinationServer: https://kubernetes.default.svc
-namePrefix: payment-gateway
+applicationNamespace: gateway
+project: gateway
 applications:
   kafka:
-    destinationNamespace: payment-gateway
+    destinationNamespace: gateway
     path: infra/charts/kafka
   payment-gateway:
-    destinationNamespace: payment-gateway
+    destinationNamespace: gateway
     path: infra/charts/payment-gateway
     ignoreDifferences:
       - group: gateway.networking.k8s.io
         kind: HTTPRoute
-        namespace: payment-gateway
+        namespace: gateway
         name: edge
         jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
       - group: ""
         kind: Service
-        namespace: payment-gateway
+        namespace: gateway
         name: edge
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
       - group: ""
         kind: Service
-        namespace: payment-gateway
+        namespace: gateway
         name: edge-canary
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
   live-traffic:
     enabled: false
-    destinationNamespace: payment-gateway
+    destinationNamespace: gateway
     path: infra/charts/live-traffic
   data-pipelines:
-    destinationNamespace: data
+    destinationNamespace: gateway-data
     path: infra/charts/data-pipelines
     syncWave: "2"
   lakehouse:
-    destinationNamespace: data
+    destinationNamespace: gateway-data
     path: infra/charts/lakehouse
     syncWave: "1"
   clickhouse:
-    destinationNamespace: data
+    destinationNamespace: gateway-data
     path: infra/charts/clickhouse
   llm-platform:
     enabled: false
-    destinationNamespace: llm
+    destinationNamespace: gateway-llm
     path: infra/charts/llm-platform
     ignoreDifferences:
       - group: ate.dev
@@ -67,46 +68,46 @@ applications:
       - group: argoproj.io
         kind: Rollout
         name: risk-serving
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/replicas]
       - group: ""
         kind: Service
         name: risk-serving
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
       - group: ""
         kind: Service
         name: risk-serving-preview
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
   rag-pipeline:
     enabled: false
-    destinationNamespace: llm
+    destinationNamespace: gateway-llm
     path: infra/charts/rag-pipeline
     ignoreDifferences:
       - group: argoproj.io
         kind: Rollout
         name: rag-api
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/replicas]
       - group: ""
         kind: Service
         name: rag-api
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
       - group: ""
         kind: Service
         name: rag-api-preview
-        namespace: llm
+        namespace: gateway-llm
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
   ml-training:
     enabled: false
-    destinationNamespace: ml
+    destinationNamespace: gateway-ml
     path: infra/charts/ml-training
     syncWave: "3"
     ignoreDifferences:
       - group: gateway.networking.k8s.io
         kind: HTTPRoute
-        namespace: ml
+        namespace: gateway-ml
         name: payment-risk-ab
         jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
