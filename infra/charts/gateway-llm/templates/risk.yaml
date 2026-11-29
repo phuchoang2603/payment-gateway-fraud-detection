@@ -30,12 +30,12 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: risk-serving
-        app.kubernetes.io/part-of: llm-platform
+        app.kubernetes.io/part-of: gateway-llm
     spec:
       serviceAccountName: risk-serving
       automountServiceAccountToken: false
       securityContext:
-        {{- include "llm-platform.podSecurity" (dict "uid" 65532) | nindent 8 }}
+        {{- include "gateway-llm.podSecurity" (dict "uid" 65532) | nindent 8 }}
       containers:
         - name: risk
           image: {{ printf "%s:%s" $risk.image (required "risk image tag missing" (index .Values.global.imageTags $risk.image)) | quote }}
@@ -58,7 +58,7 @@ spec:
             periodSeconds: 20
           securityContext:
             readOnlyRootFilesystem: true
-            {{- include "llm-platform.containerSecurity" . | nindent 12 }}
+            {{- include "gateway-llm.containerSecurity" . | nindent 12 }}
           resources:
             {{- toYaml $risk.resources | nindent 12 }}
 ---
@@ -124,7 +124,7 @@ spec:
     - from:
         - source:
             principals:
-              - cluster.local/ns/{{ .Release.Namespace }}/sa/{{ .Values.gateway.name }}
+              - cluster.local/ns/{{ .Values.platform.gateway.namespace }}/sa/{{ .Values.platform.gateway.name }}
               - {{ .Values.metricsAgent }}
               - cluster.local/ns/{{ .Release.Namespace }}/sa/risk-serving-analysis
               - cluster.local/ns/{{ .Release.Namespace }}/sa/llm-benchmark
