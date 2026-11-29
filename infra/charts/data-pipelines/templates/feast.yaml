@@ -60,9 +60,14 @@ spec:
           {{- toYaml .Values.features.materializeResources | nindent 10 }}
         volumeMounts:
           - {name: spill, mountPath: /tmp/spark}
+          {{- include "data-pipelines.identityMount" $ | nindent 10 }}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
       volumes:
         {{- include "data-pipelines.featureScratch" (dict "root" $ "name" "spill" "size" .Values.features.spillSize) | nindent 8 }}
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
     - name: verify
+      volumes:
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
       container:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.feast "global" .Values.global) | quote }}
         command: [python, -m, fraud_feast.verify_online]
@@ -71,6 +76,12 @@ spec:
             value: {{ $report | quote }}
           {{- include "data-pipelines.env" $ | nindent 10 }}
           {{- include "data-pipelines.feastEnv" $ | nindent 10 }}
+        volumeMounts:
+          {{- include "data-pipelines.identityMount" $ | nindent 10 }}
+        resources:
+          requests: {cpu: 50m}
+          limits: {memory: 512Mi}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
     {{- include "data-pipelines.publish" (dict "root" $ "pipelines" "feast-materialize" "dataset" .Values.bronze.datasetVersion "report" $report) | nindent 4 }}
 ---
 apiVersion: argoproj.io/v1alpha1

@@ -58,6 +58,10 @@ spec:
         env:
           - {name: HISTORY_RANGE_START, value: {{ .Values.features.historyStart | quote }}}
           - {name: HISTORY_RANGE_END, value: {{ .Values.features.historyEnd | quote }}}
+        resources:
+          requests: {cpu: 50m}
+          limits: {memory: 256Mi}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
     - name: unit
       parallelism: 1
       inputs:
@@ -119,7 +123,7 @@ spec:
             image: {{ include "data-pipelines.image" (dict "image" .Values.images.streaming "global" $.Values.global) | quote }}
             imagePullPolicy: IfNotPresent
             flinkVersion: v2_3
-            serviceAccount: fraud-streaming
+            serviceAccount: flink
             flinkConfiguration:
               taskmanager.numberOfTaskSlots: '1'
               taskmanager.rpc.port: '6122'
@@ -155,9 +159,6 @@ spec:
               s3.endpoint: {{ .Values.config.S3_ENDPOINT | quote }}
               s3.path.style.access: {{ .Values.config.S3_PATH_STYLE | toString | quote }}
               s3.region: {{ .Values.config.AWS_REGION | quote }}
-              {{- if eq .Values.config.S3_ENDPOINT "https://storage.googleapis.com" }}
-              fs.s3a.endpoint.region: {{ .Values.config.AWS_REGION | quote }}
-              {{- end }}
               restart-strategy.type: exponential-delay
               resourcemanager.taskmanager-registration.timeout: 10min
               slot.request.timeout: 15min
@@ -195,25 +196,14 @@ spec:
                   fsGroup: 9999
                   seccompProfile:
                     type: RuntimeDefault
+                volumes:
+                  {{- include "data-pipelines.identityVolume" $ | nindent 18 }}
                 containers:
                   - name: flink-main-container
                     ports:
                       - {name: metrics, containerPort: 9249, protocol: TCP}
                     env:
-                      {{- if eq .Values.config.S3_ENDPOINT "https://storage.googleapis.com" }}
-                      - name: ENABLE_BUILT_IN_PLUGINS
-                        value: flink-s3-fs-hadoop-2.3.0.jar
-                      {{- end }}
-                      - name: AWS_ACCESS_KEY_ID
-                        valueFrom:
-                          secretKeyRef:
-                            name: {{ .Values.storage.externalSecret.name }}
-                            key: AWS_ACCESS_KEY_ID
-                      - name: AWS_SECRET_ACCESS_KEY
-                        valueFrom:
-                          secretKeyRef:
-                            name: {{ .Values.storage.externalSecret.name }}
-                            key: AWS_SECRET_ACCESS_KEY
+                      {{- include "data-pipelines.storageEnv" $ | nindent 22 }}
                       - name: KAFKA_BROKERS
                         value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
                       - name: FEATURE_EPOCH
@@ -232,6 +222,8 @@ spec:
                         value: {{ "{{inputs.parameters.run}}" | quote }}
                       - name: MAX_ENTITY_ENTRIES
                         value: {{ "50000" | quote }}
+                    volumeMounts:
+                      {{- include "data-pipelines.identityMount" $ | nindent 22 }}
                     securityContext:
                       allowPrivilegeEscalation: false
                       capabilities:
@@ -349,12 +341,21 @@ spec:
           requests: {cpu: 50m, ephemeral-storage: 256Mi}
           limits: {memory: 512Mi, ephemeral-storage: 1Gi}
           {{- end }}
-        {{- if eq $mode "seed" }}
+        {{- if has $mode (list "seed" "verify" "writer") }}
         volumeMounts:
+          {{- include "data-pipelines.identityMount" $ | nindent 10 }}
+          {{- if eq $mode "seed" }}
           - {name: sort, mountPath: /tmp/history-sort}
+          {{- end }}
+        {{- end }}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
+      {{- if has $mode (list "seed" "verify" "writer") }}
       volumes:
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
+        {{- if eq $mode "seed" }}
         {{- include "data-pipelines.featureScratch" (dict "root" $ "name" "sort" "size" "60Gi") | nindent 8 }}
         {{- end }}
+      {{- end }}
     {{- end }}
     - name: cleanup
       inputs:
@@ -401,6 +402,8 @@ spec:
       inputs:
         parameters:
           - {name: start}
+      volumes:
+        {{- include "data-pipelines.identityVolume" . | nindent 8 }}
       container:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.openmetadata "global" .Values.global) | quote }}
         command: [python, -m, openmetadata.publish]
@@ -415,4 +418,10 @@ spec:
           - name: RUN_REPORT
             value: {{ printf "%s/history/{{workflow.name}}/{{inputs.parameters.start}}.json" .Values.features.reportRoot | quote }}
           {{- include "data-pipelines.env" . | nindent 10 }}
+        volumeMounts:
+          {{- include "data-pipelines.identityMount" . | nindent 10 }}
+        resources:
+          requests: {cpu: 50m}
+          limits: {memory: 512Mi}
+        {{- include "data-pipelines.securityContext" . | nindent 8 }}
 {{- end }}

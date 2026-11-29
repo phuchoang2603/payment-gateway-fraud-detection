@@ -67,6 +67,19 @@ spec:
   redisConfig:
     additionalRedisConfig: {{ $redis.name }}-config
 ---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: {{ $redis.password.secretName }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  length: 32
+  allowRepeat: true
+  noUpper: false
+  encoding: hex
+---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -75,17 +88,19 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
 spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: gateway-doppler
+  refreshInterval: "0"
   target:
     name: {{ $redis.password.secretName }}
     creationPolicy: Owner
-  data:
-    - secretKey: {{ $redis.password.secretKey }}
-      remoteRef:
-        key: {{ $redis.password.remoteKey }}
+    template:
+      data:
+        {{ $redis.password.secretKey }}: {{ `'{{ .password }}'` }}
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: {{ $redis.password.secretName }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

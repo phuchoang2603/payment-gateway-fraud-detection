@@ -4,6 +4,32 @@
 {{- printf "%s:%s" $repository $tag -}}
 {{- end -}}
 
+{{- define "data-pipelines.identityVolume" -}}
+- name: rustfs-token
+  projected:
+    sources:
+      - serviceAccountToken:
+          audience: sts.rustfs
+          expirationSeconds: 3600
+          path: token
+{{- end -}}
+
+{{- define "data-pipelines.identityMount" -}}
+- name: rustfs-token
+  mountPath: /var/run/secrets/rustfs
+  readOnly: true
+{{- end -}}
+
+{{- define "data-pipelines.securityContext" -}}
+securityContext:
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  seccompProfile:
+    type: RuntimeDefault
+  capabilities:
+    drop: [ALL]
+{{- end -}}
+
 {{- define "data-pipelines.generator.step" -}}
 {{- $values := .root.Values -}}
 {{- $image := include "data-pipelines.image" (dict "image" $values.images.simulator "global" .root.Values.global) -}}
@@ -19,6 +45,8 @@ retryStrategy:
 nodeSelector:
   {{- toYaml . | nindent 2 }}
 {{- end }}
+volumes:
+  {{- include "data-pipelines.identityVolume" . | nindent 2 }}
 container:
   image: {{ $image | quote }}
   command: [simulator]
@@ -39,46 +67,30 @@ container:
     - name: SHARD_COUNT
       value: "{{ "{{workflow.parameters.shards}}" }}"
 {{- end }}
-    - name: AWS_REGION
-      value: {{ $values.config.AWS_REGION | quote }}
-    - name: S3_ENDPOINT
-      value: {{ $values.config.S3_ENDPOINT | quote }}
-    - name: S3_PATH_STYLE
-      value: {{ $values.config.S3_PATH_STYLE | quote }}
-    - name: AWS_ACCESS_KEY_ID
-      valueFrom:
-        secretKeyRef:
-          name: {{ $values.storage.externalSecret.name }}
-          key: AWS_ACCESS_KEY_ID
-    - name: AWS_SECRET_ACCESS_KEY
-      valueFrom:
-        secretKeyRef:
-          name: {{ $values.storage.externalSecret.name }}
-          key: AWS_SECRET_ACCESS_KEY
+    {{- include "data-pipelines.storageEnv" .root | nindent 4 }}
+  volumeMounts:
+    {{- include "data-pipelines.identityMount" . | nindent 4 }}
   resources:
     requests:
       {{- toYaml $values.generator.resources.requests | nindent 6 }}
     limits:
       {{- toYaml $values.generator.resources.limits | nindent 6 }}
+  {{- include "data-pipelines.securityContext" . | nindent 2 }}
 {{- end -}}
 
 {{- define "data-pipelines.storageEnv" -}}
 - name: AWS_REGION
   value: {{ .Values.config.AWS_REGION | quote }}
+- name: AWS_ROLE_ARN
+  value: {{ .Values.config.AWS_ROLE_ARN | quote }}
+- name: AWS_ENDPOINT_URL_STS
+  value: {{ .Values.config.S3_ENDPOINT | quote }}
+- name: AWS_WEB_IDENTITY_TOKEN_FILE
+  value: /var/run/secrets/rustfs/token
 - name: S3_ENDPOINT
   value: {{ .Values.config.S3_ENDPOINT | quote }}
 - name: S3_PATH_STYLE
   value: {{ .Values.config.S3_PATH_STYLE | quote }}
-- name: AWS_ACCESS_KEY_ID
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.storage.externalSecret.name }}
-      key: AWS_ACCESS_KEY_ID
-- name: AWS_SECRET_ACCESS_KEY
-  valueFrom:
-    secretKeyRef:
-      name: {{ .Values.storage.externalSecret.name }}
-      key: AWS_SECRET_ACCESS_KEY
 {{- end -}}
 
 {{- define "data-pipelines.martsEnv" -}}
@@ -102,15 +114,18 @@ container:
   value: {{ .Values.catalog.icebergRestUri | quote }}
 - name: ICEBERG_WAREHOUSE
   value: {{ .Values.catalog.icebergWarehouse | quote }}
-- name: ICEBERG_CLIENT_ID
-  value: {{ .Values.catalog.icebergClientId | quote }}
 - name: ICEBERG_OAUTH2_URI
   value: {{ .Values.catalog.icebergOauth2Uri | quote }}
+- name: ICEBERG_CLIENT_ID
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.catalog.icebergSecret }}
+      key: client-id
 - name: ICEBERG_CLIENT_SECRET
   valueFrom:
     secretKeyRef:
-      name: {{ .Values.catalog.icebergSecret.name }}
-      key: ICEBERG_CLIENT_SECRET
+      name: {{ .Values.catalog.icebergSecret }}
+      key: client-secret
 {{- end -}}
 
 {{- define "data-pipelines.env" -}}
@@ -192,6 +207,8 @@ retryStrategy:
   retryStrategy:
     limit: 2
     retryPolicy: OnError
+  volumes:
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
   container:
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.openmetadata "global" .root.Values.global) | quote }}
     command: [python, -m, openmetadata.publish]
@@ -207,6 +224,12 @@ retryStrategy:
       - name: RUN_REPORT
         value: {{ .report | default "" | quote }}
 {{- include "data-pipelines.env" .root | nindent 6 }}
+    volumeMounts:
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 512Mi}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
 {{- end -}}
 
 {{- define "data-pipelines.codeVersion" -}}
@@ -230,6 +253,8 @@ retryStrategy:
         valueFrom:
           path: /tmp/plan/silver_snapshots
           default: "{}"
+  volumes:
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
   container:
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.openmetadata "global" .root.Values.global) | quote }}
     command: [python, -m, openmetadata.plan]
@@ -243,6 +268,12 @@ retryStrategy:
       - name: DP_CODE_VERSION
         value: {{ include "data-pipelines.codeVersion" .root | quote }}
 {{- include "data-pipelines.env" .root | nindent 6 }}
+    volumeMounts:
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 512Mi}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
 {{- end -}}
 {{- define "data-pipelines.wapBranch" -}}
 audit-{{ "{{workflow.name}}" }}
@@ -253,6 +284,8 @@ audit-{{ "{{workflow.name}}" }}
   retryStrategy:
     limit: 2
     retryPolicy: OnError
+  volumes:
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
   container:
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.openmetadata "global" .root.Values.global) | quote }}
     command: [python, -m, openmetadata.wap]
@@ -262,6 +295,12 @@ audit-{{ "{{workflow.name}}" }}
       - name: WAP_BRANCH
         value: {{ include "data-pipelines.wapBranch" . | quote }}
 {{- include "data-pipelines.env" .root | nindent 6 }}
+    volumeMounts:
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 512Mi}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
 {{- end -}}
 
 {{- define "data-pipelines.checks" -}}
@@ -294,10 +333,16 @@ audit-{{ "{{workflow.name}}" }}
       - name: metadata-connectors
         mountPath: /etc/metadata
         readOnly: true
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 1Gi}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
   volumes:
     - name: metadata-connectors
       configMap:
         name: {{ .root.Values.checks.connectorsConfigMap }}
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
 {{- end -}}
 
 {{- define "data-pipelines.marts-step" -}}
@@ -324,6 +369,8 @@ audit-{{ "{{workflow.name}}" }}
         valueFrom:
           path: /tmp/marts
   {{- end }}
+  volumes:
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
   container:
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.spark "global" .root.Values.global) | quote }}
     command: {{ .command | toJson }}
@@ -345,8 +392,11 @@ audit-{{ "{{workflow.name}}" }}
         value: {{ include "data-pipelines.codeVersion" .root | quote }}
       {{- end }}
 {{- include "data-pipelines.martsEnv" .root | nindent 6 }}
+    volumeMounts:
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
     resources:
       {{- toYaml .root.Values.marts.resources | nindent 6 }}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
 {{- end -}}
 
 {{- define "data-pipelines.profile" -}}
@@ -359,6 +409,11 @@ audit-{{ "{{workflow.name}}" }}
   retryStrategy:
     limit: 2
     retryPolicy: OnError
+  volumes:
+    - name: metadata-connectors
+      configMap:
+        name: {{ .root.Values.checks.connectorsConfigMap }}
+    {{- include "data-pipelines.identityVolume" .root | nindent 4 }}
   container:
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.openmetadata "global" .root.Values.global) | quote }}
     command: [python, -m, openmetadata.profile]
@@ -375,10 +430,11 @@ audit-{{ "{{workflow.name}}" }}
       - name: metadata-connectors
         mountPath: /etc/metadata
         readOnly: true
-  volumes:
-    - name: metadata-connectors
-      configMap:
-        name: {{ .root.Values.checks.connectorsConfigMap }}
+      {{- include "data-pipelines.identityMount" .root | nindent 6 }}
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 1Gi}
+    {{- include "data-pipelines.securityContext" .root | nindent 4 }}
 {{- end -}}
 
 {{- define "data-pipelines.spark-application" -}}
@@ -400,7 +456,7 @@ spec:
     sparkVersion: "4.1.3"
   sparkConf:
     spark.kubernetes.container.image: {{ $image | quote }}
-    spark.kubernetes.authenticate.driver.serviceAccountName: data-pipelines-spark
+    spark.kubernetes.authenticate.driver.serviceAccountName: spark
     spark.kubernetes.executor.deleteOnTermination: "true"
     spark.kubernetes.driver.request.cores: {{ $sizing.driver.requestCores | quote }}
     spark.driver.cores: {{ $sizing.driver.cores | quote }}
@@ -452,7 +508,10 @@ spec:
           dp-product: {{ .product }}
           dp-stage: {{ .stage }}
       spec:
+        serviceAccountName: spark
         {{- include "data-pipelines.driverPlacement" .root | nindent 8 }}
+        volumes:
+          {{- include "data-pipelines.identityVolume" .root | nindent 10 }}
         containers:
           - name: spark-kubernetes-driver
             resources:
@@ -476,6 +535,9 @@ spec:
               - name: {{ .name }}
                 value: {{ .value | quote }}
               {{- end }}
+            volumeMounts:
+              {{- include "data-pipelines.identityMount" .root | nindent 14 }}
+            {{- include "data-pipelines.securityContext" .root | nindent 12 }}
   executorSpec:
     podTemplateSpec:
       metadata:
@@ -486,7 +548,10 @@ spec:
           dp-product: {{ .product }}
           dp-stage: {{ .stage }}
       spec:
+        serviceAccountName: spark
         {{- include "data-pipelines.placement" .root | nindent 8 }}
+        volumes:
+          {{- include "data-pipelines.identityVolume" .root | nindent 10 }}
         containers:
           - name: spark-kubernetes-executor
             resources:
@@ -496,6 +561,9 @@ spec:
                 ephemeral-storage: {{ $sizing.executor.ephemeralStorage | quote }}
             env:
               {{- include "data-pipelines.env" .root | nindent 14 }}
+            volumeMounts:
+              {{- include "data-pipelines.identityMount" .root | nindent 14 }}
+            {{- include "data-pipelines.securityContext" .root | nindent 12 }}
 {{- end -}}
 
 {{- define "data-pipelines.checksumEnv" -}}
