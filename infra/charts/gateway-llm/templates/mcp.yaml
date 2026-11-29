@@ -1,5 +1,5 @@
-{{- $gateway := .Values.gateway }}
-{{- range $name, $server := $gateway.mcpServers }}
+{{- $gateway := .Values.platform.gateway }}
+{{- range $name, $server := .Values.mcpServers }}
 ---
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayBackend
@@ -22,6 +22,7 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $gateway.name }}
+      namespace: {{ $gateway.namespace }}
       sectionName: http
   rules:
     - matches:
@@ -32,29 +33,4 @@ spec:
           name: mcp-{{ $name }}
       timeouts:
         request: 60s
----
-apiVersion: agentgateway.dev/v1alpha1
-kind: AgentgatewayPolicy
-metadata:
-  name: mcp-{{ $name }}
-spec:
-  targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: mcp-{{ $name }}
-  traffic:
-    apiKeyAuthentication:
-      mode: Strict
-      location:
-        header:
-          name: x-api-key
-      secretSelector:
-        matchLabels:
-          {{ $gateway.keyLabel }}: "true"
-    rateLimit:
-      local:
-        - requests: {{ $gateway.limits.requestsPerMinute }}
-          burst: {{ $gateway.limits.burst }}
-          unit: Minutes
-          key: apiKey.client
 {{- end }}

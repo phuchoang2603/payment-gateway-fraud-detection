@@ -1,5 +1,5 @@
-{{- $gateway := .Values.gateway }}
-{{- range $name, $api := $gateway.apiRoutes }}
+{{- $gateway := .Values.platform.gateway }}
+{{- range $name, $api := .Values.apiRoutes }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -8,6 +8,7 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $gateway.name }}
+      namespace: {{ $gateway.namespace }}
       sectionName: http
   rules:
     - matches:
@@ -32,6 +33,7 @@ metadata:
 spec:
   parentRefs:
     - name: {{ $gateway.name }}
+      namespace: {{ $gateway.namespace }}
       sectionName: public
   hostnames: [{{ . | quote }}]
   rules:
@@ -42,45 +44,5 @@ spec:
           port: {{ $api.port }}
       timeouts:
         request: 30s
----
-apiVersion: networking.cfargotunnel.com/v1alpha1
-kind: TunnelBinding
-metadata:
-  name: api-{{ $name }}
-subjects:
-  - name: {{ $gateway.name }}
-    spec:
-      fqdn: {{ . | quote }}
-      target: http://{{ $gateway.name }}.{{ $.Release.Namespace }}.svc.cluster.local:{{ $gateway.public.port }}
-tunnelRef:
-  kind: ClusterTunnel
-  name: {{ $gateway.public.clusterTunnel }}
 {{- end }}
----
-apiVersion: agentgateway.dev/v1alpha1
-kind: AgentgatewayPolicy
-metadata:
-  name: api-{{ $name }}
-spec:
-  targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: api-{{ $name }}
-    {{- if $api.hostname }}
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: api-{{ $name }}-public
-    {{- end }}
-  traffic:
-    apiKeyAuthentication:
-      mode: Strict
-      secretSelector:
-        matchLabels:
-          {{ $gateway.keyLabel }}: "true"
-    rateLimit:
-      local:
-        - requests: {{ $gateway.limits.requestsPerMinute }}
-          burst: {{ $gateway.limits.burst }}
-          unit: Minutes
-          key: apiKey.client
 {{- end }}

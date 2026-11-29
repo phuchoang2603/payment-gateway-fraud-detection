@@ -1,8 +1,4 @@
-{{- define "llm-platform.principal" -}}
-{{- printf "cluster.local/ns/%s/sa/%s" .namespace .name -}}
-{{- end -}}
-
-{{- define "llm-platform.podSecurity" -}}
+{{- define "gateway-llm.podSecurity" -}}
 runAsNonRoot: true
 runAsUser: {{ .uid }}
 runAsGroup: {{ .uid }}
@@ -11,7 +7,7 @@ seccompProfile:
   type: RuntimeDefault
 {{- end -}}
 
-{{- define "llm-platform.containerSecurity" -}}
+{{- define "gateway-llm.containerSecurity" -}}
 allowPrivilegeEscalation: false
 capabilities:
   drop: [ALL]

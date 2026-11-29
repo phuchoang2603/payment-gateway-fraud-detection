@@ -1,10 +1,6 @@
 apiVersion: v2
-name: llm-platform
-description: Self-hosted LLM serving, agent gateway, analyst agents and their registry catalog
+name: gateway-llm
+description: "Tenant workloads of the LLM platform: analyst agents, their MCP and A2A routes, risk and knowledge APIs, and the registry catalog"
 type: application
 version: 0.1.0
 kubeVersion: '>=1.34.0-0'
-dependencies:
-  - name: langfuse
-    version: 2.3.0
-    repository: https://langfuse.github.io/langfuse-k8s

@@ -1,15 +1,16 @@
 {{- $catalog_ := .Values.catalog }}
 {{- $registry := $catalog_.registry }}
+{{- $gatewayUrl := printf "http://%s.%s.svc.cluster.local" $.Values.platform.gateway.name $.Values.platform.gateway.namespace }}
 {{- $catalog := list }}
-{{- range $name, $server := .Values.gateway.mcpServers }}
+{{- range $name, $server := .Values.mcpServers }}
 {{- $entry := dict
   "apiVersion" "ar.dev/v1alpha1"
   "kind" "MCPServer"
   "metadata" (dict "name" $name "tag" $server.version)
   "spec" (dict
     "title" $server.title
-    "description" (printf "%s Served through the agent gateway with an agent key." $server.description)
-    "remote" (dict "type" "streamable-http" "url" (printf "http://%s.%s.svc.cluster.local/mcp/%s" $.Values.gateway.name $.Release.Namespace $name))) }}
+    "description" (printf "%s Served through the agent gateway." $server.description)
+    "remote" (dict "type" "streamable-http" "url" (printf "%s/mcp/%s" $gatewayUrl $name))) }}
 {{- $catalog = append $catalog (toYaml $entry) }}
 {{- end }}
 {{- range $agent := .Values.agents.list }}
@@ -34,12 +35,12 @@
     "title" $agent.title
     "description" (printf "%s %s" $agent.description (join " " $notes))
     "source" (dict
-      "repository" (dict "url" $registry.repository "subfolder" "infra/charts/llm-platform")
+      "repository" (dict "url" $registry.repository "subfolder" "infra/charts/gateway-llm")
       "protocol" "A2A")) }}
 {{- with uniq $servers }}
 {{- $refs := list }}
 {{- range $server := . }}
-{{- $refs = append $refs (dict "kind" "MCPServer" "name" $server "tag" (index $.Values.gateway.mcpServers $server).version) }}
+{{- $refs = append $refs (dict "kind" "MCPServer" "name" $server "tag" (index $.Values.mcpServers $server).version) }}
 {{- end }}
 {{- $_ := set $entry.spec "mcpServers" $refs }}
 {{- end }}
@@ -85,7 +86,7 @@ spec:
       serviceAccountName: llm-catalog
       automountServiceAccountToken: false
       securityContext:
-        {{- include "llm-platform.podSecurity" (dict "uid" 65532) | nindent 8 }}
+        {{- include "gateway-llm.podSecurity" (dict "uid" 65532) | nindent 8 }}
       containers:
         - name: publish
           image: {{ $catalog_.image }}
@@ -93,19 +94,18 @@ spec:
           env:
             - name: REGISTRY_URL
               value: {{ $registry.url }}
-            - name: LANGFUSE_URL
-              value: http://langfuse-web.{{ .Release.Namespace }}.svc.cluster.local:3000
+            - {name: LANGFUSE_URL, value: {{ .Values.platform.langfuse.url }}}
             - name: LANGFUSE_PUBLIC_KEY
-              valueFrom: {secretKeyRef: {name: langfuse, key: init-public-key}}
+              valueFrom: {secretKeyRef: {name: langfuse-api, key: public}}
             - name: LANGFUSE_SECRET_KEY
-              valueFrom: {secretKeyRef: {name: langfuse, key: init-secret-key}}
+              valueFrom: {secretKeyRef: {name: langfuse-api, key: secret}}
             - {name: HOME, value: /tmp}
             - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
             - {name: PYTHONUNBUFFERED, value: "1"}
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
-            {{- include "llm-platform.containerSecurity" . | nindent 12 }}
+            {{- include "gateway-llm.containerSecurity" . | nindent 12 }}
           resources:
             requests: {cpu: 10m}
             limits: {memory: 128Mi}
