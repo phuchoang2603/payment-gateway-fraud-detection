@@ -18,10 +18,9 @@ config:
   AWS_REGION: us-east-1
   S3_ENDPOINT: https://minio.home.phuchoang.sbs
   S3_PATH_STYLE: 'true'
-  ICEBERG_REST_URI: http://iceberg-catalog.data.svc.cluster.local:8181/api/catalog
+  ICEBERG_REST_URI: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog
   ICEBERG_WAREHOUSE: lakehouse
-  ICEBERG_CLIENT_ID: platform
-  ICEBERG_OAUTH2_URI: http://iceberg-catalog.data.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
+  ICEBERG_OAUTH2_URI: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
   FEAST_REGISTRY: s3://platform-dev/runs/payment-gateway/feast/registry.pb
   FEAST_STREAM_EPOCHS: history-v20,live-v20
   MODEL_REGISTRY_URL: http://model-registry-service.ml.svc.cluster.local:8080
@@ -32,10 +31,6 @@ storage:
   data:
     AWS_ACCESS_KEY_ID: OBJECT_GATEWAY_ACCESS_KEY_ID
     AWS_SECRET_ACCESS_KEY: OBJECT_GATEWAY_SECRET_ACCESS_KEY
-iceberg:
-  store: gateway-doppler
-  data:
-    ICEBERG_CLIENT_SECRET: ICEBERG_CLIENT_SECRET
 drift:
   enabled: true
   image:

@@ -47,11 +47,15 @@ spec:
                 name: ml-training-config
             - secretRef:
                 name: ml-training-storage
-            - secretRef:
-                name: ml-training-iceberg
           env:
             - name: RUN_ROOT
               value: {{ printf "%s/notebook" .Values.config.RUN_ROOT | quote }}
+            - name: ICEBERG_CLIENT_ID
+              valueFrom:
+                secretKeyRef: {name: polaris-gateway, key: client-id}
+            - name: ICEBERG_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef: {name: polaris-gateway, key: client-secret}
           ports:
             - name: notebook-port
               containerPort: 8888

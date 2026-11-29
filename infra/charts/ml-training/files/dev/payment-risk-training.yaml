@@ -1260,8 +1260,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1307,13 +1305,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-check-examples:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1331,8 +1331,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1374,13 +1372,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-fit-on-gpu:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1398,8 +1398,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1446,8 +1444,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1489,13 +1485,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-plan-examples:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1513,8 +1511,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1560,13 +1556,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-plan-windows:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1584,8 +1582,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1627,13 +1623,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-publish-metrics:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1651,8 +1649,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1699,8 +1695,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1742,13 +1736,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-roll-out:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1766,8 +1762,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1814,8 +1808,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1857,13 +1849,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-stage-examples:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1881,8 +1875,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
@@ -1928,13 +1920,15 @@ platforms:
               runtimeValue:
                 constant: ml-training-storage
           - keyToEnv:
+            - envVar: ICEBERG_CLIENT_ID
+              secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
-              secretKey: ICEBERG_CLIENT_SECRET
+              secretKey: client-secret
             optional: false
-            secretName: ml-training-iceberg
+            secretName: polaris-gateway
             secretNameParameter:
               runtimeValue:
-                constant: ml-training-iceberg
+                constant: polaris-gateway
         exec-tune-params:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1952,8 +1946,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY

@@ -135,7 +135,8 @@ def test_the_worker_environment_has_settings_and_secret_references(monkeypatch):
     assert secret == {
         "AWS_ACCESS_KEY_ID": {"name": "ml-training-storage", "key": "AWS_ACCESS_KEY_ID"},
         "AWS_SECRET_ACCESS_KEY": {"name": "ml-training-storage", "key": "AWS_SECRET_ACCESS_KEY"},
-        "ICEBERG_CLIENT_SECRET": {"name": "ml-training-iceberg", "key": "ICEBERG_CLIENT_SECRET"},
+        "ICEBERG_CLIENT_ID": {"name": "polaris-gateway", "key": "client-id"},
+        "ICEBERG_CLIENT_SECRET": {"name": "polaris-gateway", "key": "client-secret"},
     }
 
 
