@@ -31,7 +31,7 @@ metadata:
   namespace: {{ $ns }}
 spec:
   description: {{ $server.description | quote }}
-  url: {{ $gatewayUrl }}/mcp/{{ $name }}
+  url: {{ $gatewayUrl }}:{{ $.Values.platform.gateway.tenantPort }}/mcp/{{ $name }}
   protocol: STREAMABLE_HTTP
   actorJwt:
     audiences: [{{ $.Values.platform.gateway.audience }}]

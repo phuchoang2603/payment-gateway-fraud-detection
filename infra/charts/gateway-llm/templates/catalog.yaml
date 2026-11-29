@@ -10,7 +10,7 @@
   "spec" (dict
     "title" $server.title
     "description" (printf "%s Served through the agent gateway." $server.description)
-    "remote" (dict "type" "streamable-http" "url" (printf "%s/mcp/%s" $gatewayUrl $name))) }}
+    "remote" (dict "type" "streamable-http" "url" (printf "%s:%v/mcp/%s" $gatewayUrl $.Values.platform.gateway.tenantPort $name))) }}
 {{- $catalog = append $catalog (toYaml $entry) }}
 {{- end }}
 {{- range $agent := .Values.agents.list }}
