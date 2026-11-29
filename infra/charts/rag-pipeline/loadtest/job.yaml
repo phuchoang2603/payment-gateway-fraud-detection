@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: knowledge-loadtest
-  namespace: llm
+  namespace: gateway-llm
 spec:
   backoffLimit: 0
   ttlSecondsAfterFinished: 3600
@@ -23,7 +23,7 @@ spec:
           command: [sh, -c]
           args:
             - |
-              locust -f /loadtest/locustfile.py --headless --host http://rag-api.llm.svc.cluster.local:8080 \
+              locust -f /loadtest/locustfile.py --headless --host http://rag-api.gateway-llm.svc.cluster.local:8080 \
                 --users 60 --spawn-rate 10 --run-time 5m --html /tmp/report.html --only-summary
               echo ===LOCUST-HTML===; cat /tmp/report.html; echo; echo ===END===
           env:

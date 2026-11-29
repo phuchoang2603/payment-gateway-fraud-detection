@@ -7,7 +7,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
   name: rag-knowledge
-  namespace: {{ .Values.pipelineNamespace }}
+  namespace: {{ .Release.Namespace }}
 spec:
   serviceAccountName: rag-pipeline
   entrypoint: knowledge
@@ -68,6 +68,9 @@ spec:
             valueFrom: {path: /tmp/outputs/version, default: "{{ "{{inputs.parameters.version}}" }}"}
           - name: skip
             valueFrom: {path: /tmp/outputs/skip, default: "false"}
+      volumes:
+        {{- include "rag-pipeline.storageVolume" . | nindent 8 }}
+        {{- include "rag-pipeline.gatewayVolume" . | nindent 8 }}
       container:
         image: {{ $rag | quote }}
         args: ["{{ "{{inputs.parameters.step}}" }}"]
@@ -81,12 +84,15 @@ spec:
           - name: EMBEDDING_REVISION
             value: {{ .Values.embedding.revision }}
           {{- include "rag-pipeline.storageEnv" . | nindent 10 }}
-          {{- include "rag-pipeline.gatewayEnv" (dict "root" . "secret" "rag-gateway") | nindent 10 }}
+          {{- include "rag-pipeline.gatewayEnv" . | nindent 10 }}
           {{- include "rag-pipeline.dbEnv" (dict "root" . "secret" "rag-db-writer") | nindent 10 }}
         securityContext:
           {{- include "rag-pipeline.containerSecurity" . | nindent 10 }}
         resources:
           {{- toYaml .Values.workflow.resources | nindent 10 }}
+        volumeMounts:
+          {{- include "rag-pipeline.storageMount" . | nindent 10 }}
+          {{- include "rag-pipeline.gatewayMount" . | nindent 10 }}
     - name: checks
       retryStrategy:
         limit: 2
@@ -142,7 +148,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
   name: rag-knowledge-{{ index .Values.global.imageTags .Values.images.pipeline.repository | sha256sum | trunc 10 }}
-  namespace: {{ .Values.pipelineNamespace }}
+  namespace: {{ .Release.Namespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "10"
 spec:

@@ -13,9 +13,8 @@ images:
     repository: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-metadata
 
 uid: 65532
-pipelineNamespace: gateway-data
 storageClass: local-path
-secretStore: gateway-doppler
+dopplerSecretStore: doppler-gateway
 
 storage:
   checksums:
@@ -25,9 +24,12 @@ storage:
   endpoint: https://minio.home.phuchoang.sbs
   region: us-east-1
   pathStyle: true
-  keys:
-    AWS_ACCESS_KEY_ID: OBJECT_GATEWAY_ACCESS_KEY_ID
-    AWS_SECRET_ACCESS_KEY: OBJECT_GATEWAY_SECRET_ACCESS_KEY
+  identity:
+    audience: sts.rustfs
+    roleArn: arn:aws:iam::000000000000:role/rustfs
+    stsEndpoint: https://minio.home.phuchoang.sbs
+    tokenDir: /run/rustfs-token
+    expirationSeconds: 3600
 
 catalog:
   restUri: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog
@@ -44,10 +46,11 @@ openmetadata:
     username: openmetadata
 
 gateway:
-  url: http://agentgateway.llm.svc.cluster.local
-  serviceAccount: agentgateway
-  ingestKey: LLM_GATEWAY_RAG_INGEST_API_KEY
-  apiKeySecret: llm-gateway-ragapi
+  url: http://agentgateway.llm-gateway.svc.cluster.local
+  principal: cluster.local/ns/llm-gateway/sa/agentgateway
+  tokenAudience: llm-gateway
+  tokenDir: /run/llm-gateway-token
+  tokenExpirationSeconds: 3600
 
 metricsAgent: cluster.local/ns/observability/sa/vmagent-vmks
 
@@ -61,8 +64,6 @@ database:
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
   size: 2Gi
   nodeSelector: {}
-  writerPasswordKey: RAG_DB_WRITER_PASSWORD
-  readerPasswordKey: RAG_DB_READER_PASSWORD
   resources:
     requests: {cpu: 50m}
     limits: {memory: 256Mi}
