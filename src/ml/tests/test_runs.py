@@ -79,7 +79,7 @@ def test_listing_runs_keeps_those_with_the_prefix_and_reads_their_state_and_star
     """Runs are listed by name prefix with their state and start time as a timezone-aware instant."""
 
     def responses(method, path, count):
-        assert method == "GET" and "namespace=ml" in path and "display_name" in path
+        assert method == "GET" and "namespace=gateway-ml" in path and "display_name" in path
         assert "Z%22%7D" in path and "%2B" not in path
         return {
             "runs": [
@@ -192,4 +192,4 @@ def test_the_namespace_in_every_query_follows_the_configuration(monkeypatch):
         client.version("v", timeout=0)
     assert ("GET", "/experiments?namespace=team&page_size=100") in seen
     assert ("POST", "/experiments") in seen
-    assert json.dumps(seen).count("namespace=ml") == 0
+    assert json.dumps(seen).count("namespace=gateway-ml") == 0

@@ -200,8 +200,8 @@ def test_wait_deletes_on_timeout_unless_told_not_to(cluster):
     assert cluster.deleted == [("trainjobs", "j")]
 
 
-def test_the_train_job_puts_secrets_in_trainer_env_and_only_the_service_account_in_the_patch():
-    """The webhook forbids env in a runtime patch, so credentials go in `spec.trainer.env`."""
+def test_the_train_job_puts_secrets_in_trainer_env_and_leaves_the_pod_patch_empty():
+    """The webhook forbids env in a runtime patch, so credentials go in `spec.trainer.env`; the runtime sets the identity."""
     job = kube.train_job_spec("ml:1", ["python", "-m", "x"], ["fit", "--seed", "7"], 5400)
     spec = job["spec"]
     assert job["kind"] == "TrainJob" and spec["activeDeadlineSeconds"] == 5400
@@ -221,8 +221,7 @@ def test_the_train_job_puts_secrets_in_trainer_env_and_only_the_service_account_
     (patch,) = spec["runtimePatches"]
     assert "/" in patch["manager"]
     (node,) = patch["trainingRuntimeSpec"]["template"]["spec"]["replicatedJobs"]
-    pod = node["template"]["spec"]["template"]["spec"]
-    assert node["name"] == "node" and pod == {}
+    assert node["name"] == "node" and node["template"]["spec"]["template"] == {}
 
 
 @pytest.mark.parametrize(
