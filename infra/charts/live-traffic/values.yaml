@@ -4,8 +4,8 @@ global:
     ghcr.io/phuchoang2603/payment-gateway-fraud-detection/live-simulator: dev
 image:
   repository: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/live-simulator
-secretStore: gateway-doppler
-kafkaBrokers: payment-gateway-kafka-kafka-bootstrap.payment-gateway.svc:9092
+secretStore: doppler-gateway
+kafkaBrokers: payment-gateway-kafka-kafka-bootstrap.gateway.svc:9092
 simulator:
   enabled: false
   runAsJob: false
@@ -17,7 +17,7 @@ simulator:
   config:
     manifest: s3://platform-dev/datasets/payment-gateway/historical/v18/manifest.json
     manifest_sha256: ''
-    gateway_url: http://edge.payment-gateway.svc:8080
+    gateway_url: http://edge.gateway.svc:8080
     return_url: https://example.com/checkout/complete
     duration_seconds: 300
     payments_per_second: 1

@@ -55,14 +55,17 @@ spec:
               drop: [ALL]
           resources:
             {{- toYaml .Values.simulator.resources | nindent 12 }}
-          envFrom:
-            - secretRef:
-                name: live-source
           env:
             - name: S3_ENDPOINT
               value: {{ .Values.objectStorage.endpoint | quote }}
             - name: AWS_REGION
               value: {{ .Values.objectStorage.region | quote }}
+            - name: AWS_WEB_IDENTITY_TOKEN_FILE
+              value: /run/rustfs-token/token
+            - name: AWS_ROLE_ARN
+              value: arn:aws:iam::000000000000:role/rustfs
+            - name: AWS_ENDPOINT_URL_STS
+              value: {{ .Values.objectStorage.endpoint | quote }}
             - name: S3_PATH_STYLE
               value: {{ .Values.objectStorage.pathStyle | toString | quote }}
             - name: KAFKA_BROKERS
@@ -75,12 +78,22 @@ spec:
                   name: live-gateway
                   key: api-key
           volumeMounts:
+            - name: rustfs-token
+              mountPath: /run/rustfs-token
+              readOnly: true
             - name: config
               mountPath: /etc/simulator
               readOnly: true
             - name: scratch
               mountPath: /tmp
       volumes:
+        - name: rustfs-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: sts.rustfs
+                  expirationSeconds: 3600
+                  path: token
         - name: config
           configMap:
             name: live-simulator

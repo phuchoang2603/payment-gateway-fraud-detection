@@ -23,24 +23,3 @@ spec:
       remoteRef:
         key: GATEWAY_SYNTHETIC_API_KEY
 {{- end }}
-{{- if .Values.simulator.enabled }}
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: live-source
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: {{ .Values.secretStore }}
-  target:
-    name: live-source
-  data:
-    - secretKey: AWS_ACCESS_KEY_ID
-      remoteRef:
-        key: OBJECT_GATEWAY_ACCESS_KEY_ID
-    - secretKey: AWS_SECRET_ACCESS_KEY
-      remoteRef:
-        key: OBJECT_GATEWAY_SECRET_ACCESS_KEY
-{{- end }}
