@@ -3,12 +3,12 @@ applications:
   live-traffic:
     enabled: false
   data-pipelines:
-    enabled: false
+    enabled: true
   clickhouse:
-    enabled: false
+    enabled: true
   ml-training:
-    enabled: false
+    enabled: true
   gateway-llm:
-    enabled: false
+    enabled: true
   rag-pipeline:
-    enabled: false
+    enabled: true
