@@ -120,7 +120,7 @@ def test_the_experiment_is_created_only_when_missing():
     assert calls[-1] == (
         "POST",
         "/experiments",
-        {"display_name": "payment-risk", "namespace": "ml"},
+        {"display_name": "payment-risk", "namespace": "gateway-ml"},
     )
     existing, made = pipelines(
         lambda *_: {"experiments": [{"display_name": "payment-risk", "experiment_id": "e7"}]}
