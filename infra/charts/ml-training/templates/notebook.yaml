@@ -19,7 +19,7 @@ metadata:
 spec:
   template:
     spec:
-      serviceAccountName: fraud-training
+      serviceAccountName: pipeline-runner
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -45,11 +45,10 @@ spec:
           envFrom:
             - configMapRef:
                 name: ml-training-config
-            - secretRef:
-                name: ml-training-storage
           env:
             - name: RUN_ROOT
               value: {{ printf "%s/notebook" .Values.config.RUN_ROOT | quote }}
+            {{- include "ml-training.webIdentityEnv" . | nindent 12 }}
             - name: ICEBERG_CLIENT_ID
               valueFrom:
                 secretKeyRef: {name: polaris-gateway, key: client-id}
@@ -69,8 +68,10 @@ spec:
           volumeMounts:
             - name: workspace
               mountPath: /home/ml
+            {{- include "ml-training.webIdentityMount" . | nindent 12 }}
       volumes:
         - name: workspace
           persistentVolumeClaim:
             claimName: fraud-explore
+        {{- include "ml-training.webIdentityVolume" . | nindent 8 }}
 {{- end }}

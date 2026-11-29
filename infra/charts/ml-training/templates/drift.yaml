@@ -35,6 +35,8 @@ spec:
           env:
             - name: MODEL_REGISTRY_URL
               value: {{ .Values.config.MODEL_REGISTRY_URL | quote }}
+            - name: FRAUD_NAMESPACE
+              value: {{ .Values.drift.fraudNamespace | quote }}
             - name: METRICS_URL
               value: {{ .Values.drift.metrics | quote }}
             - name: ENVIRONMENT
@@ -120,7 +122,7 @@ spec:
       template:
         spec:
           restartPolicy: Never
-          serviceAccountName: fraud-training
+          serviceAccountName: drift-check
           automountServiceAccountToken: false
           securityContext:
             runAsNonRoot: true
@@ -138,7 +140,7 @@ spec:
                 - name: DRIFT_POLICY
                   value: {{ $policy | quote }}
                 - name: KFP_URL
-                  value: http://ml-pipeline.{{ .Values.namespace }}.svc.cluster.local:8888
+                  value: {{ .Values.drift.kfpUrl | quote }}
                 - name: TRAIN_DAYS
                   value: {{ $windows.trainDays | quote }}
                 - name: VALIDATION_DAYS
