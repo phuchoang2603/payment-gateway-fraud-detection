@@ -50,8 +50,6 @@ def lake():
             "oauth2-server-uri": os.environ["ICEBERG_OAUTH2_URI"],
             "scope": "PRINCIPAL_ROLE:ALL",
             "s3.endpoint": os.environ["S3_ENDPOINT"],
-            "s3.access-key-id": os.environ["AWS_ACCESS_KEY_ID"],
-            "s3.secret-access-key": os.environ["AWS_SECRET_ACCESS_KEY"],
             "s3.region": os.environ.get("AWS_REGION", "us-east-1"),
             "s3.force-virtual-addressing": "false"
             if os.environ.get("S3_PATH_STYLE") == "true"

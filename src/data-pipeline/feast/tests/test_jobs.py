@@ -15,8 +15,6 @@ LAKE_ENV = {
     "ICEBERG_CLIENT_SECRET": "secret",
     "ICEBERG_OAUTH2_URI": "http://catalog:8181/api/catalog/v1/oauth/tokens",
     "S3_ENDPOINT": "http://minio:9000",
-    "AWS_ACCESS_KEY_ID": "key",
-    "AWS_SECRET_ACCESS_KEY": "secret",
 }
 
 
