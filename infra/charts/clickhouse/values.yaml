@@ -7,8 +7,6 @@ nodeSelector: {}
 resources:
   requests: {cpu: "2"}
   limits: {memory: 12Gi}
-grafanaDatasource:
-  enabled: true
 users: [admin, openmetadata, grafana, marts]
 storage:
   endpoint: https://minio.home.phuchoang.sbs
