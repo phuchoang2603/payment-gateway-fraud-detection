@@ -19,7 +19,7 @@ Synthetic data only. The profile is observed from attempt_started contexts, so a
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Iceberg table dim_customer in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Iceberg table dim_customer in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### dim_customer

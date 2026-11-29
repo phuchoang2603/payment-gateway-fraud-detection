@@ -19,7 +19,7 @@ Synthetic data only. Labels with linkage violation are contract violations; the 
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Iceberg table labels in schema silver, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Iceberg table labels in schema silver, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### labels

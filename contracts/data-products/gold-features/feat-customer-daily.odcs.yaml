@@ -24,7 +24,7 @@ servers:
   - server: clickhouse
     type: clickhouse
     environment: dev
-    host: clickhouse.data.svc.cluster.local
+    host: clickhouse.gateway-data.svc.cluster.local
     port: 8123
     database: lakehouse
     description: Iceberg table feat_customer_daily in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.
