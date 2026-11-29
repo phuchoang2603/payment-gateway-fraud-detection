@@ -142,7 +142,7 @@ catalog:
   kafkaClient: data-pipelines
   openmetadataSecret:
     name: data-pipelines-openmetadata
-    store: gateway-doppler
+    store: doppler-gateway
     data:
       OPENMETADATA_TOKEN: OPENMETADATA_TOKEN
   connectors:
