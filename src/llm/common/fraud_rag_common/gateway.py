@@ -1,6 +1,7 @@
 import math
 import os
 import time
+from pathlib import Path
 
 import httpx
 
@@ -20,16 +21,20 @@ def normalize(vector: list[float]) -> list[float]:
 
 
 class Embedder:
-    def __init__(self, url: str, api_key: str, model: str, batch_size: int = 32, timeout: float = 120.0):
+    def __init__(self, url: str, token_file: str, model: str, batch_size: int = 32, timeout: float = 120.0):
         self.endpoint = url.rstrip("/") + "/v1/embeddings"
-        self.headers = {"Authorization": f"Bearer {api_key}"}
+        self.token_file = token_file
         self.model = model
         self.batch_size = batch_size
         self.timeout = timeout
 
     @classmethod
     def from_env(cls) -> "Embedder":
-        return cls(os.environ["GATEWAY_URL"], os.environ["GATEWAY_API_KEY"], os.environ["EMBEDDING_MODEL"])
+        return cls(os.environ["GATEWAY_URL"], os.environ["GATEWAY_TOKEN_FILE"], os.environ["EMBEDDING_MODEL"])
+
+    def _headers(self) -> dict[str, str]:
+        # NOTE: the projected ServiceAccount token rotates before it expires, so it is read for every request.
+        return {"Authorization": f"Bearer {Path(self.token_file).read_text().strip()}"}
 
     def _vectors(self, payload: dict) -> list[list[float]]:
         data = sorted(payload["data"], key=lambda item: item["index"])
@@ -41,7 +46,7 @@ class Embedder:
     def documents(self, texts: list[str]) -> list[list[float]]:
         transport = httpx.HTTPTransport(retries=3)
         vectors = []
-        with httpx.Client(transport=transport, timeout=self.timeout, headers=self.headers) as client:
+        with httpx.Client(transport=transport, timeout=self.timeout) as client:
             for start in range(0, len(texts), self.batch_size):
                 batch = texts[start : start + self.batch_size]
                 vectors += self._vectors(self._post(client, batch))
@@ -51,7 +56,7 @@ class Embedder:
 
     def _post(self, client: httpx.Client, batch: list[str]) -> dict:
         for attempt in range(ATTEMPTS):
-            response = client.post(self.endpoint, json={"model": self.model, "input": batch})
+            response = client.post(self.endpoint, headers=self._headers(), json={"model": self.model, "input": batch})
             if response.status_code not in RETRYABLE or attempt == ATTEMPTS - 1:
                 response.raise_for_status()
                 return response.json()
@@ -64,7 +69,7 @@ class Embedder:
 
     async def query(self, client: httpx.AsyncClient, text: str) -> list[float]:
         response = await client.post(
-            self.endpoint, headers=self.headers, json={"model": self.model, "input": [QUERY_INSTRUCTION + text]}
+            self.endpoint, headers=self._headers(), json={"model": self.model, "input": [QUERY_INSTRUCTION + text]}
         )
         response.raise_for_status()
         return self._vectors(response.json())[0]

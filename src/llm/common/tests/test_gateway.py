@@ -9,7 +9,14 @@ def vector(value=1.0):
     return [value] + [0.0] * (DIMENSION - 1)
 
 
-def embedder_with(handler, monkeypatch):
+@pytest.fixture
+def token(tmp_path):
+    path = tmp_path / "token"
+    path.write_text("key\n")
+    return path
+
+
+def embedder_with(handler, monkeypatch, token):
     monkeypatch.setattr(gateway.time, "sleep", lambda seconds: None)
     real_client = httpx.Client
 
@@ -18,10 +25,10 @@ def embedder_with(handler, monkeypatch):
         return real_client(transport=httpx.MockTransport(handler), **kwargs)
 
     monkeypatch.setattr(gateway.httpx, "Client", client)
-    return Embedder("http://gateway", "key", "qwen3-embedding", batch_size=2)
+    return Embedder("http://gateway", str(token), "qwen3-embedding", batch_size=2)
 
 
-def test_documents_are_batched_ordered_and_normalized(monkeypatch):
+def test_documents_are_batched_ordered_and_normalized(monkeypatch, token):
     seen = []
 
     def handler(request):
@@ -31,37 +38,53 @@ def test_documents_are_batched_ordered_and_normalized(monkeypatch):
         data = [{"index": i, "embedding": vector(2.0)} for i in reversed(range(count))]
         return httpx.Response(200, json={"data": data})
 
-    vectors = embedder_with(handler, monkeypatch).documents(["t1", "t2", "t3"])
+    vectors = embedder_with(handler, monkeypatch, token).documents(["t1", "t2", "t3"])
 
     assert len(seen) == 2 and len(vectors) == 3
     assert vectors[0][0] == pytest.approx(1.0)
 
 
-def test_rate_limited_batches_are_retried(monkeypatch):
+def test_rate_limited_batches_are_retried(monkeypatch, token):
     responses = [
         httpx.Response(429, headers={"retry-after": "1"}),
         httpx.Response(200, json={"data": [{"index": 0, "embedding": vector()}]}),
     ]
 
-    vectors = embedder_with(lambda request: responses.pop(0), monkeypatch).documents(["t1"])
+    vectors = embedder_with(lambda request: responses.pop(0), monkeypatch, token).documents(["t1"])
 
     assert len(vectors) == 1 and not responses
 
 
-def test_wrong_dimension_is_rejected(monkeypatch):
+def test_wrong_dimension_is_rejected(monkeypatch, token):
     handler = lambda request: httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0, 0.0]}]})  # noqa: E731
 
     with pytest.raises(ValueError, match="dimension"):
-        embedder_with(handler, monkeypatch).documents(["t1"])
+        embedder_with(handler, monkeypatch, token).documents(["t1"])
 
 
-def test_queries_carry_the_instruction(monkeypatch):
+def test_queries_carry_the_instruction(monkeypatch, token):
     bodies = []
 
     def handler(request):
         bodies.append(request.read().decode())
         return httpx.Response(200, json={"data": [{"index": 0, "embedding": vector()}]})
 
-    embedder_with(handler, monkeypatch).queries(["why declined"])
+    embedder_with(handler, monkeypatch, token).queries(["why declined"])
 
     assert QUERY_INSTRUCTION.split("\n")[0] in bodies[0]
+
+
+def test_the_bearer_token_is_read_for_every_request(monkeypatch, token):
+    """A rotated projected token is used by the next request without rebuilding the client."""
+    headers = []
+
+    def handler(request):
+        headers.append(request.headers["authorization"])
+        token.write_text("rotated\n")
+        return httpx.Response(200, json={"data": [{"index": 0, "embedding": vector()}]})
+
+    embedder = embedder_with(handler, monkeypatch, token)
+    embedder.documents(["a"])
+    embedder.documents(["b"])
+
+    assert headers == ["Bearer key", "Bearer rotated"]

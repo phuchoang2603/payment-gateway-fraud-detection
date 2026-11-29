@@ -21,8 +21,6 @@ OUTPUTS = Path(os.environ.get("STEP_OUTPUTS", "/tmp/outputs"))
 def filesystem() -> fs.S3FileSystem:
     endpoint = urlparse(os.environ["S3_ENDPOINT"])
     return fs.S3FileSystem(
-        access_key=os.environ["AWS_ACCESS_KEY_ID"],
-        secret_key=os.environ["AWS_SECRET_ACCESS_KEY"],
         region=os.environ["AWS_REGION"],
         endpoint_override=endpoint.netloc,
         scheme=endpoint.scheme or "https",
