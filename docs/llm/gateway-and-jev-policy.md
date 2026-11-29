@@ -27,7 +27,7 @@ The shared kagent model configuration sends model calls to the gateway’s `/v1`
 
 | Control | Setting | Why |
 |---|---|---|
-| API key per client | `apiKeyAuthentication: Strict` on every route; one key per client (`agents`, `benchmark`, `ragingest`, `ragapi`) from Doppler, labelled for the gateway's key store. A2A, model and REST routes take it as a bearer token, MCP routes as `x-api-key` | Every call is attributable to a client, and one client's key can be rotated without touching others |
+| Workload token per client | Gateway JWT policy on every route, with audience `llm-gateway`; the token's subject names the client, which the allow-list and rate limits key on. Kubelet rotates each projected token. Public REST hosts keep one API key per client | Every call is attributable to a client, and one client's limits or access can change without touching others |
 | Rate limit per client | 120 requests per minute with a burst of 20, keyed on `apiKey.client`, on the A2A, LLM, MCP and REST routes; a token budget of 60 000 tokens per minute on the LLM route | A runaway agent or script exhausts its own budget, not the GPU |
 | Request screen and PII masking | Mask request/response PII; reject actions/jailbreaks with 403 when the decision model probability reaches 0.5 | Agents are read-only, and the model never sees full card numbers |
 | Mesh authorization | Istio ambient `AuthorizationPolicy`: only the gateway (and the endpoint picker, benchmark and metrics agent where needed) may reach vLLM, `rag-api` and `risk-serving`; only listed identities may reach the gateway | A pod that skips the gateway is refused at the connection, before any key check |
