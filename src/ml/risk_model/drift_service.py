@@ -151,12 +151,10 @@ def create(source, policy):
 def app():
     """Builds the API from the environment, for `uvicorn --factory`."""
     source = Source(
-        os.environ.get(
-            "MODEL_REGISTRY_URL", "http://model-registry-service.ml.svc.cluster.local:8080"
-        ),
+        os.environ["MODEL_REGISTRY_URL"],
         os.environ.get("METRICS_URL", "http://vmsingle-vmks.observability.svc.cluster.local:8428"),
         os.environ.get("ENVIRONMENT", "dev"),
-        os.environ.get("FRAUD_NAMESPACE", "payment-gateway"),
+        os.environ["FRAUD_NAMESPACE"],
         os.environ.get("MODEL_NAME", "payment-risk"),
     )
     return create(source, load_policy(os.environ.get("DRIFT_POLICY", "")))

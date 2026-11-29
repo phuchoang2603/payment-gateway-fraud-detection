@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from model_registry.types import ModelVersionState
 
-from risk_model.registry import RegistryClient, default_url, flatten
+from risk_model.registry import RegistryClient, flatten
 
 
 class Version:
@@ -70,12 +70,6 @@ def test_flatten_fits_the_registry_property_types(value, expected):
     assert flatten(value) == expected
 
 
-def test_the_default_registry_address_follows_the_namespace(monkeypatch):
-    """The in-cluster registry service is looked up in the configured namespace."""
-    monkeypatch.setenv("ML_NAMESPACE", "team")
-    assert default_url() == "http://model-registry-service.team.svc.cluster.local:8080"
-
-
 def test_a_model_never_registered_has_no_versions():
     """Before the first registration the version list is empty and the next version is v1."""
     empty = registry(model=False)
@@ -114,7 +108,7 @@ def test_register_flattens_properties_drops_nones_and_marks_a_candidate():
     assert version == "v1"
     ((name, uri, options),) = client.client.registered
     assert (name, uri) == ("payment-risk", "s3://bucket/model")
-    assert options["version"] == "v1" and options["service_account_name"] == "fraud-training"
+    assert options["version"] == "v1" and options["service_account_name"] == "pipeline-runner"
     assert options["metadata"] == {
         "snapshot": "4507818529279769299",
         "gate": "passed",

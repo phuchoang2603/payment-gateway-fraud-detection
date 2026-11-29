@@ -207,8 +207,11 @@ def promote_challenger(run_id: str, steps_percent: str, promoted: dsl.OutputPath
     return step("promote_challenger", locals(), ("promoted",))
 
 
-def configure(task, *, nodes, memory="1G", cpu="250m", storage=True, retries=0):
-    """Sets a step's caching, retries, resources, environment, credentials and placement."""
+def configure(task, *, nodes, memory="1G", cpu="250m", catalog=True, retries=0):
+    """Sets a step's caching, retries, resources, environment, catalog credentials and placement.
+
+    Object storage needs no secret: the platform projects the RustFS web identity into every run pod.
+    """
     task.set_caching_options(False)
     if retries:
         task.set_retry(num_retries=retries, backoff_duration="30s")
@@ -216,15 +219,7 @@ def configure(task, *, nodes, memory="1G", cpu="250m", storage=True, retries=0):
     task.set_memory_request(memory)
     task.set_memory_limit(memory)
     kubernetes.use_config_map_as_env(task, CONFIG, {key: key for key in CONFIG_KEYS})
-    if storage:
-        kubernetes.use_secret_as_env(
-            task,
-            "ml-training-storage",
-            {
-                "AWS_ACCESS_KEY_ID": "AWS_ACCESS_KEY_ID",
-                "AWS_SECRET_ACCESS_KEY": "AWS_SECRET_ACCESS_KEY",
-            },
-        )
+    if catalog:
         kubernetes.use_secret_as_env(
             task,
             "polaris-gateway",

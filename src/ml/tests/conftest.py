@@ -5,6 +5,11 @@ import os
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def tenant_namespace(monkeypatch):
+    monkeypatch.setenv("ML_NAMESPACE", "ml")
+
+
 @pytest.fixture(scope="session")
 def spark(tmp_path_factory):
     """Returns a local Spark session with an Iceberg warehouse and the `gold`, `silver` and `ml` namespaces."""

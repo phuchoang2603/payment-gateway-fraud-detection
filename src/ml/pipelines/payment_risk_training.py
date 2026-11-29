@@ -125,7 +125,7 @@ def payment_risk_training(environment):
                     trials=tune_trials,
                 ),
                 nodes=environment.nodes,
-                storage=False,
+                catalog=False,
             ).after(split)
             params, experiment = tuned.outputs["params"], tuned.outputs["experiment"]
 
@@ -137,7 +137,7 @@ def payment_risk_training(environment):
                     params=params,
                 ),
                 nodes=environment.nodes,
-                storage=False,
+                catalog=False,
             )
             verdict = light(
                 gate(
@@ -151,7 +151,7 @@ def payment_risk_training(environment):
             configure(
                 publish_metrics(summary=verdict.outputs["summary"]),
                 nodes=environment.nodes,
-                storage=False,
+                catalog=False,
             )
             with dsl.If(verdict.outputs["passed"] == "true", name="passed"):
                 registered = configure(
@@ -174,7 +174,7 @@ def payment_risk_training(environment):
                         role=role,
                     ),
                     nodes=environment.nodes,
-                    storage=False,
+                    catalog=False,
                 )
 
     return training

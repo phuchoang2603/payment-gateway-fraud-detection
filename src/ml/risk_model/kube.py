@@ -9,7 +9,6 @@ from kubernetes.client.rest import ApiException
 
 from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
 
-STORAGE_SECRET = "ml-training-storage"
 ICEBERG_SECRET = "polaris-gateway"
 PASSTHROUGH = (
     "AWS_REGION",
@@ -21,8 +20,6 @@ PASSTHROUGH = (
     "MODEL_REGISTRY_URL",
 )
 SECRET_ENV = {
-    "AWS_ACCESS_KEY_ID": (STORAGE_SECRET, "AWS_ACCESS_KEY_ID"),
-    "AWS_SECRET_ACCESS_KEY": (STORAGE_SECRET, "AWS_SECRET_ACCESS_KEY"),
     "ICEBERG_CLIENT_ID": (ICEBERG_SECRET, "client-id"),
     "ICEBERG_CLIENT_SECRET": (ICEBERG_SECRET, "client-secret"),
 }
@@ -150,10 +147,10 @@ def train_job_spec(image, command, args, timeout, pod_labels=None):
 
     The runtime holds the shared GPU claim, which a runtime patch cannot set. Secret-backed variables go
     in `spec.trainer.env`, because the Trainer webhook rejects environment set through a runtime patch
-    on the node container. The patch runs the pod as the service account and adds `pod_labels`, which a
-    Katib trial needs on its pods because Katib only injects its metrics collector into labelled pods.
+    on the node container. The patch adds `pod_labels`, which a Katib trial needs on its pods because
+    Katib only injects its metrics collector into labelled pods.
     """
-    pod = {"spec": {"serviceAccountName": SERVICE_ACCOUNT}}
+    pod = {}
     if pod_labels:
         pod["metadata"] = {"labels": pod_labels}
     node = {"template": {"spec": {"template": pod}}}

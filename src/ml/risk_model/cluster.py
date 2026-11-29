@@ -2,10 +2,10 @@
 
 import os
 
-SERVICE_ACCOUNT = "fraud-training"
+SERVICE_ACCOUNT = "pipeline-runner"
 MODEL_NAME = "payment-risk"
 
 
 def namespace():
-    """Returns the namespace the training resources live in, `ML_NAMESPACE` or `ml`."""
-    return os.environ.get("ML_NAMESPACE", "ml")
+    """Returns the tenant namespace the training resources live in, set by the chart as `ML_NAMESPACE`."""
+    return os.environ["ML_NAMESPACE"]

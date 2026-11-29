@@ -147,16 +147,13 @@ def test_a_call_sends_json_to_the_api_and_decodes_the_answer(monkeypatch):
     assert sent == [("POST", "http://kfp:8888/apis/v2beta1/runs", b'{"a": 1}', 60)]
 
 
-def test_an_empty_answer_is_an_empty_dict_and_the_base_defaults_to_the_namespace(monkeypatch):
-    """A delete's empty body decodes to {}, and the default API address follows the namespace."""
+def test_an_empty_answer_is_an_empty_dict_and_the_base_comes_from_kfp_url(monkeypatch):
+    """A delete's empty body decodes to {}, and the API address is the one the chart sets."""
     monkeypatch.setattr(runs.urllib.request, "urlopen", lambda request, timeout: Response(b""))
-    monkeypatch.delenv("KFP_URL", raising=False)
-    monkeypatch.setenv("ML_NAMESPACE", "team")
-    client = Pipelines()
-    assert client.base == "http://ml-pipeline.team.svc.cluster.local:8888/apis/v2beta1"
-    assert client.call("DELETE", "/runs/1") == {}
     monkeypatch.setenv("KFP_URL", "http://other:1/")
-    assert Pipelines().base == "http://other:1/apis/v2beta1"
+    client = Pipelines()
+    assert client.base == "http://other:1/apis/v2beta1"
+    assert client.call("DELETE", "/runs/1") == {}
 
 
 def test_the_namespace_in_every_query_follows_the_configuration(monkeypatch):
