@@ -19,7 +19,7 @@ Synthetic data only. Values are as of the last DP3 anchor, so they lag the score
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Iceberg table feat_payment_method_daily in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Iceberg table feat_payment_method_daily in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### feat_payment_method_daily

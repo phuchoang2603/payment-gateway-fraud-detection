@@ -36,7 +36,7 @@ def create_app(transport=None):
     statuses = Counter("risk_view_status_total", "Observed view statuses", ["view", "status"], registry=registry)
     mcp = MCPServer(name="risk", instructions="Read-only online features and what-if payment re-scoring.")
     state = {}
-    feast_url = os.getenv("FEAST_URL", "http://feast-server.data.svc.cluster.local:6566")
+    feast_url = os.getenv("FEAST_URL", "http://feast-server.gateway-data.svc.cluster.local:6566")
 
     async def invoke(tool, request, score):
         with latency.labels(tool).time():

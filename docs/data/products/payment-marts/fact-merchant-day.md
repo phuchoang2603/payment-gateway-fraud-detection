@@ -19,7 +19,7 @@ Synthetic data only. truth_* columns aggregate a synthetic oracle.
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Native MergeTree table in the ClickHouse marts database. The rule placeholder {object} stands for the table and {table:name} for another table of the same build.*<br />• **environment:** dev<br />• **database:** marts<br />• **host:** clickhouse.data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Native MergeTree table in the ClickHouse marts database. The rule placeholder {object} stands for the table and {table:name} for another table of the same build.*<br />• **environment:** dev<br />• **database:** marts<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### fact_merchant_day

@@ -329,7 +329,7 @@ langfuse:
       existingSecretPasswordKey: password
   clickhouse:
     deploy: false
-    host: clickhouse.data.svc.cluster.local
+    host: clickhouse.gateway-data.svc.cluster.local
     httpPort: 8123
     nativePort: 9000
     database: langfuse
@@ -360,7 +360,7 @@ langfuse:
 risk:
   image: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/risk-serving
   port: 8080
-  feastUrl: http://feast-server.data.svc.cluster.local:6566
+  feastUrl: http://feast-server.gateway-data.svc.cluster.local:6566
   modelUrl: http://payment-risk-predictor.ml.svc.cluster.local
   referenceUrl: http://payment-risk-drift.ml.svc.cluster.local
   autoscaling:
