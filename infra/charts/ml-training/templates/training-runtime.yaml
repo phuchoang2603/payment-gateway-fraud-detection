@@ -25,6 +25,7 @@ spec:
               template:
                 spec:
                   restartPolicy: Never
+                  serviceAccountName: pipeline-runner
                   securityContext:
                     runAsNonRoot: true
                     runAsUser: 1000
@@ -34,9 +35,13 @@ spec:
                   resourceClaims:
                     - name: gpu
                       resourceClaimName: {{ .Values.gpu.claim }}
+                  volumes:
+                    {{- include "ml-training.webIdentityVolume" . | nindent 20 }}
                   containers:
                     - name: node
                       image: {{ include "ml-training.image" . | quote }}
+                      env:
+                        {{- include "ml-training.webIdentityEnv" . | nindent 24 }}
                       resources:
                         claims:
                           - name: gpu
@@ -45,4 +50,6 @@ spec:
                         allowPrivilegeEscalation: false
                         capabilities:
                           drop: [ALL]
+                      volumeMounts:
+                        {{- include "ml-training.webIdentityMount" . | nindent 24 }}
 {{- end }}

@@ -2,15 +2,20 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: fraud-training
+  name: pipeline-runner
   namespace: {{ .Values.namespace }}
-secrets:
-  - name: ml-training-storage
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: drift-check
+  namespace: {{ .Values.namespace }}
+automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: fraud-training
+  name: pipeline-runner
   namespace: {{ .Values.namespace }}
 rules:
   - apiGroups: [argoproj.io]
@@ -47,26 +52,18 @@ rules:
   - apiGroups: [""]
     resources: [pods, pods/log]
     verbs: [get, list, watch]
-  - apiGroups: [""]
-    resources: [secrets]
-    resourceNames: [mlpipeline-minio-artifact]
-    verbs: [get]
-  - apiGroups: [""]
-    resources: [configmaps]
-    resourceNames: [kfp-launcher]
-    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: fraud-training
+  name: pipeline-runner
   namespace: {{ .Values.namespace }}
 subjects:
   - kind: ServiceAccount
-    name: fraud-training
+    name: pipeline-runner
     namespace: {{ .Values.namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: fraud-training
+  name: pipeline-runner
 {{- end }}
