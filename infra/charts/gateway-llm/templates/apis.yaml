@@ -9,7 +9,7 @@ spec:
   parentRefs:
     - name: {{ $gateway.name }}
       namespace: {{ $gateway.namespace }}
-      sectionName: http
+      sectionName: tenant
   rules:
     - matches:
         - path: {type: PathPrefix, value: /{{ $name }}/v1}

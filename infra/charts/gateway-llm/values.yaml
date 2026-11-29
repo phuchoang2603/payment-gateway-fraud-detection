@@ -12,6 +12,7 @@ platform:
     name: agentgateway
     namespace: llm-gateway
     audience: llm-gateway
+    tenantPort: 8080
   langfuse:
     url: http://langfuse-web.langfuse.svc.cluster.local:3000
     secretStore: langfuse
