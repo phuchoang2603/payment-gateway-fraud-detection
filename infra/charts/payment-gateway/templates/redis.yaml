@@ -24,8 +24,18 @@ metadata:
     app.kubernetes.io/name: {{ $redis.name }}
 spec:
   podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
     fsGroup: 1000
     fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
   kubernetesConfig:
     image: {{ printf "%s:%s" $redis.image.repository $redis.image.tag | quote }}
     imagePullPolicy: {{ $redis.image.pullPolicy }}
