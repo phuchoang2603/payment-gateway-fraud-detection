@@ -53,10 +53,10 @@ applications:
   clickhouse:
     destinationNamespace: gateway-data
     path: infra/charts/clickhouse
-  llm-platform:
+  gateway-llm:
     enabled: false
     destinationNamespace: gateway-llm
-    path: infra/charts/llm-platform
+    path: infra/charts/gateway-llm
     ignoreDifferences:
       - group: ate.dev
         kind: WorkerPool

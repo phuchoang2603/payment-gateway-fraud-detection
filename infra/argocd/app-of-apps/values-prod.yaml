@@ -8,7 +8,7 @@ applications:
     enabled: false
   ml-training:
     enabled: false
-  llm-platform:
+  gateway-llm:
     enabled: false
   rag-pipeline:
     enabled: false
