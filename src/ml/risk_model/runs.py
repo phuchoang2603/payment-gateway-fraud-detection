@@ -16,13 +16,11 @@ EXPERIMENT = MODEL_NAME
 class Pipelines:
     """A small client for the Kubeflow Pipelines v2 REST API.
 
-    `base` is the API server address, `KFP_URL` or the in-cluster service when omitted, and `sleep`
-    is injectable so tests do not wait.
+    `base` is the API server address, `KFP_URL` when omitted, and `sleep` is injectable so tests do not wait.
     """
 
     def __init__(self, base=None, sleep=time.sleep):
-        default = f"http://ml-pipeline.{namespace()}.svc.cluster.local:8888"
-        self.base = (base or os.environ.get("KFP_URL", default)).rstrip("/") + "/apis/v2beta1"
+        self.base = (base or os.environ["KFP_URL"]).rstrip("/") + "/apis/v2beta1"
         self.sleep = sleep
 
     def call(self, method, path, body=None):

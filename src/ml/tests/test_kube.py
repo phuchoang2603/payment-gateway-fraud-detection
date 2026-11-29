@@ -133,8 +133,6 @@ def test_the_worker_environment_has_settings_and_secret_references(monkeypatch):
     }
     assert plain == {"AWS_REGION": "us-east-1", "ICEBERG_REST_URI": "http://catalog"}
     assert secret == {
-        "AWS_ACCESS_KEY_ID": {"name": "ml-training-storage", "key": "AWS_ACCESS_KEY_ID"},
-        "AWS_SECRET_ACCESS_KEY": {"name": "ml-training-storage", "key": "AWS_SECRET_ACCESS_KEY"},
         "ICEBERG_CLIENT_ID": {"name": "polaris-gateway", "key": "client-id"},
         "ICEBERG_CLIENT_SECRET": {"name": "polaris-gateway", "key": "client-secret"},
     }
@@ -224,7 +222,7 @@ def test_the_train_job_puts_secrets_in_trainer_env_and_only_the_service_account_
     assert "/" in patch["manager"]
     (node,) = patch["trainingRuntimeSpec"]["template"]["spec"]["replicatedJobs"]
     pod = node["template"]["spec"]["template"]["spec"]
-    assert node["name"] == "node" and pod == {"serviceAccountName": "fraud-training"}
+    assert node["name"] == "node" and pod == {}
 
 
 @pytest.mark.parametrize(
@@ -273,7 +271,7 @@ def test_a_new_inference_service_is_created_in_standard_mode_with_the_chart_sett
     assert body["metadata"]["annotations"] == {"serving.kserve.io/deploymentMode": "Standard"}
     predictor = body["spec"]["predictor"]
     assert predictor["minReplicas"] == 1 and predictor["nodeSelector"] == {"pool": "spot"}
-    assert predictor["serviceAccountName"] == "fraud-training"
+    assert predictor["serviceAccountName"] == "pipeline-runner"
     assert predictor["model"] == {
         "modelFormat": {"name": "payment-risk"},
         "runtime": "payment-risk-triton",
@@ -438,7 +436,7 @@ def test_pod_labels_go_into_the_runtime_patch_only_when_given():
     plain = kube.train_job_spec("ml:1", ["x"], [], 60)
     labelled = kube.train_job_spec("ml:1", ["x"], [], 60, pod_labels={"a": "b"})
     assert "metadata" not in pod(plain) and pod(labelled)["metadata"] == {"labels": {"a": "b"}}
-    assert pod(labelled)["spec"] == pod(plain)["spec"] == {"serviceAccountName": "fraud-training"}
+    assert pod(plain) == {}
 
 
 def test_the_route_weights_always_add_up_to_one_hundred(cluster, monkeypatch):

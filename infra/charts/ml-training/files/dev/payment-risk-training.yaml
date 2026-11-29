@@ -1295,16 +1295,6 @@ platforms:
             volumeName: spill
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1361,16 +1351,6 @@ platforms:
               envVar: EXPERIMENT_WINDOW
             optional: false
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
@@ -1475,16 +1455,6 @@ platforms:
             optional: false
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1546,16 +1516,6 @@ platforms:
             volumeName: spill
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1612,16 +1572,6 @@ platforms:
               envVar: EXPERIMENT_WINDOW
             optional: false
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
@@ -1726,16 +1676,6 @@ platforms:
             optional: false
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1839,16 +1779,6 @@ platforms:
             optional: false
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1909,16 +1839,6 @@ platforms:
             sizeLimit: 24Gi
             volumeName: spill
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id

@@ -1298,16 +1298,6 @@ platforms:
               talos.dev/nodepool: spot
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1367,16 +1357,6 @@ platforms:
             labels:
               talos.dev/nodepool: spot
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
@@ -1487,16 +1467,6 @@ platforms:
               talos.dev/nodepool: spot
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1561,16 +1531,6 @@ platforms:
               talos.dev/nodepool: spot
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1630,16 +1590,6 @@ platforms:
             labels:
               talos.dev/nodepool: spot
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
@@ -1750,16 +1700,6 @@ platforms:
               talos.dev/nodepool: spot
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1869,16 +1809,6 @@ platforms:
               talos.dev/nodepool: spot
           secretAsEnv:
           - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
-          - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id
             - envVar: ICEBERG_CLIENT_SECRET
@@ -1942,16 +1872,6 @@ platforms:
             labels:
               talos.dev/nodepool: spot
           secretAsEnv:
-          - keyToEnv:
-            - envVar: AWS_ACCESS_KEY_ID
-              secretKey: AWS_ACCESS_KEY_ID
-            - envVar: AWS_SECRET_ACCESS_KEY
-              secretKey: AWS_SECRET_ACCESS_KEY
-            optional: false
-            secretName: ml-training-storage
-            secretNameParameter:
-              runtimeValue:
-                constant: ml-training-storage
           - keyToEnv:
             - envVar: ICEBERG_CLIENT_ID
               secretKey: client-id

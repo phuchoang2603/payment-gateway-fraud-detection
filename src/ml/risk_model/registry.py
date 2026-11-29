@@ -7,12 +7,7 @@ import re
 from model_registry import ModelRegistry
 from model_registry.types import ModelVersionState
 
-from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
-
-
-def default_url():
-    """Returns the in-cluster address of the registry service."""
-    return f"http://model-registry-service.{namespace()}.svc.cluster.local:8080"
+from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT
 
 
 def flatten(value):
@@ -39,7 +34,7 @@ class RegistryClient:
     def __init__(self, client=None, name=MODEL_NAME):
         self.name = name
         self.client = client or ModelRegistry(
-            os.environ.get("MODEL_REGISTRY_URL", default_url()),
+            os.environ["MODEL_REGISTRY_URL"],
             author=SERVICE_ACCOUNT,
             is_secure=False,
         )
