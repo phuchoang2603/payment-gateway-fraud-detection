@@ -102,7 +102,7 @@ spec:
           {{- include "rag-pipeline.metadataEnv" . | nindent 10 }}
         envFrom:
           - secretRef:
-              name: rag-clickhouse
+              name: clickhouse-openmetadata
         securityContext:
           runAsUser: 50000
           {{- include "rag-pipeline.containerSecurity" . | nindent 10 }}

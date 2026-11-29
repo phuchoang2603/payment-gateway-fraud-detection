@@ -64,13 +64,14 @@ capabilities:
   value: {{ .Values.catalog.restUri }}
 - name: ICEBERG_WAREHOUSE
   value: {{ .Values.catalog.warehouse }}
-- name: ICEBERG_CLIENT_ID
-  value: {{ .Values.catalog.clientId }}
 - name: ICEBERG_OAUTH2_URI
   value: {{ .Values.catalog.oauth2Uri }}
+- name: ICEBERG_CLIENT_ID
+  valueFrom:
+    secretKeyRef: {name: {{ .Values.catalog.secret }}, key: client-id}
 - name: ICEBERG_CLIENT_SECRET
   valueFrom:
-    secretKeyRef: {name: rag-iceberg, key: ICEBERG_CLIENT_SECRET}
+    secretKeyRef: {name: {{ .Values.catalog.secret }}, key: client-secret}
 {{- end -}}
 
 {{- define "rag-pipeline.metadataEnv" -}}

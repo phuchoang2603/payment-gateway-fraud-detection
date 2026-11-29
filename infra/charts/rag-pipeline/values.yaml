@@ -13,7 +13,7 @@ images:
     repository: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-metadata
 
 uid: 65532
-pipelineNamespace: data
+pipelineNamespace: gateway-data
 storageClass: local-path
 secretStore: gateway-doppler
 
@@ -30,20 +30,18 @@ storage:
     AWS_SECRET_ACCESS_KEY: OBJECT_GATEWAY_SECRET_ACCESS_KEY
 
 catalog:
-  restUri: http://iceberg-catalog.data.svc.cluster.local:8181/api/catalog
+  restUri: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog
   warehouse: lakehouse
-  clientId: platform
-  oauth2Uri: http://iceberg-catalog.data.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
-  clientSecretKey: ICEBERG_CLIENT_SECRET
+  oauth2Uri: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
+  secret: polaris-gateway
 
 openmetadata:
-  url: http://openmetadata.data.svc.cluster.local:8585/api
+  url: http://openmetadata.openmetadata.svc.cluster.local:8585/api
   tokenKey: OPENMETADATA_TOKEN
   clickhouseDatabase: lakehouse
   clickhouse:
-    hostPort: clickhouse.data.svc.cluster.local:8123
+    hostPort: clickhouse.gateway-data.svc.cluster.local:8123
     username: openmetadata
-    passwordKey: CLICKHOUSE_OPENMETADATA_PASSWORD
 
 gateway:
   url: http://agentgateway.llm.svc.cluster.local
