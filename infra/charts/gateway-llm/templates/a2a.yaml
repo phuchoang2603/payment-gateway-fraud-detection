@@ -18,7 +18,7 @@ spec:
       backendRefs:
         - group: agentgateway.dev
           kind: AgentgatewayBackend
-          name: a2a-{{ $agent.name }}
+          name: kagent-a2a
           namespace: {{ $gateway.namespace }}
       filters:
         - type: URLRewrite
