@@ -100,8 +100,6 @@ platforms:
               envVar: ICEBERG_REST_URI
             - configMapKey: ICEBERG_WAREHOUSE
               envVar: ICEBERG_WAREHOUSE
-            - configMapKey: ICEBERG_CLIENT_ID
-              envVar: ICEBERG_CLIENT_ID
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY

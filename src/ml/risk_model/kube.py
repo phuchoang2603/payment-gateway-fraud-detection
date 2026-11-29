@@ -10,21 +10,21 @@ from kubernetes.client.rest import ApiException
 from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
 
 STORAGE_SECRET = "ml-training-storage"
-ICEBERG_SECRET = "ml-training-iceberg"
+ICEBERG_SECRET = "polaris-gateway"
 PASSTHROUGH = (
     "AWS_REGION",
     "S3_ENDPOINT",
     "S3_PATH_STYLE",
     "ICEBERG_REST_URI",
     "ICEBERG_WAREHOUSE",
-    "ICEBERG_CLIENT_ID",
     "ICEBERG_OAUTH2_URI",
     "MODEL_REGISTRY_URL",
 )
 SECRET_ENV = {
-    "AWS_ACCESS_KEY_ID": STORAGE_SECRET,
-    "AWS_SECRET_ACCESS_KEY": STORAGE_SECRET,
-    "ICEBERG_CLIENT_SECRET": ICEBERG_SECRET,
+    "AWS_ACCESS_KEY_ID": (STORAGE_SECRET, "AWS_ACCESS_KEY_ID"),
+    "AWS_SECRET_ACCESS_KEY": (STORAGE_SECRET, "AWS_SECRET_ACCESS_KEY"),
+    "ICEBERG_CLIENT_ID": (ICEBERG_SECRET, "client-id"),
+    "ICEBERG_CLIENT_SECRET": (ICEBERG_SECRET, "client-secret"),
 }
 RUNTIME = "payment-risk-xgboost"
 MANAGER = "fraud.payment-gateway/risk-model"
@@ -76,8 +76,8 @@ def worker_env():
     """Returns the environment of a training pod: plain settings and the secret-backed credentials."""
     env = [{"name": name, "value": os.environ[name]} for name in PASSTHROUGH if name in os.environ]
     env += [
-        {"name": name, "valueFrom": {"secretKeyRef": {"name": secret, "key": name}}}
-        for name, secret in SECRET_ENV.items()
+        {"name": name, "valueFrom": {"secretKeyRef": {"name": secret, "key": key}}}
+        for name, (secret, key) in SECRET_ENV.items()
     ]
     return env
 

@@ -10,7 +10,6 @@ CONFIG_KEYS = (
     "S3_PATH_STYLE",
     "ICEBERG_REST_URI",
     "ICEBERG_WAREHOUSE",
-    "ICEBERG_CLIENT_ID",
     "ICEBERG_OAUTH2_URI",
     "FEAST_REGISTRY",
     "FEAST_STREAM_EPOCHS",
@@ -227,7 +226,9 @@ def configure(task, *, nodes, memory="1G", cpu="250m", storage=True, retries=0):
             },
         )
         kubernetes.use_secret_as_env(
-            task, "ml-training-iceberg", {"ICEBERG_CLIENT_SECRET": "ICEBERG_CLIENT_SECRET"}
+            task,
+            "polaris-gateway",
+            {"client-id": "ICEBERG_CLIENT_ID", "client-secret": "ICEBERG_CLIENT_SECRET"},
         )
     for key, value in nodes.items():
         kubernetes.add_node_selector(task, key, value)
