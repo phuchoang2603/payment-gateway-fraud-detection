@@ -2,7 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   generateName: llm-benchmark-
-  namespace: llm
+  namespace: gateway-llm
 spec:
   backoffLimit: 0
   template:
@@ -21,6 +21,7 @@ spec:
           command: [/bin/sh, -ec]
           args:
             - |
+              export OPENAI_API_KEY="$(cat /var/run/secrets/llm-gateway/token)"
               for concurrency in $CONCURRENCY; do
                 vllm bench serve --backend openai-chat --base-url "$TARGET" --endpoint /v1/chat/completions \
                   --model qwen35-4b --tokenizer RedHatAI/Qwen3.5-4B-FP8-dynamic \
@@ -34,16 +35,24 @@ spec:
               done
           env:
             - name: TARGET
-              value: http://qwen35-4b-kserve-workload-svc.llm.svc.cluster.local:8000
+              value: http://agentgateway.llm-gateway.svc.cluster.local
             - name: CONCURRENCY
               value: "1 2 4 8 16"
             - name: HOME
               value: /tmp
-            - name: OPENAI_API_KEY
-              valueFrom: {secretKeyRef: {name: llm-gateway-benchmark, key: key}}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           resources:
             requests: {cpu: 500m}
             limits: {memory: 3Gi}
+          volumeMounts:
+            - {name: llm-gateway-token, mountPath: /var/run/secrets/llm-gateway, readOnly: true}
+      volumes:
+        - name: llm-gateway-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: llm-gateway
+                  expirationSeconds: 3600
+                  path: token
