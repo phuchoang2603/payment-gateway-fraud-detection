@@ -37,8 +37,6 @@ ENV = {
     "ICEBERG_OAUTH2_URI": "http://localhost:8181/api/catalog/v1/oauth/tokens",
     "S3_ENDPOINT": "http://localhost:9000",
     "S3_PATH_STYLE": "true",
-    "AWS_ACCESS_KEY_ID": "test",
-    "AWS_SECRET_ACCESS_KEY": "test",
     "AWS_REGION": "us-east-1",
 }
 

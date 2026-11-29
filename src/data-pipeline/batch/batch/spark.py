@@ -53,8 +53,6 @@ def ensure_event_log_prefix():
 
 
 def _rest_catalog(builder):
-    access_key = os.environ["AWS_ACCESS_KEY_ID"]
-    secret_key = os.environ["AWS_SECRET_ACCESS_KEY"]
     region = os.environ.get("AWS_REGION", "us-east-1")
     prefix = f"spark.sql.catalog.{ICEBERG_CATALOG}."
     options = {
@@ -68,22 +66,18 @@ def _rest_catalog(builder):
         "scope": "PRINCIPAL_ROLE:ALL",
         "s3.endpoint": os.environ["S3_ENDPOINT"],
         "s3.path-style-access": os.environ["S3_PATH_STYLE"],
-        "s3.access-key-id": access_key,
-        "s3.secret-access-key": secret_key,
         "client.region": region,
     }
     for key, value in options.items():
         builder = builder.config(prefix + key, value)
     hadoop = "spark.hadoop.fs.s3a."
     for key, value in {
-        "access.key": access_key,
-        "secret.key": secret_key,
         "endpoint": os.environ["S3_ENDPOINT"],
         "path.style.access": os.environ["S3_PATH_STYLE"],
         "bucket.probe": "0",
         "endpoint.region": region,
         "connection.ssl.enabled": "true",
-        "aws.credentials.provider": "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider",
+        "aws.credentials.provider": "software.amazon.awssdk.auth.credentials.WebIdentityTokenFileCredentialsProvider",
     }.items():
         builder = builder.config(hadoop + key, value)
     return builder

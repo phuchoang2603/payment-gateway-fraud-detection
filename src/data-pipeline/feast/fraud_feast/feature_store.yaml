@@ -28,8 +28,6 @@ offline_store:
     spark.sql.catalog.lake.io-impl: org.apache.iceberg.aws.s3.S3FileIO
     spark.sql.catalog.lake.s3.endpoint: ${S3_ENDPOINT}
     spark.sql.catalog.lake.s3.path-style-access: ${S3_PATH_STYLE}
-    spark.sql.catalog.lake.s3.access-key-id: ${AWS_ACCESS_KEY_ID}
-    spark.sql.catalog.lake.s3.secret-access-key: ${AWS_SECRET_ACCESS_KEY}
     spark.sql.catalog.lake.client.region: ${AWS_REGION}
 materialization:
   pull_latest_features: true
