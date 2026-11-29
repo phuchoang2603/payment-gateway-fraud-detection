@@ -11,17 +11,21 @@ from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
 
 PIPELINE = "payment-risk-training"
 EXPERIMENT = MODEL_NAME
+TOKEN_FILE = "/var/run/secrets/kubeflow/pipelines/token"
 
 
 class Pipelines:
     """A small client for the Kubeflow Pipelines v2 REST API.
 
     `base` is the API server address, `KFP_URL` when omitted, and `sleep` is injectable so tests do not wait.
+    `token_file` holds the projected ServiceAccount token that authenticates each request; it is read per request
+    because the kubelet rotates it.
     """
 
-    def __init__(self, base=None, sleep=time.sleep):
+    def __init__(self, base=None, sleep=time.sleep, token_file=TOKEN_FILE):
         self.base = (base or os.environ["KFP_URL"]).rstrip("/") + "/apis/v2beta1"
         self.sleep = sleep
+        self.token_file = token_file
 
     def call(self, method, path, body=None):
         """Sends one JSON request and returns the decoded answer, or an empty dict for no body."""
@@ -29,11 +33,19 @@ class Pipelines:
             self.base + path,
             data=None if body is None else json.dumps(body).encode(),
             method=method,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.token()}",
+            },
         )
         with urllib.request.urlopen(request, timeout=60) as response:
             text = response.read()
         return json.loads(text) if text else {}
+
+    def token(self):
+        """Returns the current projected ServiceAccount token the API server accepts for this caller."""
+        with open(self.token_file, encoding="utf-8") as handle:
+            return handle.read().strip()
 
     def version(self, name, timeout, interval=15):
         """Waits for a pipeline version to appear and returns its pipeline and version IDs."""

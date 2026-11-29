@@ -133,25 +133,42 @@ class Response(io.BytesIO):
     """A urlopen result that works as a context manager."""
 
 
-def test_a_call_sends_json_to_the_api_and_decodes_the_answer(monkeypatch):
-    """call posts the JSON body to the API path under the base URL and returns the decoded answer."""
+def test_a_call_sends_json_with_the_projected_token_and_decodes_the_answer(monkeypatch, tmp_path):
+    """call posts the JSON body with the current token as bearer credential and returns the decoded answer."""
     sent = []
+    token = tmp_path / "token"
+    token.write_text("token-1\n")
 
     def urlopen(request, timeout):
-        sent.append((request.method, request.full_url, request.data, timeout))
+        sent.append(
+            (
+                request.method,
+                request.full_url,
+                request.data,
+                timeout,
+                request.get_header("Authorization"),
+            )
+        )
         return Response(b'{"ok": true}')
 
     monkeypatch.setattr(runs.urllib.request, "urlopen", urlopen)
-    client = Pipelines(base="http://kfp:8888/")
+    client = Pipelines(base="http://kfp:8888/", token_file=token)
     assert client.call("POST", "/runs", {"a": 1}) == {"ok": True}
-    assert sent == [("POST", "http://kfp:8888/apis/v2beta1/runs", b'{"a": 1}', 60)]
+    token.write_text("token-2")
+    assert client.call("POST", "/runs", {"a": 2})["ok"] is True
+    assert sent == [
+        ("POST", "http://kfp:8888/apis/v2beta1/runs", b'{"a": 1}', 60, "Bearer token-1"),
+        ("POST", "http://kfp:8888/apis/v2beta1/runs", b'{"a": 2}', 60, "Bearer token-2"),
+    ]
 
 
-def test_an_empty_answer_is_an_empty_dict_and_the_base_comes_from_kfp_url(monkeypatch):
+def test_an_empty_answer_is_an_empty_dict_and_the_base_comes_from_kfp_url(monkeypatch, tmp_path):
     """A delete's empty body decodes to {}, and the API address is the one the chart sets."""
     monkeypatch.setattr(runs.urllib.request, "urlopen", lambda request, timeout: Response(b""))
     monkeypatch.setenv("KFP_URL", "http://other:1/")
-    client = Pipelines()
+    token = tmp_path / "token"
+    token.write_text("t")
+    client = Pipelines(token_file=token)
     assert client.base == "http://other:1/apis/v2beta1"
     assert client.call("DELETE", "/runs/1") == {}
 
