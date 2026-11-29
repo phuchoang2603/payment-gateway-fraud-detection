@@ -1,6 +1,0 @@
-dependencies:
-- name: langfuse
-  repository: https://langfuse.github.io/langfuse-k8s
-  version: 2.3.0
-digest: sha256:7a8454083e3762a93b6c1423a37abecff8dcd98ec376569b03a553af83118831
-generated: "2026-11-28T16:06:50.419773312-05:00"
