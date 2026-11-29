@@ -55,9 +55,9 @@ class LiveConfig(StrictModel):
 
     manifest: str
     manifest_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    gateway_url: str = "http://edge.payment-gateway.svc:8080"
+    gateway_url: str = "http://edge.gateway.svc:8080"
     return_url: str = Field(default="https://example.com/checkout/complete", pattern=r"^https://")
-    kafka_brokers: str = "payment-gateway-kafka-kafka-bootstrap.payment-gateway.svc:9092"
+    kafka_brokers: str = "payment-gateway-kafka-kafka-bootstrap.gateway.svc:9092"
     label_topic: str = "fraud.labels.v1"
     seed: int = Field(default=2603, ge=0)
     duration_seconds: float = Field(default=300, ge=0)
