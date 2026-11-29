@@ -9,8 +9,8 @@ kafka:
   replicas: 1
   replicationFactor: 1
   minInsyncReplicas: 1
-  clientNamespace: payment-gateway
-  dataNamespace: data
+  clientNamespace: gateway
+  dataNamespace: gateway-data
   dataClients: [fraud-streaming, feature-writer, data-pipelines]
   storage:
     size: 5Gi
@@ -73,8 +73,8 @@ entities:
       retention: 604800000
     connector:
       name: payments-events
-      sourceSecretName: payments-cdc
-      databaseHost: payment-gateway-pg-rw.payment-gateway.svc.cluster.local
+      sourceSecretName: payment-gateway-pg-payments-cdc
+      databaseHost: payment-gateway-pg-rw.gateway.svc.cluster.local
       databaseName: payments
       databasePort: 5432
       slotName: debezium_payments_slot
