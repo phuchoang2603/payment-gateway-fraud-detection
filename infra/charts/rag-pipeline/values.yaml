@@ -64,9 +64,10 @@ database:
   imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
   size: 2Gi
   nodeSelector: {}
+  sharedBuffers: 68MB
   resources:
     requests: {cpu: 50m}
-    limits: {memory: 112Mi}
+    limits: {memory: 270Mi}
 
 workflow:
   activeDeadlineSeconds: 1800
