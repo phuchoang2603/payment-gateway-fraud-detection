@@ -73,7 +73,7 @@ lint_chart() {
 
 lint_sql_jobs() {
   local rendered
-  rendered="$(helm template clickhouse infra/charts/clickhouse -f infra/charts/clickhouse/values-prod.yaml)" || return 1
+  rendered="$(helm template clickhouse infra/charts/clickhouse)" || return 1
   if grep -qw curl <<<"$rendered"; then
     echo "clickhouse: a rendered job calls curl, which the ClickHouse image does not ship" >&2
     return 1

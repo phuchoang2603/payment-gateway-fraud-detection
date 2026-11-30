@@ -1,11 +1,1 @@
-affinity:
-  nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values: [dev-server1, dev-server2]
-resources:
-  requests: {cpu: 500m}
-  limits: {memory: 760Mi}
+{}
