@@ -42,7 +42,7 @@ openmetadata:
   tokenKey: OPENMETADATA_TOKEN
   clickhouseDatabase: lakehouse
   clickhouse:
-    hostPort: clickhouse.gateway-data.svc.cluster.local:8123
+    hostPort: clickhouse.clickhouse.svc.cluster.local:8123
     username: openmetadata
 
 gateway:
