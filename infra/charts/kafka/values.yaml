@@ -25,13 +25,13 @@ kafka:
 entityOperator:
   topicOperator:
     jvmOptions:
-      -Xms: 256m
-      -Xmx: 256m
+      -Xms: 192m
+      -Xmx: 192m
     resources:
       requests:
         cpu: 50m
       limits:
-        memory: 512Mi
+        memory: 304Mi
 connect:
   clusterName: payment-gateway-connect
   image:
