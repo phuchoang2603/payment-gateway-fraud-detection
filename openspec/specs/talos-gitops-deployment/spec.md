@@ -224,11 +224,6 @@ The platform SHALL own the shared ClickHouse instance, its users, their password
 - **WHEN** the clickhouse chart is rendered
 - **THEN** it contains the lakehouse database Job and no ClickHouseInstallation, Service, ServiceAccount, Password generator or ExternalSecret
 
-#### Scenario: OpenMetadata user limits
-
-- **WHEN** the `openmetadata` user connects
-- **THEN** its profile is readonly with `allow_database_iceberg` set, and its grants are limited to `lakehouse.*`, `system.tables` and `system.columns`
-
 ### Requirement: Simulator credentials and image delivery
 
 Application credentials SHALL come from the environment's gateway Doppler config through `gateway-doppler`. Object credentials SHALL come from gateway Doppler through `gateway-doppler`, used under `datasets/payment-gateway/`, `runs/payment-gateway/` and `lakehouse/` in the environment platform bucket; in prod the GCS HMAC key is scoped to that bucket. Kubeflow artifacts SHALL retain their separate platform identity. The simulator SHALL NOT access vault or database internals. Historical generation and live simulation SHALL use the same package and image with separate entry points.
