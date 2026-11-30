@@ -66,7 +66,7 @@ database:
   nodeSelector: {}
   resources:
     requests: {cpu: 50m}
-    limits: {memory: 256Mi}
+    limits: {memory: 112Mi}
 
 workflow:
   activeDeadlineSeconds: 1800

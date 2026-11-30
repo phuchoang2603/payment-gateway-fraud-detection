@@ -8,4 +8,4 @@ affinity:
               values: [dev-server1, dev-server2]
 resources:
   requests: {cpu: 500m}
-  limits: {memory: 2Gi}
+  limits: {memory: 352Mi}
