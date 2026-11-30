@@ -128,7 +128,7 @@ Every agent runs the project's [custom Go ADK runtime (novel)](custom-go-adk-run
 
 ## Sandbox, warm start and autoscaling
 
-Agents run on Agent Substrate in the tenant namespace `gateway-llm` (Pod Security `privileged`, outside the mesh, created by the platform):
+Agents run on Agent Substrate in the tenant namespace `gateway-agents` (Pod Security `privileged`, outside the mesh, created by the platform):
 
 ![kagent agents: llm-agents/coordinator, Ready, with its template and harness](images/agents-kagent-list.png)
 

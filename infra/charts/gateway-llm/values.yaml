@@ -56,7 +56,7 @@ apiRoutes:
     hostname: customer-features.phuchoang.sbs
 
 agents:
-  namespace: gateway-llm
+  namespace: gateway-agents
   modelConfig: default-model-config
   runtime:
     image: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/agent-runtime
