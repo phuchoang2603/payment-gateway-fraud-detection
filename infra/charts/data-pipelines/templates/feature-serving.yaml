@@ -78,7 +78,7 @@ spec:
               mountPath: /tmp
             {{- include "data-pipelines.identityMount" $ | nindent 12 }}
           resources:
-            {{- toYaml $.Values.features.resources | nindent 12 }}
+            {{- toYaml (ternary $.Values.features.writerResources $.Values.features.resources (eq $mode "write")) | nindent 12 }}
       volumes:
         - name: runtime
           emptyDir:
