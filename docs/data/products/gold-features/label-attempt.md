@@ -19,7 +19,7 @@ Synthetic data only. Simulation truth is an oracle that production would not hav
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Iceberg table label_attempt in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Iceberg table label_attempt in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.clickhouse.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### label_attempt

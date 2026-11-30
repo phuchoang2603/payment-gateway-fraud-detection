@@ -22,7 +22,7 @@ servers:
   - server: clickhouse
     type: clickhouse
     environment: dev
-    host: clickhouse.gateway-data.svc.cluster.local
+    host: clickhouse.clickhouse.svc.cluster.local
     port: 8123
     database: marts
     description: Native MergeTree table in the ClickHouse marts database. The rule placeholder {object} stands for the table and {table:name} for another table of the same build.
