@@ -84,7 +84,7 @@ kind: PodDisruptionBudget
 metadata:
   name: rag-api
 spec:
-  minAvailable: 1
+  minAvailable: {{ $api.podDisruptionBudget.minAvailable }}
   selector:
     matchLabels:
       app.kubernetes.io/name: rag-api
