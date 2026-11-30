@@ -169,6 +169,9 @@ spec:
       value: none
     - name: OTEL_METRICS_EXPORTER
       value: none
+    {{- with $agents.runtime.env }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
   substrate:
     workerPoolRef:
       name: {{ $pool.name }}
