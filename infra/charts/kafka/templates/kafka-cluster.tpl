@@ -13,6 +13,10 @@ spec:
     - broker
   template:
     pod:
+      metadata:
+        # NOTE: a KafkaNodePool template replaces Kafka.spec.kafka.template for broker pods, so the mesh opt-out label must be set here.
+        labels:
+          istio.io/dataplane-mode: none
       securityContext:
 {{- include "kafka.restrictedPodSecurityContext" . | nindent 8 }}
         fsGroup: 0
@@ -103,11 +107,6 @@ spec:
       transaction.state.log.min.isr: {{ .Values.kafka.minInsyncReplicas }}
       default.replication.factor: {{ .Values.kafka.replicationFactor }}
       min.insync.replicas: {{ .Values.kafka.minInsyncReplicas }}
-    template:
-      pod:
-        metadata:
-          labels:
-            istio.io/dataplane-mode: none
   {{- if .Values.monitoring.enabled }}
   kafkaExporter:
     topicRegex: {{ .Values.monitoring.topicRegex | quote }}
