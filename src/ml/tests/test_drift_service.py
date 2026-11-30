@@ -183,6 +183,19 @@ def test_the_serving_version_is_the_live_production_one_with_its_reference(monke
     assert source.serving() is None
 
 
+def test_a_registry_without_the_model_yet_is_no_serving_version_and_not_a_server_error(monkeypatch):
+    """The registry answers 404 for a model that is not registered yet, which is a state, not a failure."""
+    import io
+    import urllib.error
+
+    def get(url):
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(drift_service, "get", get)
+    source = Source("http://registry/", "http://metrics/", "dev", "gateway", "payment-risk")
+    assert source.serving() is None
+
+
 def test_the_counts_come_from_the_metrics_store_by_feature_and_bin(monkeypatch):
     """Counts are read per feature and bin, the missing bin goes last, and unknown series are ignored."""
     seen = []
