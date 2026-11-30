@@ -1,3 +1,11 @@
+agents:
+  workerPool:
+    autoscaling:
+      minReplicas: 1
 risk:
+  podDisruptionBudget:
+    minAvailable: 0
+  autoscaling:
+    minReplicas: 1
   rollout:
     tool: get_risk_features
