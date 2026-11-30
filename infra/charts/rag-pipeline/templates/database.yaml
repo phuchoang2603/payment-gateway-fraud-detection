@@ -27,6 +27,9 @@ spec:
         inRoles: [pg_read_all_data]
         passwordSecret:
           name: rag-db-reader
+  postgresql:
+    parameters:
+      shared_buffers: {{ $db.sharedBuffers | quote }}
   storage:
     storageClass: {{ .Values.storageClass }}
     size: {{ $db.size }}
