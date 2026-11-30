@@ -84,7 +84,6 @@ services:
     mesh:
       callers:
       - payment-gateway-ingress-istio
-      - live-simulator
       callerNamespaces:
       - marketplace
     ports:
@@ -123,9 +122,6 @@ services:
       - podSelector:
           matchLabels:
             gateway.networking.k8s.io/gateway-name: payment-gateway-ingress
-      - podSelector:
-          matchLabels:
-            app.kubernetes.io/name: live-simulator
     publicUrlEnv: EDGE_PUBLIC_BASE_URL
     httpRoute:
       enabled: true

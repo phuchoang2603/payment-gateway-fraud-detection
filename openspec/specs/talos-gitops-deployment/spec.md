@@ -9,7 +9,6 @@ Deploy fraud-service into the existing Talos environments with independent appli
 Dev and prod SHALL use the same application charts with environment-specific endpoint, hostname, storage-class, secret-config and application-enablement values. Prod SHALL enable:
 
 - gateway services, PostgreSQL, Redis and Kafka/CDC;
-- the live simulator, at an environment-configured rate;
 - the feature configuration for a later shadow rollout.
 
 The data-pipelines chart SHALL own Flink, Feast Redis, the writer, server, apply hook and workflows under one features.enabled flag, on in dev and off in prod until provisioned. Exactly one Feast Redis ExternalSecret SHALL be rendered. Data-pipeline enablement SHALL follow the environment data-pipeline deployment requirement. Existing shared lakehouse credential and catalog wiring SHALL remain available. Gateway and Kafka SHALL reside in `payment-gateway`; data, Flink and Feast workloads SHALL reside in platform-owned `data`. The platform SHALL own Kubeflow and its `ml` workspace. Application deployment SHALL NOT create or adopt shared namespaces, Profiles or controllers.
@@ -121,20 +120,6 @@ After all affected application images publish successfully, CI SHALL publish one
 
 - **WHEN** an image build completes after its source ref has advanced
 - **THEN** it does not replace the environment release
-
-### Requirement: Single simulator workload
-
-Deployment SHALL provide one opt-in single-replica simulator workload running traffic, labels and optional delivery faults from one image/configuration. It SHALL use the selected environment root without duplicate source-specific topology. Delivery faults SHALL remain embedded.
-
-#### Scenario: Render live workload
-
-- **WHEN** simulation is enabled in the configured prod target
-- **THEN** exactly one simulator workload is rendered using a strategy that prevents overlapping replicas, without a separate injector workload or new public route
-
-#### Scenario: Simulation disabled
-
-- **WHEN** simulation is disabled
-- **THEN** the simulator workload is absent while existing gateway/Kafka services and completed data remain intact
 
 ### Requirement: Environment data-pipeline deployment
 

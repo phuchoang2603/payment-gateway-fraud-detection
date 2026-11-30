@@ -1,7 +1,5 @@
 environment: prod
 applications:
-  live-traffic:
-    enabled: false
   data-pipelines:
     enabled: false
   clickhouse:
