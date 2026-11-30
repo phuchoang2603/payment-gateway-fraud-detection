@@ -1,4 +1,8 @@
 api:
+  podDisruptionBudget:
+    minAvailable: 0
+  autoscaling:
+    minReplicas: 1
   resources:
     requests: {cpu: 50m}
     limits: {memory: 240Mi}
