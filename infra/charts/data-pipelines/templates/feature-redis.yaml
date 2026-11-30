@@ -43,9 +43,10 @@ spec:
     periodSeconds: 10
     failureThreshold: 6
   podSecurityContext:
+    # NOTE: the Opstree image runs as uid 1000 and its entrypoint writes /etc/redis/redis.conf and /data, so 65532 cannot start it.
     runAsNonRoot: true
-    runAsUser: 65532
-    runAsGroup: 65532
+    runAsUser: 1000
+    runAsGroup: 1000
     fsGroup: 1000
     fsGroupChangePolicy: OnRootMismatch
     seccompProfile:
