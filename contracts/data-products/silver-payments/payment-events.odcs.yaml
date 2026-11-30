@@ -22,7 +22,7 @@ servers:
   - server: clickhouse
     type: clickhouse
     environment: dev
-    host: clickhouse.gateway-data.svc.cluster.local
+    host: clickhouse.clickhouse.svc.cluster.local
     port: 8123
     database: lakehouse
     description: Iceberg table payment_events in schema silver, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.

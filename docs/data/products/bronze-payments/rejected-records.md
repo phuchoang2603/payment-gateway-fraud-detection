@@ -19,7 +19,7 @@ Historical files are never rejected here; an unreadable historical file fails it
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Iceberg table rejected_records in schema bronze, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Iceberg table rejected_records in schema bronze, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.*<br />• **environment:** dev<br />• **database:** lakehouse<br />• **host:** clickhouse.clickhouse.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### rejected_records

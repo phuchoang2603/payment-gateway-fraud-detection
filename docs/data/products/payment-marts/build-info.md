@@ -19,7 +19,7 @@ Holds only the latest build; earlier builds are in the DP3 run reports.
 ## Servers
 | Name | Type | Attributes |
 | ---- | ---- | ---------- |
-| clickhouse | clickhouse | *Native MergeTree table in the ClickHouse marts database. The rule placeholder {object} stands for the table.*<br />• **environment:** dev<br />• **database:** marts<br />• **host:** clickhouse.gateway-data.svc.cluster.local<br />• **port:** 8123 |
+| clickhouse | clickhouse | *Native MergeTree table in the ClickHouse marts database. The rule placeholder {object} stands for the table.*<br />• **environment:** dev<br />• **database:** marts<br />• **host:** clickhouse.clickhouse.svc.cluster.local<br />• **port:** 8123 |
 
 ## Schema
 ### build_info
