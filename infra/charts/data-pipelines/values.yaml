@@ -117,7 +117,7 @@ pipeline:
   schedule: 17 4 * * *
   lookbackDays: 2
 marts:
-  clickhouseUrl: http://clickhouse.gateway-data.svc.cluster.local:8123
+  clickhouseUrl: http://clickhouse.clickhouse.svc.cluster.local:8123
   user: marts
   passwordSecret: clickhouse-marts
   retentionDays: 90
@@ -157,7 +157,7 @@ catalog:
             type: Clickhouse
             username: openmetadata
             password: ${CLICKHOUSE_PASSWORD}
-            hostPort: clickhouse.gateway-data.svc.cluster.local:8123
+            hostPort: clickhouse.clickhouse.svc.cluster.local:8123
             https: false
         sourceConfig:
           config:
