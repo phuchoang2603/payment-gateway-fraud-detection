@@ -1,18 +1,9 @@
 namespace: gateway-data
-image: clickhouse/clickhouse-server:26.11.5.8
 setupImage: python:3.12.16-alpine3.23
-storageClass: local-path
-storageSize: 30Gi
-nodeSelector: {}
-resources:
-  requests: {cpu: "2"}
-  limits: {memory: 12Gi}
-users: [admin, openmetadata, grafana, marts]
 storage:
   endpoint: https://minio.home.phuchoang.sbs
   bucket: platform-dev
   region: us-east-1
-  awsRoleArn: arn:aws:iam::000000000000:role/rustfs
 lakehouse:
   database: lakehouse
   warehouse: lakehouse

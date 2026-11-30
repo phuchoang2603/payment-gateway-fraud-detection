@@ -1,6 +1,0 @@
-storageClass: cloud-block
-nodeSelector:
-  talos.dev/capacity-type: on-demand
-resources:
-  requests: {cpu: 500m}
-  limits: {memory: 4Gi}
