@@ -115,6 +115,9 @@ spec:
       {{- toYaml .Values.monitoring.exporterResources | nindent 6 }}
     template:
       pod:
+        metadata:
+          labels:
+            istio.io/dataplane-mode: none
         securityContext:
 {{- include "kafka.restrictedPodSecurityContext" . | nindent 10 }}
       container:
