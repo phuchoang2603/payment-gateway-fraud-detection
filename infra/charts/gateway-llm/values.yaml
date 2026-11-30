@@ -68,7 +68,7 @@ agents:
     sandboxConfig: gvisor-default
     resources:
       requests: {cpu: 100m}
-      limits: {memory: 16Mi}
+      limits: {memory: 384Mi}
     autoscaling:
       minReplicas: 2
       maxReplicas: 6

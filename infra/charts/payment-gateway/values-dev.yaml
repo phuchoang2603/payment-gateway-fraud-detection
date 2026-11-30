@@ -8,10 +8,10 @@ ingress:
   tunnel:
     hostname: pay-gateway.phuchoang.sbs
 redis:
-  maxmemory: 8mb
+  maxmemory: 64mb
   resources:
     requests: {cpu: 50m}
-    limits: {memory: 16Mi}
+    limits: {memory: 128Mi}
 rollout:
   analysis:
     enabled: false
