@@ -24,6 +24,7 @@ spec:
       wal_level: logical
       max_replication_slots: "16"
       max_wal_senders: "16"
+      shared_buffers: {{ .Values.database.sharedBuffers | quote }}
     pg_hba:
       {{- range $name, $database := .Values.database.databases }}
       - host {{ $name }} {{ join "," (concat (list $name) (keys ($database.roles | default dict) | sortAlpha)) }} all scram-sha-256

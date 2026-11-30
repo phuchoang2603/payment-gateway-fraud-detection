@@ -297,11 +297,12 @@ database:
   storage:
     size: 2Gi
     storageClass: local-path
+  sharedBuffers: 140MB
   resources:
     requests:
       cpu: 50m
     limits:
-      memory: 256Mi
+      memory: 560Mi
   databases:
     payments:
       roles:
