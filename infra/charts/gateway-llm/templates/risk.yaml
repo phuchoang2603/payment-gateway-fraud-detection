@@ -87,7 +87,7 @@ kind: PodDisruptionBudget
 metadata:
   name: risk-serving
 spec:
-  minAvailable: 1
+  minAvailable: {{ $risk.podDisruptionBudget.minAvailable }}
   selector:
     matchLabels:
       app.kubernetes.io/name: risk-serving
