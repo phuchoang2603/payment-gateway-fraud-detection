@@ -4,6 +4,8 @@ kind: ServiceAccount
 metadata:
   name: feast-apply
   namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 automountServiceAccountToken: false
 ---
 apiVersion: batch/v1
