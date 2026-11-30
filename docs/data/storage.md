@@ -118,7 +118,7 @@ ClickHouse reads the Iceberg tables directly through the `lakehouse` DataLakeCat
 
 ### Running SQL inside ClickHouse's limits
 
-The `marts` profile caps queries at 2 GiB. Three techniques kept the recorded builds/checks within that limit:
+The `marts` profile caps queries at 1 GiB. Three techniques kept the recorded builds/checks within that limit:
 
 - **Spill instead of hash.** Every contract rule runs with external aggregation (800 MB threshold), external sort (400 MB), `join_algorithm = 'full_sorting_merge'`, `max_threads = 2` and `max_block_size = 16384`. On v19, a full-history amount/context join finished this way in 18m48s at 1.77 GiB peak, writing 17.8 GiB of sort spill, after hash joins exceeded the server.
 - **Read only the run's range.** Rules are scoped to the audited commit's range with `additional_table_filters`, so their cost follows one month instead of the whole table.
@@ -210,7 +210,7 @@ The plans select **5,541 → 156 granules (97.18% fewer)** and **577 → 42 part
 
 Three dashboards—payments overview, merchant drill-down and fraud outcomes—query the published `marts.*` tables. They ship from [`infra/charts/data-pipelines/dashboards`](../../infra/charts/data-pipelines/dashboards) as ConfigMaps labelled `grafana_dashboard: "1"`; the platform Grafana sidecar discovers them in `data`. They are consumers of the warehouse, not OpenMetadata catalog assets.
 
-The `ClickHouse marts` datasource (UID `clickhouse-marts`) uses the native endpoint `clickhouse.gateway-data.svc.cluster.local:9000`, default database `marts` and read-only user `grafana`. The generated `clickhouse-grafana` password feeds the ClickHouse `grafana` user, and an External Secrets template renders the datasource into the same `clickhouse-grafana` Secret, which carries the `grafana_datasource` label that platform Grafana loads. The platform provides the ClickHouse datasource plugin and permits Grafana traffic to port 9000. The server profile permits `max_execution_time` up to 65 seconds for the plugin's 60-second request deadline plus five seconds.
+The `ClickHouse marts` datasource (UID `clickhouse-marts`) is provisioned by the platform on the shared ClickHouse at `clickhouse.clickhouse.svc.cluster.local:9000`, with default database `marts` and the read-only `grafana` user, whose profile caps each query's time and rows. The platform also provides the ClickHouse datasource plugin and permits Grafana traffic to port 9000.
 
 The captures below show May 2026 from the recorded AWS backfill's former 180-day window. Current retention is 90 days; at that run's end, the window began on 2026-08-04. The historical rules policy produced no risk score, so the fraud view compares decisions with simulation truth rather than a score histogram.
 

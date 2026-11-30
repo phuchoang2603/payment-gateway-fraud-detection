@@ -161,6 +161,6 @@ The 5-minute/1-hour/24-hour stream-feature tables are produced by Flink and its 
 | `fact_merchant_day` | Aggregate attempts by `(integration_id, merchant_id, day)` into counts, minor-unit sums, exact distinct customers and rates; `chargeback_window_complete` marks delayed-label coverage. |
 | `build_info` | One build record with code version, rebuilt days, retention window, Silver snapshot IDs and build time for reproducibility. |
 
-**Bounded construction.** Stage only rebuilt days, build label summaries in eight hash passes and insert the attempt fact in bounded hash buckets. Validate staging before `REPLACE PARTITION`. This keeps the mart build within ClickHouse's 2 GiB query budget and prevents a failed build from publishing partial outputs.
+**Bounded construction.** Stage only rebuilt days, build label summaries in eight hash passes and insert the attempt fact in bounded hash buckets. Validate staging before `REPLACE PARTITION`. This keeps the mart build within ClickHouse's 1 GiB query budget and prevents a failed build from publishing partial outputs.
 
 AWS v19 marts: 44,209,535 attempts for 2026-08-04 to 2026-10-28 (6.05 GiB) and 1,327,898 merchant-day rows. All 58 quality checks passed across 15 Silver, Gold and mart tables. [Range-scoped checks](orchestration-governance.md#range-scoped-validation) reduce repeated audit work; Gold and marts run concurrently after Silver.

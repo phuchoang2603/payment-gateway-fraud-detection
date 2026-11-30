@@ -20,7 +20,7 @@ The Spot pool runs the generator, Spark executors and Flink TaskManagers ([Clust
 | Owned by the platform | Owned by this repository |
 |---|---|
 | Talos, Cilium, Argo CD, Argo Workflows, Spark and Flink operators, External Secrets, Istio ambient mesh, ingress and Cloudflare tunnels | Application charts and their values |
-| The Altinity ClickHouse operator, OpenMetadata, Kubeflow and the `ml` workspace | Polaris catalog and its registration, ClickHouse instance and users, ClickHouse `lakehouse` DataLakeCatalog, catalog connections |
+| The Altinity ClickHouse operator and the shared ClickHouse instance with its users and Grafana datasource, OpenMetadata, Kubeflow and the `ml` workspace | Polaris catalog and its registration, ClickHouse `lakehouse` DataLakeCatalog, catalog connections |
 | Victoria metrics and traces stores, Grafana | Application telemetry configuration |
 | Buckets, storage policies and gateway storage identities | Dataset, run and lakehouse prefixes used by workloads |
 

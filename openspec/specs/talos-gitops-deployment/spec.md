@@ -168,7 +168,7 @@ The application deployment SHALL own the scheduled Kafka-mode workflow and a Kaf
 - **THEN** the next run continues from the offsets recorded in Bronze without replaying or skipping records
 
 ### Requirement: Shared analytical SQL service
-The data-pipelines application SHALL run one bounded persistent ClickHouse instance for SQL quality, analytics and Langfuse, reading the platform Polaris Iceberg REST catalog through a DataLakeCatalog database with OAuth2 and environment S3 access. Deployment SHALL NOT add Trino, a second analytical engine, a replacement catalog or a signing proxy for this path. Existing observability ClickHouse SHALL remain unaffected. Resource budgets SHALL be checked against node allocatable capacity before rollout; a single-node instance SHALL NOT claim HA. Removing the application SHALL NOT delete the lake data, the Polaris catalog or the operator.
+The platform SHALL run one bounded persistent ClickHouse instance for SQL quality, analytics and Langfuse, which the data-pipelines application reaches through its Service, reading the platform Polaris Iceberg REST catalog through a DataLakeCatalog database with OAuth2 and environment S3 access. Deployment SHALL NOT add Trino, a second analytical engine, a replacement catalog or a signing proxy for this path. Existing observability ClickHouse SHALL remain unaffected. Resource budgets SHALL be checked against node allocatable capacity before rollout; a single-node instance SHALL NOT claim HA. Removing the application SHALL NOT delete the lake data, the Polaris catalog or the operator.
 
 #### Scenario: Query accepted lake data
 
@@ -216,13 +216,13 @@ The app-of-apps SHALL deploy chart `infra/charts/rag-pipeline` as application `r
 - **WHEN** the dev and prod roots are rendered
 - **THEN** dev contains the `rag-pipeline` Application and prod does not
 
-### Requirement: ClickHouse instance and users
-The data-pipelines application SHALL define one `ClickHouseInstallation` named `clickhouse` in `data`, with one shard and one replica, image `clickhouse/clickhouse-server:26.10.2.103`, and a `clickhouse` Service exposing HTTP 8123 and native 9000. The default profile SHALL set `allow_database_iceberg` to 1. Users `admin`, `langfuse` and `openmetadata` SHALL take their passwords from ExternalSecrets on ClusterSecretStore `gateway-doppler` (`CLICKHOUSE_ADMIN_PASSWORD`, `CLICKHOUSE_LANGFUSE_PASSWORD`, `CLICKHOUSE_OPENMETADATA_PASSWORD`). The chart SHALL NOT define the Altinity operator's management user, which the operator adds itself, and SHALL NOT override its profile or network settings. A setup Job SHALL create database `langfuse` after the instance accepts connections.
+### Requirement: Platform-owned ClickHouse instance and users
+The platform SHALL own the shared ClickHouse instance, its users, their passwords and the Grafana datasource. The gateway data application SHALL NOT define a ClickHouseInstallation, ClickHouse Service, ServiceAccount, user password or datasource secret. Its `clickhouse` chart SHALL render only the `lakehouse` DataLakeCatalog Job, which SHALL connect to the platform Service `clickhouse.clickhouse.svc.cluster.local:8123` as `admin` with the platform-delivered `clickhouse-admin` secret.
 
-#### Scenario: Render the instance
+#### Scenario: Render the gateway ClickHouse chart
 
-- **WHEN** the clickhouse chart is rendered for any environment
-- **THEN** it contains one ClickHouseInstallation, the Service with both ports, one ExternalSecret per user, and no reference to the operator's management user or its password
+- **WHEN** the clickhouse chart is rendered
+- **THEN** it contains the lakehouse database Job and no ClickHouseInstallation, Service, ServiceAccount, Password generator or ExternalSecret
 
 #### Scenario: OpenMetadata user limits
 
