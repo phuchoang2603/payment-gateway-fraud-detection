@@ -113,6 +113,13 @@ spec:
     groupRegex: {{ .Values.monitoring.groupRegex | quote }}
     resources:
       {{- toYaml .Values.monitoring.exporterResources | nindent 6 }}
+    template:
+      pod:
+        securityContext:
+{{- include "kafka.restrictedPodSecurityContext" . | nindent 10 }}
+      container:
+        securityContext:
+{{- include "kafka.restrictedContainerSecurityContext" . | nindent 10 }}
   {{- end }}
   entityOperator:
     template:
