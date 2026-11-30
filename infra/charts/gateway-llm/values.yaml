@@ -116,6 +116,8 @@ risk:
   feastUrl: http://feast-server.gateway-data.svc.cluster.local:6566
   modelUrl: http://payment-risk-predictor.gateway-ml.svc.cluster.local
   referenceUrl: http://payment-risk-drift.gateway-ml.svc.cluster.local
+  podDisruptionBudget:
+    minAvailable: 1
   autoscaling:
     minReplicas: 2
     maxReplicas: 4
