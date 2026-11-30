@@ -78,6 +78,8 @@ api:
   rollout:
     arguments: {chunk_id: "decline-codes#high-amount"}
   port: 8080
+  podDisruptionBudget:
+    minAvailable: 1
   loadTestServiceAccount: llm-benchmark
   autoscaling:
     minReplicas: 2
