@@ -1,7 +1,5 @@
 environment: dev
 applications:
-  live-traffic:
-    enabled: false
   data-pipelines:
     enabled: true
   clickhouse:

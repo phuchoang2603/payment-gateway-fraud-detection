@@ -40,7 +40,7 @@ Wire schemas: [payments](../contracts/payments/v1) · [fraud](../contracts/fraud
 | Fraud | Go; validates inputs, applies the rules policy, retrieves features, scores with the model | Policy and decision metadata, assessments | Deployed |
 | Kafka, Debezium | Outbox CDC, internal event transport | Topics | Deployed |
 | Historical generator | Python; per-day synthetic history to object storage | Immutable datasets v18 (dev), v19 (prod) | Deployed |
-| Live simulator | Python; current-time gateway traffic and labels | None | Deployed; runs as a bounded Job |
+| Live simulator | Python; current-time gateway traffic and labels | None | Not deployed; its chart is removed |
 | Data pipelines (DP1, `dp-pipeline`) | Spark on the Spark Operator: Bronze, then Silver, Gold features and ClickHouse marts; checks and lineage in OpenMetadata | Iceberg tables, ClickHouse marts, run reports | Recorded on prod (v19 backfill); prod is retired |
 | Flink streaming features, Feast writer and server | Python; window features to Redis and `gold.feat_stream_*`, stream history replay, materialization | Checkpoints, Feast Redis, stream tables | Evidence on dev; prod is retired |
 | Training and model serving | Kubeflow Pipelines, Katib, Trainer, Model Registry, Triton on the GPU ([training](ml/training.md), [pipeline](ml/pipeline.md), [drift](ml/drift.md), [serving](ml/serving.md)) | Training-set versions, registered models | Evidence on dev, including drift and A/B, from builds that registered v1 to v5; prod is retired. The current dev build serves a retrained v1 |
@@ -68,7 +68,6 @@ flowchart TB
     end
     subgraph data["data namespace"]
         G["Historical generator"]
-        L["Live simulator"]
         S3[("Object storage: datasets")]
         BR["Bronze / Silver Spark jobs"]
         IC[("Iceberg lakehouse via Polaris")]
@@ -94,7 +93,6 @@ flowchart TB
     C -.-> K
     K -.->|"outcomes"| N
     N -.->|"signed webhook"| M
-    L -->|"gateway API traffic"| E
     G --> S3
     S3 --> BR
     K -.->|"Kafka mode"| BR

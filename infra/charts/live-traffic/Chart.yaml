@@ -1,5 +1,0 @@
-apiVersion: v2
-name: live-traffic
-version: 0.1.0
-type: application
-description: Gateway command simulation

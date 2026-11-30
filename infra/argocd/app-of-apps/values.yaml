@@ -42,10 +42,6 @@ applications:
         namespace: gateway
         name: edge-canary
         jsonPointers: [/spec/selector/rollouts-pod-template-hash]
-  live-traffic:
-    enabled: false
-    destinationNamespace: gateway
-    path: infra/charts/live-traffic
   data-pipelines:
     destinationNamespace: gateway-data
     path: infra/charts/data-pipelines
