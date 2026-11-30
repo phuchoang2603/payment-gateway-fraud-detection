@@ -764,7 +764,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"models|gateway-llm\",horizontalpodautoscaler=~\"keda-hpa-(rag-api|risk-serving|llm-agents)\"}",
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"models|gateway-llm|gateway-agents\",horizontalpodautoscaler=~\"keda-hpa-(rag-api|risk-serving|llm-agents)\"}",
           "legendFormat": "{{horizontalpodautoscaler}} current",
           "refId": "A"
         },
@@ -773,7 +773,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"models|gateway-llm\",horizontalpodautoscaler=~\"keda-hpa-(rag-api|risk-serving|llm-agents)\"}",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"models|gateway-llm|gateway-agents\",horizontalpodautoscaler=~\"keda-hpa-(rag-api|risk-serving|llm-agents)\"}",
           "legendFormat": "{{horizontalpodautoscaler}} desired",
           "refId": "B"
         }
@@ -838,7 +838,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "max by (ate_worker_state) (ate_workerpool_workers{ate_workerpool_namespace=\"gateway-llm\",ate_workerpool_name=\"llm-agents\"})",
+          "expr": "max by (ate_worker_state) (ate_workerpool_workers{ate_workerpool_namespace=\"gateway-agents\",ate_workerpool_name=\"llm-agents\"})",
           "legendFormat": "{{ate_worker_state}}",
           "refId": "A"
         }
@@ -891,7 +891,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "max(ate_workerpool_desired_workers{ate_workerpool_namespace=\"gateway-llm\",ate_workerpool_name=\"llm-agents\"})",
+          "expr": "max(ate_workerpool_desired_workers{ate_workerpool_namespace=\"gateway-agents\",ate_workerpool_name=\"llm-agents\"})",
           "legendFormat": "desired",
           "refId": "A"
         },
@@ -900,7 +900,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "max(ate_workerpool_ready_workers{ate_workerpool_namespace=\"gateway-llm\",ate_workerpool_name=\"llm-agents\"})",
+          "expr": "max(ate_workerpool_ready_workers{ate_workerpool_namespace=\"gateway-agents\",ate_workerpool_name=\"llm-agents\"})",
           "legendFormat": "ready",
           "refId": "B"
         }
@@ -953,7 +953,7 @@
             "type": "prometheus",
             "uid": "VictoriaMetrics"
           },
-          "expr": "sum by (ate_actor_operation_name) (increase(ate_actor_lifecycle_operation_duration_seconds_count{ate_template_atespace=\"gateway-llm\"}[1m]))",
+          "expr": "sum by (ate_actor_operation_name) (increase(ate_actor_lifecycle_operation_duration_seconds_count{ate_template_atespace=\"gateway-agents\"}[1m]))",
           "legendFormat": "{{ate_actor_operation_name}}",
           "refId": "A"
         }

@@ -1,0 +1,20 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: langfuse-api
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: {{ .Values.agents.namespace }}
+  target:
+    name: langfuse-api
+  data:
+    - secretKey: public
+      remoteRef:
+        key: langfuse-api
+        property: public
+    - secretKey: secret
+      remoteRef:
+        key: langfuse-api
+        property: secret
