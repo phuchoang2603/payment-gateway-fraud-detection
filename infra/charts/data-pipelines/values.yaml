@@ -287,7 +287,7 @@ features:
         requests:
           cpu: '1'
         limits:
-          memory: 1536Mi
+          memory: 784Mi
     taskManager:
       resources:
         requests:
