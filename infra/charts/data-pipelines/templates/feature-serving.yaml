@@ -61,10 +61,11 @@ spec:
           ports:
             - name: http
               containerPort: 6566
+          # NOTE: the server loads the ~44 MB Feast registry from S3 before /health answers, which takes several minutes on dev; a 300s startup budget restarts it mid-load.
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
-            failureThreshold: 30
+            failureThreshold: 90
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 5
