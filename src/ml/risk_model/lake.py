@@ -1,3 +1,5 @@
+"""Iceberg catalog access for the training pipeline."""
+
 import os
 
 import boto3
@@ -5,7 +7,7 @@ from pyiceberg.catalog import load_catalog
 
 
 def catalog():
-    # NOTE: pyarrow's S3 client ignores AWS_ENDPOINT_URL_STS, so web-identity credentials are resolved by botocore and passed in.
+    """Load the lakehouse catalog with botocore-resolved credentials, since pyarrow's S3 client ignores AWS_ENDPOINT_URL_STS."""
     credentials = boto3.Session().get_credentials().get_frozen_credentials()
     lake = load_catalog(
         "lake",
