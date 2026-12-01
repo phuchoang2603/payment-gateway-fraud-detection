@@ -5,7 +5,7 @@ Fraud analysts ask an agent about decline codes, risk decisions and payment beha
 **Status:** built and running on dev: the `coordinator` entry agent with the `evidence-agent` and `risk-agent` sub-agents, the A2A route and request screening. The dev captures below do not establish production readiness.
 
 - Chart: [`infra/charts/gateway-llm`](../../infra/charts/gateway-llm): [`agents.yaml`](../../infra/charts/gateway-llm/templates/agents.yaml) (model config, MCP servers, templates, the entry agent, worker pool and its autoscaler), [`a2a.yaml`](../../infra/charts/gateway-llm/templates/a2a.yaml) (the A2A route), [`catalog.yaml`](../../infra/charts/gateway-llm/templates/catalog.yaml) and [`files/catalog.py`](../../infra/charts/gateway-llm/files/catalog.py) (registry, prompt seeds), prompt seeds in [`files/prompts/`](../../infra/charts/gateway-llm/files/prompts).
-- Runtime: kagent 1.0.0-rc1 with Agent Substrate 1.0.0-rc1, installed by the platform; the agent runtime image is [`src/llm/agent_runtime`](../../src/llm/agent_runtime).
+- Runtime: kagent 1.0.1 with Agent Substrate 1.0.1, installed by the platform; the agent runtime image is [`src/llm/agent_runtime`](../../src/llm/agent_runtime).
 
 ## Who does what
 
