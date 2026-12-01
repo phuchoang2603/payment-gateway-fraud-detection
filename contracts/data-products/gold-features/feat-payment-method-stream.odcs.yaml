@@ -1,0 +1,79 @@
+apiVersion: v3.1.0
+kind: DataContract
+id: urn:datacontract:fraud:gold-feat-payment-method-stream
+name: Gold payment-method feature journal
+version: 1.0.0
+status: active
+domain: fraud-detection
+description:
+  purpose: Feature journal of the fraud-snapshot-v3 payment-method view, written by the streaming job exactly once with its Kafka journal.
+  usage: For a time t, take the entity's latest row with event_timestamp at or before t. Never require an exact event_timestamp match. Unknown coverage and undefined ratios are null.
+  limitations: Synthetic data only. Rows exist only where a value or coverage changes. Windows are event-time and an attempt counts only after its available_at.
+team:
+  name: Fraud data platform
+  members:
+    - username: phuchoang2603
+      role: owner
+tags: [synthetic, gold, features]
+customProperties:
+  - property: sqlDialect
+    value: clickhouse
+  - property: definition
+    value: contracts/features/fraud-snapshot-v3.yaml
+servers:
+  - server: clickhouse
+    type: clickhouse
+    environment: dev
+    host: clickhouse.clickhouse.svc.cluster.local
+    port: 8123
+    database: lakehouse
+    description: Iceberg table feat_payment_method_stream in schema gold, read through the ClickHouse lakehouse database. The rule placeholder {object} stands for the fully qualified table.
+schema:
+  - name: feat_payment_method_stream
+    physicalName: gold.feat_payment_method_stream
+    logicalType: object
+    physicalType: table
+    description: One row per payment-method snapshot where a value or coverage changes.
+    dataGranularityDescription: One payment-method at one snapshot anchor.
+    customProperties:
+      - property: partitioning
+        value: days(event_timestamp)
+    properties:
+      - {name: integration_id, logicalType: string, physicalType: VARCHAR, required: true, description: 'Integration namespace of the entity.'}
+      - {name: payment_method_fingerprint, logicalType: string, physicalType: VARCHAR, required: true, description: 'Entity key of the payment-method view.'}
+      - {name: event_timestamp, logicalType: timestamp, physicalType: TIMESTAMPTZ, required: true, description: 'Snapshot anchor: the job clock at which the values hold until the entity''s next row.'}
+      - {name: revision, logicalType: integer, physicalType: BIGINT, required: true, description: 'Per-entity revision, increasing with each snapshot row.'}
+      - {name: run_id, logicalType: string, physicalType: VARCHAR, required: true, description: 'Run of the streaming job that wrote the row.'}
+      - {name: definition_sha256, logicalType: string, physicalType: VARCHAR, required: true, description: 'SHA256 of the fraud-snapshot-v3 definition file.'}
+      - {name: coverage_5m, logicalType: string, physicalType: VARCHAR, description: 'complete when the 5m window is covered by recorded history, otherwise unknown.'}
+      - {name: coverage_1h, logicalType: string, physicalType: VARCHAR, description: 'complete when the 1h window is covered by recorded history, otherwise unknown.'}
+      - {name: coverage_24h, logicalType: string, physicalType: VARCHAR, description: 'complete when the 24h window is covered by recorded history, otherwise unknown.'}
+      - {name: coverage_7d, logicalType: string, physicalType: VARCHAR, description: 'complete when the 7d window is covered by recorded history, otherwise unknown.'}
+      - {name: coverage_30d, logicalType: string, physicalType: VARCHAR, description: 'complete when the 30d window is covered by recorded history, otherwise unknown.'}
+      - {name: attempt_count_5m, logicalType: integer, physicalType: BIGINT, description: 'Definition: count of attempts in 5m. Null when unknown.'}
+      - {name: attempt_count_1h, logicalType: integer, physicalType: BIGINT, description: 'Definition: count of attempts in 1h. Null when unknown.'}
+      - {name: attempt_count_24h, logicalType: integer, physicalType: BIGINT, description: 'Definition: count of attempts in 24h. Null when unknown.'}
+      - {name: attempt_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: count of attempts in 7d. Null when unknown.'}
+      - {name: amount_sum_minor_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: sum of context.snapshot.total.minor_units in 7d. Null when unknown.'}
+      - {name: decided_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 7d with an available success or decline. Null when unknown.'}
+      - {name: declined_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 7d with an available decline. Null when unknown.'}
+      - {name: risk_declined_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 7d with an available DECLINE_SOURCE_RISK decline. Null when unknown.'}
+      - {name: decline_rate_7d, logicalType: number, physicalType: DOUBLE, description: 'Definition: declined_count_7d / decided_count_7d; null when decided_count_7d is 0. Null when unknown.'}
+      - {name: distinct_merchant_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: distinct merchant_id in 7d. Null when unknown.'}
+      - {name: distinct_customer_count_7d, logicalType: integer, physicalType: BIGINT, description: 'Definition: distinct customer_id in 7d. Null when unknown.'}
+      - {name: attempt_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: count of attempts in 30d. Null when unknown.'}
+      - {name: amount_sum_minor_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: sum of context.snapshot.total.minor_units in 30d. Null when unknown.'}
+      - {name: decided_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 30d with an available success or decline. Null when unknown.'}
+      - {name: declined_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 30d with an available decline. Null when unknown.'}
+      - {name: risk_declined_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: attempts in 30d with an available DECLINE_SOURCE_RISK decline. Null when unknown.'}
+      - {name: decline_rate_30d, logicalType: number, physicalType: DOUBLE, description: 'Definition: declined_count_30d / decided_count_30d; null when decided_count_30d is 0. Null when unknown.'}
+      - {name: distinct_merchant_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: distinct merchant_id in 30d. Null when unknown.'}
+      - {name: distinct_customer_count_30d, logicalType: integer, physicalType: BIGINT, description: 'Definition: distinct customer_id in 30d. Null when unknown.'}
+    quality:
+      - id: gold_payment_method_stream_unique_revision
+        type: sql
+        description: Each entity has at most one row per revision.
+        query: |
+          SELECT count(*) FROM (SELECT integration_id, payment_method_fingerprint, revision FROM {object}
+            GROUP BY integration_id, payment_method_fingerprint, revision HAVING count(*) > 1) AS duplicates
+        mustBe: 0
