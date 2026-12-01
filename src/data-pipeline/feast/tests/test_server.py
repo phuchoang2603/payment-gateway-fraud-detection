@@ -50,14 +50,14 @@ def test_health_is_served(client):
 @pytest.mark.parametrize(
     ("body", "status"),
     [
-        ({"feature_service": "payment_risk_v1", "entities": {"integration_id": ["i"]}}, 200),
-        ({"feature_service": "payment_risk_v1", "entities": {"integration_id": []}}, 200),
+        ({"feature_service": "payment_risk_v2", "entities": {"integration_id": ["i"]}}, 200),
+        ({"feature_service": "payment_risk_v2", "entities": {"integration_id": []}}, 200),
         (
             {"features": ["request_features:amount_minor"], "entities": {"integration_id": ["i"]}},
             200,
         ),
-        ({"feature_service": "payment_risk_v1"}, 422),
-        ({"feature_service": "payment_risk_v1", "entities": "i"}, 422),
+        ({"feature_service": "payment_risk_v2"}, 422),
+        ({"feature_service": "payment_risk_v2", "entities": "i"}, 422),
     ],
 )
 def test_online_feature_requests(client, body, status):
@@ -77,7 +77,7 @@ def test_response_keeps_values_and_statuses(client, online_store):
     body = client.post(
         "/get-online-features",
         json={
-            "feature_service": "payment_risk_v1",
+            "feature_service": "payment_risk_v2",
             "entities": {"integration_id": ["i"]},
             "full_feature_names": True,
         },
