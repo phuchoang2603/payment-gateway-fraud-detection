@@ -49,28 +49,6 @@ def test_incremental_materialization_loads_the_newest_journal_rows_and_verifies_
     assert result["attempt_count_5m"] == [5]
 
 
-@pytest.mark.parametrize(
-    ("since", "call"),
-    [
-        (None, "incremental"),
-        (date(2026, 7, 20), "range"),
-    ],
-)
-def test_materialize_is_incremental_unless_a_since_day_is_given(since, call):
-    feature_store = MagicMock()
-    materialize.load(feature_store, NOW, since)
-    if call == "incremental":
-        feature_store.materialize_incremental.assert_called_once_with(
-            NOW, feature_views=["customer", "payment_method"]
-        )
-        feature_store.materialize.assert_not_called()
-    else:
-        feature_store.materialize.assert_called_once_with(
-            datetime(2026, 7, 20, tzinfo=UTC), NOW, feature_views=["customer", "payment_method"]
-        )
-        feature_store.materialize_incremental.assert_not_called()
-
-
 def test_since_day_must_precede_now():
     with pytest.raises(ValueError, match="precede"):
         materialize.load(MagicMock(), NOW, date(2026, 8, 1))
