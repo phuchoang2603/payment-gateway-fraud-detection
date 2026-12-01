@@ -15,13 +15,12 @@ from pathlib import Path
 
 import numpy as np
 from fraud_feast.lake import read_json, write_json
-
-from risk_model.lake import catalog
 from sklearn.metrics import precision_recall_curve
 
 from risk_model.data import DatasetReader, Split
 from risk_model.drift import profile
 from risk_model.evaluate import MARGIN, GateEvaluator, measure, pr_curve_html
+from risk_model.lake import catalog
 from risk_model.objects import download, upload, write_text
 from risk_model.split import Window, WindowSplitter
 from risk_model.train import (

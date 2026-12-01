@@ -13,11 +13,10 @@ from pathlib import Path
 import pyarrow.compute as pc
 from fraud_feast.lake import read_json, write_json
 
-from risk_model.lake import catalog
-
 from risk_model import drift, kube, triton
 from risk_model.data import CHUNK_DAYS, DatasetReader
 from risk_model.evaluate import MARGIN
+from risk_model.lake import catalog
 from risk_model.objects import read_text, write_text
 from risk_model.registry import RegistryClient
 from risk_model.split import WindowSplitter
