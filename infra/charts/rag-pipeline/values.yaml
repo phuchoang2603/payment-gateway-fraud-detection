@@ -14,7 +14,6 @@ images:
 
 uid: 65532
 storageClass: local-path
-dopplerSecretStore: doppler-gateway
 
 storage:
   checksums:
@@ -39,7 +38,6 @@ catalog:
 
 openmetadata:
   url: http://openmetadata.openmetadata.svc.cluster.local:8585/api
-  tokenKey: OPENMETADATA_TOKEN
   clickhouseDatabase: lakehouse
   clickhouse:
     hostPort: clickhouse.clickhouse.svc.cluster.local:8123
