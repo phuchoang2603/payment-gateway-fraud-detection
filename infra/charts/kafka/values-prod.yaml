@@ -10,13 +10,3 @@ kafka:
       cpu: 500m
     limits:
       memory: 4Gi
-
-entities:
-  fraudFeatures:
-    topics:
-      - name: fraud.feature-updates.v2.live-v20
-        partitions: 3
-        retention: 1209600000
-      - name: fraud.feature-rejects.v1.live-v20
-        partitions: 3
-        retention: 604800000

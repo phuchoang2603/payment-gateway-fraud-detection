@@ -57,10 +57,10 @@ connect:
 entities:
   fraudFeatures:
     topics:
-    - name: fraud.feature-updates.v2.live-v20
+    - name: fraud.feature-updates.v3
       partitions: 3
       retention: 1209600000
-    - name: fraud.feature-rejects.v1.live-v20
+    - name: fraud.feature-rejects.v3
       partitions: 3
       retention: 604800000
   payments:
