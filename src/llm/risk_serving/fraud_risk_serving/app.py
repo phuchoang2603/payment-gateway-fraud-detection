@@ -75,8 +75,9 @@ def create_app(transport=None):
     )
 
     @mcp.tool(
-        description="Read-only: retrieve the payment_risk_v2 online views (customer, payment_method and request_features) with statuses. Requires the "
-        "analyst's integration_id, customer_id, payment_method_fingerprint and attempt fields; never invent them.",
+        description="Read-only: retrieve the payment_risk_v2 online views (customer, payment_method and request_features) "
+        "with statuses. Requires the analyst's integration_id, customer_id, payment_method_fingerprint and attempt "
+        "fields; never invent them.",
         annotations=annotations,
     )
     async def get_risk_features(request: RiskRequest) -> dict[str, Any]:

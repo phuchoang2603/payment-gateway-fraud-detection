@@ -11,12 +11,7 @@ def validate_views(data):
     if not isinstance(views, dict) or any(
         not isinstance(views.get(view), dict)
         or views[view].get("status") not in {"available", "missing", "expired", "future"}
-        for view in (
-            "customer_daily",
-            "payment_method_daily",
-            "customer_stream",
-            "payment_method_stream",
-        )
+        for view in ("customer", "payment_method")
     ):
         raise ValueError("preview returned invalid or failed feature views")
     if not isinstance(views.get("request_features"), dict) or views["request_features"].get("status") != "available":
