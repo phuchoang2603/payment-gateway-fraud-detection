@@ -178,3 +178,5 @@ spec:
           port: 9092
         - protocol: TCP
           port: 9093
+        - protocol: TCP
+          port: 15008
