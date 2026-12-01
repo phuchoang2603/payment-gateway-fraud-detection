@@ -9,14 +9,13 @@ from datetime import UTC, datetime, time, timedelta
 
 import pyarrow as pa
 from feast.type_map import feast_value_type_to_pa
-from fraud_feast.repo import DAILY_TABLES, TABLES, epochs
 from fraud_feast.training import entity_rows
 from pyspark.sql import functions as F
 
-from risk_model.data import BUCKETS, CHUNK_DAYS, KEY, TABLE
+from risk_model.data import BUCKETS, CHUNK_DAYS, JOURNAL_TABLES, KEY, TABLE
 
-SERVICE = "payment_risk_v1"
-STAGE = "ml.payment_risk_v1_stage"
+SERVICE = "payment_risk_v2"
+STAGE = "ml.payment_risk_v2_stage"
 SAMPLE_BUCKETS = 100
 LABEL_TABLES = ("gold.label_attempt", "silver.attempts", "silver.payment_events")
 PREFIX = "spark.sql.iceberg.snapshot-property."
@@ -38,7 +37,7 @@ class Build:
 
 def sources():
     """Returns the Iceberg tables whose snapshots a build records and fences."""
-    return [f"lake.{name}" for name in (*LABEL_TABLES, *DAILY_TABLES.values(), *TABLES.values())]
+    return [f"lake.{name}" for name in (*LABEL_TABLES, *JOURNAL_TABLES)]
 
 
 def current(spark, table):
@@ -62,21 +61,19 @@ def feature_names(store):
 
 
 def check_coverage(spark, start, end):
-    """Raises ValueError unless the stream tables cover `[start, end)` for the configured epochs."""
-    selected = ",".join(f"'{value}'" for value in epochs())
+    """Raises ValueError unless the feature journal covers `[start, end)`."""
     first, last = None, None
-    for table in TABLES.values():
+    for table in JOURNAL_TABLES:
         low, high = spark.sql(
-            f"SELECT min(event_timestamp), max(event_timestamp) FROM lake.{table} "
-            f"WHERE epoch IN ({selected})"
+            f"SELECT min(event_timestamp), max(event_timestamp) FROM lake.{table}"
         ).first()
         if low is None:
-            raise ValueError(f"lake.{table} has no rows for stream epochs {selected}")
+            raise ValueError(f"lake.{table} has no rows")
         low, high = low.astimezone(UTC).date(), high.astimezone(UTC).date()
         first = low if first is None else max(first, low)
         last = high if last is None else min(last, high)
     if start < first or end > last + timedelta(days=1):
-        raise ValueError(f"stream history covers {first}..{last}, not {start}..{end}")
+        raise ValueError(f"feature journal covers {first}..{last}, not {start}..{end}")
 
 
 def day_rows(store, rows, day):

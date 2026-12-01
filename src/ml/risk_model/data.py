@@ -8,7 +8,8 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyiceberg.expressions import And, GreaterThanOrEqual, LessThan
 
-TABLE = "ml.payment_risk_v1_examples"
+TABLE = "ml.payment_risk_v2_examples"
+JOURNAL_TABLES = ("gold.feat_customer_stream", "gold.feat_payment_method_stream")
 KEY = ("integration_id", "payment_id", "attempt_id")
 BUCKETS = 1000
 CHUNK_DAYS = 16

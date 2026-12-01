@@ -1,6 +1,6 @@
 # PIPELINE DEFINITION
 # Name: payment-risk-training
-# Description: Build the payment_risk_v1 training set, train on one GPU, gate, register and roll out.
+# Description: Build the payment_risk_v2 training set, train on one GPU, gate, register and roll out.
 # Inputs:
 #    cutoff: str [Default: '']
 #    force: bool [Default: False]
@@ -1093,7 +1093,7 @@ deploymentSpec:
           resourceMemoryLimit: 1G
           resourceMemoryRequest: 1G
 pipelineInfo:
-  description: Build the payment_risk_v1 training set, train on one GPU, gate, register
+  description: Build the payment_risk_v2 training set, train on one GPU, gate, register
     and roll out.
   name: payment-risk-training
 root:
@@ -1264,8 +1264,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1328,8 +1326,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1388,8 +1384,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1437,8 +1431,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1497,8 +1489,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1561,8 +1551,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1621,8 +1609,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1670,8 +1656,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1730,8 +1714,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1779,8 +1761,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1839,8 +1819,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
@@ -1903,8 +1881,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL

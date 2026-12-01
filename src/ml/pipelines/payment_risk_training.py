@@ -25,7 +25,7 @@ def payment_risk_training(environment):
 
     @dsl.pipeline(
         name="payment-risk-training",
-        description="Build the payment_risk_v1 training set, train on one GPU, gate, register and roll out.",
+        description="Build the payment_risk_v2 training set, train on one GPU, gate, register and roll out.",
     )
     def training(
         train: str = "",

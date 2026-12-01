@@ -51,7 +51,6 @@ def feature_store(tmp_path, monkeypatch):
     from feast.repo_config import RepoConfig
     from fraud_feast.repo import definitions
 
-    monkeypatch.setenv("FEAST_STREAM_EPOCHS", "history-ci,live-ci")
     store = FeatureStore(
         config=RepoConfig(
             project="ci",

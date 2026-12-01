@@ -11,7 +11,7 @@ import pytest
 
 from risk_model import triton
 
-ORDER = ["customer_daily__attempt_count_7d", "request_features__has_device", "customer_stream__x"]
+ORDER = ["customer__attempt_count_7d", "request_features__has_device", "payment_method__x"]
 
 
 def parameter(text, key):

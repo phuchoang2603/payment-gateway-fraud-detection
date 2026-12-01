@@ -3,9 +3,10 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fraud_feast.repo import DAILY_FIELDS, DAILY_TABLES, KEYS, STREAM_FIELDS, TABLES
+from fraud_feast.contract import VIEW_FIELDS
 
 from risk_model import dataset
+from risk_model.data import JOURNAL_TABLES
 
 FIRST = datetime(2026, 7, 29, tzinfo=UTC)
 LAST = date(2026, 8, 2)
@@ -31,42 +32,44 @@ def build(spark, store, start, end, cutoff, sample_buckets=dataset.SAMPLE_BUCKET
         dataset.drop_stage(spark)
 
 
+KEYS = {"customer": "customer_id", "payment_method": "payment_method_fingerprint"}
+
+
 def seed(spark):
-    """Writes one daily row and two stream rows per entity, and the label tables, as source data."""
-    for scope, key in KEYS.items():
-        fields = DAILY_FIELDS[scope]
-        spark.createDataFrame(
-            [
-                (
-                    "i",
-                    "c0" if scope == "customer" else "m0",
-                    FIRST - timedelta(days=1),
-                    FIRST,
-                    *[0.5 if name.startswith("decline_rate") else 4 for name in fields],
-                )
-            ],
-            f"integration_id string, {key} string, event_timestamp timestamp, created timestamp, "
-            + ", ".join(
-                f"{name} {'double' if name.startswith('decline_rate') else 'long'}"
-                for name in fields
-            ),
-        ).writeTo(f"lake.{DAILY_TABLES[scope]}").using("iceberg").createOrReplace()
-        stream = STREAM_FIELDS[scope]
+    """Writes the feature journal and the label tables as source data.
+
+    Each entity has a row anchored the day before the range and one on its last day. The 5-minute
+    counts are unknown in the first row, so attempts that see it get nulls.
+    """
+    for (scope, key), table in zip(KEYS.items(), JOURNAL_TABLES):
+        fields = VIEW_FIELDS[scope]
         spark.createDataFrame(
             [
                 (
                     "i",
                     "c0" if scope == "customer" else "m0",
                     at,
-                    FIRST,
-                    "history-ci",
-                    *[2] * len(stream),
+                    revision,
+                    *[
+                        None
+                        if name.endswith("_5m") and revision == 1
+                        else 0.5
+                        if name.startswith("decline_rate")
+                        else 4
+                        for name in fields
+                    ],
                 )
-                for at in (FIRST + timedelta(seconds=1), FIRST + timedelta(days=3, hours=23))
+                for revision, at in (
+                    (1, FIRST - timedelta(days=1)),
+                    (2, datetime(2026, 8, 2, tzinfo=UTC)),
+                )
             ],
-            f"integration_id string, {key} string, event_timestamp timestamp, created timestamp, "
-            "epoch string, " + ", ".join(f"{name} long" for name in stream),
-        ).writeTo(f"lake.{TABLES[scope]}").using("iceberg").createOrReplace()
+            f"integration_id string, {key} string, event_timestamp timestamp, revision long, "
+            + ", ".join(
+                f"{name} {'double' if name.startswith('decline_rate') else 'long'}"
+                for name in fields
+            ),
+        ).writeTo(f"lake.{table}").using("iceberg").createOrReplace()
     for name in dataset.LABEL_TABLES:
         spark.createDataFrame([(1,)], "x int").writeTo(f"lake.{name}").using(
             "iceberg"
@@ -104,7 +107,7 @@ def entities(spark):
 @pytest.fixture
 def prepared(spark, feature_store, monkeypatch):
     """Seeds the sources, stubs the entity rows and returns the Spark session and the Feast store."""
-    spark.sql("DROP TABLE IF EXISTS lake.ml.payment_risk_v1_examples")
+    spark.sql("DROP TABLE IF EXISTS lake.ml.payment_risk_v2_examples")
     seed(spark)
     monkeypatch.setattr(dataset, "entity_rows", lambda session, *_: entities(session))
     return spark, feature_store
@@ -112,7 +115,7 @@ def prepared(spark, feature_store, monkeypatch):
 
 def examples(spark):
     """Returns the examples table."""
-    return spark.table("lake.ml.payment_risk_v1_examples")
+    return spark.table("lake.ml.payment_risk_v2_examples")
 
 
 def test_negatives_are_sampled_by_stable_bucket_and_every_positive_is_kept(prepared):
@@ -137,10 +140,10 @@ def test_features_come_from_the_service_and_nulls_stay_null(prepared):
     assert built.features == dataset.feature_names(store)
     assert frame.loc["attempt-0", "request_features__amount_minor"] == 1000
     assert frame.loc["attempt-1", "request_features__ip_shipping_country_mismatch"]
-    assert frame.loc["attempt-0", "customer_daily__attempt_count_7d"] == 4
+    assert frame.loc["attempt-0", "customer__attempt_count_7d"] == 4
     assert frame.loc["attempt-0", "request_features__scored_hour_utc"] == 0
     assert frame.loc["attempt-0", "request_features__customer_amount_to_30d_avg"] == 1000.0
-    assert frame["customer_stream__customer_snapshot_attempt_count_5m"].isna().any()
+    assert frame["customer__attempt_count_5m"].isna().any()
 
 
 def test_build_fails_without_writing_when_a_source_table_moves(prepared, monkeypatch):
@@ -154,7 +157,7 @@ def test_build_fails_without_writing_when_a_source_table_moves(prepared, monkeyp
     monkeypatch.setattr(dataset, "entity_rows", moving)
     with pytest.raises(RuntimeError, match="changed during the build"):
         build(spark, store, FIRST.date(), LAST, CUTOFF)
-    assert not spark.catalog.tableExists("lake.ml.payment_risk_v1_examples")
+    assert not spark.catalog.tableExists("lake.ml.payment_risk_v2_examples")
 
 
 def test_identical_rebuild_adds_nothing_and_old_version_stays_readable(prepared):
@@ -167,14 +170,14 @@ def test_identical_rebuild_adds_nothing_and_old_version_stays_readable(prepared)
     if second.changed:
         summary = dict(
             spark.sql(
-                "SELECT summary FROM lake.ml.payment_risk_v1_examples.snapshots "
+                "SELECT summary FROM lake.ml.payment_risk_v2_examples.snapshots "
                 f"WHERE snapshot_id = {second.snapshot_id}"
             ).first()[0]
         )
         assert int(summary.get("added-records", 0)) == 0
         assert int(summary.get("added-position-deletes", 0)) == 0
     pinned = spark.read.option("versionAsOf", first.snapshot_id).table(
-        "lake.ml.payment_risk_v1_examples"
+        "lake.ml.payment_risk_v2_examples"
     )
     assert pinned.count() == count
 
@@ -229,17 +232,17 @@ def test_a_merge_with_nothing_staged_fails(prepared):
     with pytest.raises(ValueError, match="no training rows"):
         dataset.merge_examples(spark, store, FIRST.date(), LAST, CUTOFF, before)
     dataset.drop_stage(spark)
-    assert not spark.catalog.tableExists("lake.ml.payment_risk_v1_examples")
+    assert not spark.catalog.tableExists("lake.ml.payment_risk_v2_examples")
 
 
 def test_coverage_must_include_the_whole_range(prepared):
-    """A range that starts before or ends after the stream history is rejected."""
+    """A range that starts before or ends after the feature journal is rejected."""
     spark, _ = prepared
     dataset.check_coverage(spark, FIRST.date(), LAST)
-    with pytest.raises(ValueError, match="stream history covers"):
-        dataset.check_coverage(spark, FIRST.date() - timedelta(days=1), LAST)
-    with pytest.raises(ValueError, match="stream history covers"):
-        dataset.check_coverage(spark, FIRST.date(), LAST + timedelta(days=1))
+    with pytest.raises(ValueError, match="feature journal covers"):
+        dataset.check_coverage(spark, FIRST.date() - timedelta(days=2), LAST)
+    with pytest.raises(ValueError, match="feature journal covers"):
+        dataset.check_coverage(spark, FIRST.date(), LAST + timedelta(days=2))
 
 
 def test_chunks_tile_the_range_without_gaps_or_overlap():
