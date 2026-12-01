@@ -22,7 +22,6 @@ jobs:
           - src/data-pipeline/feast
           - src/data-pipeline/openmetadata
           - src/data-pipeline/simulator
-          - src/data-pipeline/streaming
           - src/llm/common
           - src/llm/rag_pipeline
           - src/llm/rag_serving

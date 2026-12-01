@@ -77,6 +77,14 @@ in
     ];
   };
 
+  tasks."codegen:features" = {
+    exec = ''python3 "${config.git.root}/scripts/codegen-features.py"'';
+    execIfModified = [
+      "contracts/features/*.yaml"
+      "scripts/codegen-features.py"
+    ];
+  };
+
   treefmt.config.programs = {
     ruff-format.excludes = [ "src/data-pipeline/simulator/simulator/contracts/**" ];
   };

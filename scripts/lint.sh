@@ -31,8 +31,9 @@ lint_python() (
 )
 
 lint_python_scripts() {
-  ruff check --target-version py311 scripts/codegen-proto.py scripts/release.py
-  ruff format --check scripts/codegen-proto.py scripts/release.py
+  ruff check --target-version py311 scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  ruff format --check scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  python3 scripts/codegen-features.py --check
 }
 
 lint_data_product() {

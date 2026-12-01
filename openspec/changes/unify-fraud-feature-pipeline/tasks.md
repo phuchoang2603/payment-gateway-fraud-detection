@@ -10,10 +10,10 @@
 
 ## 2. Contract, codegen and protobuf
 
-- [ ] 2.1 Write `contracts/features/fraud-snapshot-v3.yaml` with the v3 windows, quantities, time rules and definition hash. Write `fraud-snapshot-v3.examples.json` with every case the `v3 conformance examples` requirement lists.
-- [ ] 2.2 Add `contracts/features/v3/features.proto` (`features.v3` journal messages). Generate its code through `scripts/codegen-proto.py`.
-- [ ] 2.3 Add a feature-contract codegen step in `scripts/` that emits the Java window/field constants and definition hash, the Go field list for `src/payment-gateway/fraud` and the Python field lists. Mark the output `linguist-generated` in `.gitattributes`, and make `scripts/lint.sh` fail when it is stale.
-- [ ] 2.4 Delete:
+- [x] 2.1 Write `contracts/features/fraud-snapshot-v3.yaml` with the v3 windows, quantities, time rules and definition hash. Write `fraud-snapshot-v3.examples.json` with every case the `v3 conformance examples` requirement lists.
+- [x] 2.2 Add `contracts/features/v3/features.proto` (`features.v3` journal messages). Generate its code through `scripts/codegen-proto.py`.
+- [x] 2.3 Add a feature-contract codegen step in `scripts/` that emits the Java window/field constants and definition hash, the Go field list for `src/payment-gateway/fraud` and the Python field lists. Mark the output `linguist-generated` in `.gitattributes`, and make `scripts/lint.sh` fail when it is stale.
+- [x] 2.4 Delete:
   - `contracts/features/fraud-snapshot-v2.*`, `fraud-history-batch-v1.*` and `contracts/features/v2/`
   - their generated code (`fraud_feast/contracts/features/v2`, `fraud_streaming/contracts.*`)
   - `src/data-pipeline/features/reference_v2.py`

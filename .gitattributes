@@ -1,2 +1,6 @@
 infra/charts/ml-training/files/** linguist-generated=true
 infra/charts/*/charts/*.tgz linguist-generated=true
+src/data-pipeline/streaming/jvm/src/main/java/dev/fraud/stream/Contract.java linguist-generated=true
+src/payment-gateway/fraud/internal/adapters/feast/contract.gen.go linguist-generated=true
+src/data-pipeline/feast/fraud_feast/contract.py linguist-generated=true
+src/llm/risk_serving/fraud_risk_serving/contract.py linguist-generated=true

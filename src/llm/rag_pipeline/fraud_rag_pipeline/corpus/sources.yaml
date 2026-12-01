@@ -41,7 +41,7 @@ documents:
     title: Fraud feature glossary and freshness rules
     audience: analyst
     render: features
-    sources: [contracts/features/fraud-snapshot-v2.yaml]
+    sources: [contracts/features/fraud-snapshot-v3.yaml]
   - doc_id: feature-contracts
     title: Fraud feature contracts and streaming features
     audience: analyst

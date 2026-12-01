@@ -1,0 +1,106 @@
+{
+  "id": "fraud-snapshot-v3",
+  "version": 3,
+  "event_schema": 3,
+  "grain": [
+    "integration_id",
+    "entity_view",
+    "entity_id",
+    "revision"
+  ],
+  "entity_keys": {
+    "customer": [
+      "integration_id",
+      "attempt_started.context.customer.customer_id"
+    ],
+    "method": [
+      "integration_id",
+      "attempt_started.signals.payment_method.fingerprint"
+    ]
+  },
+  "time": {
+    "precision": "UTC microseconds; window lower bound inclusive, upper bound exclusive",
+    "available_at": "recorded_at of the event: when the platform observed it; identical in Kafka and in silver.payment_events",
+    "attempt_time": "attempt_started.signals.attempted_at when set, otherwise the start event's occurred_at",
+    "anchor": "s: the job clock, driven by available_at; each entity view emits a snapshot at every s where a value or coverage changes",
+    "order": "per entity view, events are applied in (available_at, event_id) order once the watermark passes them, for live and recorded input alike",
+    "window": "an attempt contributes to window w at s when s - w <= attempt_time < s and available_at < s",
+    "outcome": "decided, declined and risk-declined quantities count an attempt in window w at s only when its outcome event has available_at < s",
+    "horizon": "an attempt start with attempt_time < available_at - 24h is too late: it is counted and logged and contributes nothing",
+    "expiry": "an attempt leaves window w at s = attempt_time + w + 1us; the job emits that snapshot when its clock passes it, without new input",
+    "idle": "with no input, the live clock advances to processing time minus the idle interval",
+    "coverage": "per view and window: complete when s - w >= history_start, otherwise unknown; unknown values are null",
+    "history_start": "the start of the recorded history the job processed before live input",
+    "dedupe": "identical redelivery of an event_id contributes once; conflicting content under one event_id or attempt is rejected",
+    "unmatched_outcome": "an outcome whose start is not in state is counted and contributes nothing"
+  },
+  "windows": {
+    "5m": 300,
+    "1h": 3600,
+    "24h": 86400,
+    "7d": 604800,
+    "30d": 2592000
+  },
+  "views": {
+    "customer": [
+      {"name": "attempt_count_5m", "type": "nullable_int64", "formula": "count of attempts in 5m"},
+      {"name": "attempt_count_1h", "type": "nullable_int64", "formula": "count of attempts in 1h"},
+      {"name": "attempt_count_24h", "type": "nullable_int64", "formula": "count of attempts in 24h"},
+      {"name": "distinct_device_count_24h", "type": "nullable_int64", "formula": "distinct non-null device_fingerprint in 24h"},
+      {"name": "attempt_count_7d", "type": "nullable_int64", "formula": "count of attempts in 7d"},
+      {"name": "amount_sum_minor_7d", "type": "nullable_int64", "formula": "sum of context.snapshot.total.minor_units in 7d"},
+      {"name": "decided_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available success or decline"},
+      {"name": "declined_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available decline"},
+      {"name": "risk_declined_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available DECLINE_SOURCE_RISK decline"},
+      {"name": "decline_rate_7d", "type": "nullable_double", "formula": "declined_count_7d / decided_count_7d; null when decided_count_7d is 0"},
+      {"name": "distinct_merchant_count_7d", "type": "nullable_int64", "formula": "distinct merchant_id in 7d"},
+      {"name": "distinct_device_count_7d", "type": "nullable_int64", "formula": "distinct non-null device_fingerprint in 7d"},
+      {"name": "distinct_payment_method_count_7d", "type": "nullable_int64", "formula": "distinct payment method fingerprint in 7d"},
+      {"name": "attempt_count_30d", "type": "nullable_int64", "formula": "count of attempts in 30d"},
+      {"name": "amount_sum_minor_30d", "type": "nullable_int64", "formula": "sum of context.snapshot.total.minor_units in 30d"},
+      {"name": "decided_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available success or decline"},
+      {"name": "declined_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available decline"},
+      {"name": "risk_declined_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available DECLINE_SOURCE_RISK decline"},
+      {"name": "decline_rate_30d", "type": "nullable_double", "formula": "declined_count_30d / decided_count_30d; null when decided_count_30d is 0"},
+      {"name": "distinct_merchant_count_30d", "type": "nullable_int64", "formula": "distinct merchant_id in 30d"},
+      {"name": "distinct_device_count_30d", "type": "nullable_int64", "formula": "distinct non-null device_fingerprint in 30d"},
+      {"name": "distinct_payment_method_count_30d", "type": "nullable_int64", "formula": "distinct payment method fingerprint in 30d"}
+    ],
+    "method": [
+      {"name": "attempt_count_5m", "type": "nullable_int64", "formula": "count of attempts in 5m"},
+      {"name": "attempt_count_1h", "type": "nullable_int64", "formula": "count of attempts in 1h"},
+      {"name": "attempt_count_24h", "type": "nullable_int64", "formula": "count of attempts in 24h"},
+      {"name": "attempt_count_7d", "type": "nullable_int64", "formula": "count of attempts in 7d"},
+      {"name": "amount_sum_minor_7d", "type": "nullable_int64", "formula": "sum of context.snapshot.total.minor_units in 7d"},
+      {"name": "decided_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available success or decline"},
+      {"name": "declined_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available decline"},
+      {"name": "risk_declined_count_7d", "type": "nullable_int64", "formula": "attempts in 7d with an available DECLINE_SOURCE_RISK decline"},
+      {"name": "decline_rate_7d", "type": "nullable_double", "formula": "declined_count_7d / decided_count_7d; null when decided_count_7d is 0"},
+      {"name": "distinct_merchant_count_7d", "type": "nullable_int64", "formula": "distinct merchant_id in 7d"},
+      {"name": "distinct_customer_count_7d", "type": "nullable_int64", "formula": "distinct customer_id in 7d"},
+      {"name": "attempt_count_30d", "type": "nullable_int64", "formula": "count of attempts in 30d"},
+      {"name": "amount_sum_minor_30d", "type": "nullable_int64", "formula": "sum of context.snapshot.total.minor_units in 30d"},
+      {"name": "decided_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available success or decline"},
+      {"name": "declined_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available decline"},
+      {"name": "risk_declined_count_30d", "type": "nullable_int64", "formula": "attempts in 30d with an available DECLINE_SOURCE_RISK decline"},
+      {"name": "decline_rate_30d", "type": "nullable_double", "formula": "declined_count_30d / decided_count_30d; null when decided_count_30d is 0"},
+      {"name": "distinct_merchant_count_30d", "type": "nullable_int64", "formula": "distinct merchant_id in 30d"},
+      {"name": "distinct_customer_count_30d", "type": "nullable_int64", "formula": "distinct customer_id in 30d"}
+    ],
+    "request": [
+      {"name": "amount_minor", "type": "int64", "formula": "attempt_started.context.snapshot.total.minor_units"},
+      {"name": "customer_account_age_hours", "type": "int64", "formula": "floor((t - customer_account_created_at) / 3600 seconds)"},
+      {"name": "ip_shipping_country_mismatch", "type": "nullable_bool", "formula": "ip_country != shipping.country; null when ip_country is absent"}
+    ]
+  },
+  "excluded": [
+    "scenario",
+    "is_fraud",
+    "simulation_truth",
+    "chargebacks",
+    "risk_score",
+    "reason_codes"
+  ],
+  "hash": "SHA256 of exact definition file bytes",
+  "conformance": "fraud-snapshot-v3.examples.json"
+}

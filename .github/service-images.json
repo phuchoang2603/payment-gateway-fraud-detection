@@ -149,7 +149,7 @@
         "src/llm/rag_pipeline",
         "openspec/specs",
         "contracts/payments/v1",
-        "contracts/features/fraud-snapshot-v2.yaml",
+        "contracts/features/fraud-snapshot-v3.yaml",
         "docs/payment-gateway/architecture.md",
         "docs/data/products/silver-payments"
       ]
