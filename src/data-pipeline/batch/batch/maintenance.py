@@ -1,8 +1,9 @@
 """Lakehouse upkeep.
 
 `nightly` expires snapshots past the retention, drops audit branches that no run will publish (a branch pins every
-file it references), and compacts the Bronze files that recent Kafka runs appended. Stream features compact recent event-time partitions. Silver and batch Gold need no
-compaction: every run rewrites whole day partitions at the target file size. Its cost does not grow with history.
+file it references), and compacts the Bronze files that recent Kafka runs appended and the recent partitions of the
+streaming feature journal. Silver and batch Gold need no compaction: every run rewrites whole day partitions at the
+target file size. Its cost does not grow with history.
 
 `zorder` is on-demand storage evidence: planned files and bytes for one customer's month of silver.attempts before and
 after a Z-order rewrite of that month only.
@@ -30,7 +31,7 @@ RETAIN_SNAPSHOTS = 10
 COMPACT = timedelta(days=3)
 AUDIT_PREFIX = "audit-"
 BRONZE_TABLES = (bronze.EVENTS, bronze.LABELS, bronze.REJECTED)
-STREAM_TABLES = ("lake.gold.feat_stream_customer", "lake.gold.feat_stream_payment_method")
+STREAM_TABLES = ("lake.gold.feat_customer_stream", "lake.gold.feat_payment_method_stream")
 TABLES = [*BRONZE_TABLES, *silver.TABLES, *gold.TABLES, *STREAM_TABLES]
 ZORDER = "zorder(customer_id,payment_method_fingerprint)"
 
