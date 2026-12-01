@@ -61,7 +61,7 @@ The specialists are kagent Shared sub-agents: `subAgent` bindings compile their 
 
 The `evidence-agent` template references the `knowledge` server without a tool list, so it gets every tool the server lists; kagent discovers them:
 
-![kagent MCP servers: llm-agents/knowledge with get_knowledge_chunk and search_knowledge](images/agents-mcp-tools.png)
+![kagent MCP servers: gateway-agents/knowledge with get_knowledge_chunk and search_knowledge](images/agents-mcp-tools.png)
 
 A chat in the kagent UI on dev (2026-10-31): the coordinator transfers to `evidence_agent`, which calls `search_knowledge` through the gateway,
 
@@ -130,7 +130,7 @@ Every agent runs the project's [custom Go ADK runtime (novel)](custom-go-adk-run
 
 Agents run on Agent Substrate in the tenant namespace `gateway-agents` (Pod Security `privileged`, outside the mesh, created by the platform):
 
-![kagent agents: llm-agents/coordinator, Ready, with its template and harness](images/agents-kagent-list.png)
+![kagent agents: gateway-agents/coordinator, Ready, with its template and harness](images/agents-kagent-list.png)
 
 - **Isolation.** Each conversation is its own gVisor actor. Its only way out is Substrate's egress gateway, which carries every connection and injects the credentials.
 - **Warm start.** Each agent revision has a golden snapshot. A new conversation is restored from it in about 1 s and its runtime is ready 2 to 7 s later (fresh process start; 4.6 s on average over six cold conversations). Substrate's router waits up to 30 s for a waking conversation, so the first message is accepted: 6 of 6 cold conversations on 2026-10-31. An idle conversation is snapshotted and suspended, taking no worker, and resumes on any worker with its context.
