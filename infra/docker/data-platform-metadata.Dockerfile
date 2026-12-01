@@ -5,4 +5,5 @@ ENV PYTHONPATH=/opt/data-pipeline \
     DATA_PRODUCTS_ROOT=/contracts/data-products \
     PYTHONDONTWRITEBYTECODE=1
 RUN python -c 'import openmetadata.integrations'
+USER 50000:0
 ENTRYPOINT ["python"]
