@@ -44,8 +44,8 @@
 
 ## 5. Spark, charts and workflows
 
-- [ ] 5.1 Delete `batch/gold/windows.py` and the 7d/30d code in `batch/gold/features.py`, keeping `dim_customer` and `label_attempt`. Drop the daily tables from the gold contracts in `contracts/data-products/gold-features`. Add journal compaction to `batch/maintenance.py`.
-- [ ] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with the HybridSource history start, snapshot and offsets as values.
+- [x] 5.1 Delete `batch/gold/windows.py` and the 7d/30d code in `batch/gold/features.py`, keeping `dim_customer` and `label_attempt`. Drop the daily tables from the gold contracts in `contracts/data-products/gold-features`. Add journal compaction to `batch/maintenance.py`.
+- [x] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with the HybridSource history start, snapshot and offsets as values.
 - [ ] 5.3 Add the `feature-backfill` WorkflowTemplate:
   - pin Silver under the pipeline mutex and derive offsets;
   - truncate the journal;
@@ -53,7 +53,7 @@
   - wait for the live phase;
   - run `feast-materialize`;
   - publish in the exit handler.
-- [ ] 5.4 Update `feast-materialize` and its daily schedule in `templates/feast.yaml` for incremental journal materialization.
+- [x] 5.4 Update `feast-materialize` and its daily schedule in `templates/feast.yaml` for incremental journal materialization.
 - [ ] 5.5 Run `bash scripts/check.sh python src/data-pipeline/batch` and `scripts/render-diff.sh`, and confirm that only the intended resources change.
 
 ## 6. Consumers
