@@ -10,7 +10,6 @@ online_store:
   type: redis
   connection_string: ${FEAST_REDIS_CONNECTION}
   key_ttl_seconds: 2764800
-  skip_dedup: false
 offline_store:
   type: spark
   spark_conf:
