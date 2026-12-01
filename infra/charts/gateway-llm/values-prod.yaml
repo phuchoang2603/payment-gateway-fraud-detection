@@ -1,0 +1,2 @@
+agents:
+  snapshotRoot: s3://talos-proxmox-prod-platform/substrate/
