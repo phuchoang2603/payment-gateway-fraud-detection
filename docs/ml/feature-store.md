@@ -22,7 +22,7 @@ Keys are integration-scoped customer and payment-method identities. Request feat
 
 | Group | Features | Computed by | Status |
 |---|---|---|---|
-| Request | amount, customer account age, nullable IP/shipping mismatch, amount relative to the customer and payment-method 30-day averages | Feast pure Python `request_features` on-demand view | Shared by training and serving |
+| Request | amount, customer account age in hours, nullable IP/shipping country mismatch | Feast pure Python `request_features` on-demand view | Shared by training and serving |
 | Short history | customer and method attempt counts over 5 minutes, 1 hour and 24 hours; distinct customer devices over 24 hours | Flink, event time | Journal `fraud-snapshot-v3` in Kafka and Iceberg |
 | Long history | customer and method attempt, amount, decided, declined, risk-declined and distinct-entity counts over 7 and 30 days; decline rates | Flink, event time; outcome events are routed to the attempt's customer and method | Same journal; the daily Spark tables are removed |
 
@@ -76,7 +76,7 @@ The graph is the v2 [`StreamJob`](../../src/data-pipeline/streaming/jvm/src/main
 |---|---|
 | Entities | `integration` (`integration_id`), `customer` (`customer_id`), `payment_method` (`payment_method_fingerprint`); Feast allows one join key per entity, so each view uses `integration` plus one natural key |
 | Stream views | `customer` and `payment_method`: `SparkSource` over `gold.feat_customer_stream` and `gold.feat_payment_method_stream` for offline reads, and a `PushSource` for online writes; each carries the `fraud-snapshot-v3` fields of its scope |
-| Request view | `request_features`, a pure Python on-demand view over the request and the two stream views' 30-day amount and count |
+| Request view | `request_features`, a pure Python on-demand view over the request's amount, customer account age and IP/shipping mismatch |
 | Service | `payment_risk_v2`: the two stream views and `request_features`, used by training and Go Fraud. `payment_risk_v1` and the daily views are removed |
 
 Arrow is on for every transfer into Python: the Spark offline store sets `spark.sql.execution.arrow.pyspark.enabled`, and training reads `get_historical_features(...).to_arrow()`. Offline retrieval needs no Redis: `fraud_feast.runtime.store(redis=False)` builds the store without an online store.
