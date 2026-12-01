@@ -2,8 +2,8 @@ import math
 import os
 from datetime import UTC, datetime
 
+from fraud_feast.contract import VIEW_FIELDS
 from fraud_feast.lake import read_json, write_json
-from fraud_feast.repo import DAILY_FIELDS
 from fraud_feast.runtime import store
 
 
@@ -19,15 +19,15 @@ def validate(feature_store, report):
                 "payment_method_fingerprint": row.get("payment_method_fingerprint") or "",
             }
             result = feature_store.get_online_features(
-                features=[f"{scope}_daily:{field}" for field in DAILY_FIELDS[scope]],
+                features=[f"{scope}:{field}" for field in VIEW_FIELDS[scope]],
                 entity_rows=[entities],
                 full_feature_names=True,
             ).proto
             names = {name: index for index, name in enumerate(result.metadata.feature_names.val)}
-            for field in DAILY_FIELDS[scope]:
-                column = f"{scope}_daily__{field}"
+            for field in VIEW_FIELDS[scope]:
+                column = f"{scope}__{field}"
                 if column not in names:
-                    raise ValueError("online response omitted a daily feature")
+                    raise ValueError("online response omitted a feature")
                 value = result.results[names[column]]
                 if len(value.values) != 1 or len(value.event_timestamps) != 1:
                     raise ValueError("invalid online response shape")

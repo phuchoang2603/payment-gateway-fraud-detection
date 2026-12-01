@@ -1,89 +1,72 @@
 import argparse
 import os
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 
+from fraud_feast.contract import VIEW_FIELDS
 from fraud_feast.lake import write_json
-from fraud_feast.repo import DAILY_FIELDS, DAILY_TABLES, DAILY_TTL, KEYS, STREAM_TTL
+from fraud_feast.repo import KEYS, TABLES
 from fraud_feast.runtime import store
 
+SAMPLE_ROWS = 200
+TIMESTAMP_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS"
 
-def run(spark, feature_store, now, lookback_days, since=None, *, stream_recovery=False):
+
+def load(feature_store, now, since=None):
+    views = list(KEYS)
+    if since is None:
+        feature_store.materialize_incremental(now, feature_views=views)
+        return
+    start = datetime.combine(since, time.min, UTC)
+    if start >= now:
+        raise ValueError("materialization start must precede now")
+    feature_store.materialize(start, now, feature_views=views)
+
+
+def samples(spark, now):
     from pyspark.sql import functions as F
 
-    if lookback_days < 0:
-        raise ValueError("lookback days must be nonnegative")
-    feature_store.config.online_store.skip_dedup = not stream_recovery
-    report = {
-        "now": now.isoformat(),
-        "since": str(since) if since else None,
-        "windows": {},
-        "samples": {},
-    }
-    if stream_recovery:
-        start = now - STREAM_TTL
-        views = [f"{scope}_stream" for scope in KEYS]
-        feature_store.materialize(start, now, feature_views=views)
-        report["windows"] = {
-            view: {"start": start.isoformat(), "end": now.isoformat()} for view in views
-        }
-        return report
-    for scope, table in DAILY_TABLES.items():
-        view = f"{scope}_daily"
-        previous = feature_store.get_feature_view(view).most_recent_end_time
-        start = (
-            datetime.combine(since, time.min, UTC)
-            if since
-            else previous - timedelta(days=lookback_days + 1)
-            if previous
-            else now - DAILY_TTL
-        )
-        if start >= now:
-            raise ValueError("materialization start must precede now")
-        feature_store.materialize(start, now, feature_views=[view])
-        report["windows"][view] = {"start": start.isoformat(), "end": now.isoformat()}
-        current = spark.table(f"lake.{table}").where(F.col("event_timestamp") <= F.lit(now))
-        newest = current.agg(F.max("event_timestamp")).first()[0]
-        report["samples"][scope] = (
+    result = {}
+    for scope, key in KEYS.items():
+        journal = spark.table(f"lake.{TABLES[scope]}").where(F.col("event_timestamp") <= F.lit(now))
+        newest = journal.agg(F.max("event_timestamp")).first()[0]
+        result[scope] = (
             [
                 row.asDict()
-                for row in current.where(F.col("event_timestamp") == F.lit(newest))
-                .select("integration_id", KEYS[scope], "event_timestamp", *DAILY_FIELDS[scope])
-                .limit(200)
+                for row in journal.where(F.col("event_timestamp") == F.lit(newest))
+                .select(
+                    "integration_id",
+                    key,
+                    F.date_format("event_timestamp", TIMESTAMP_FORMAT).alias("event_timestamp"),
+                    *VIEW_FIELDS[scope],
+                )
+                .limit(SAMPLE_ROWS)
                 .collect()
             ]
             if newest is not None
             else []
         )
-    return report
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--since", default=os.environ.get("SINCE_DAY") or None)
-    parser.add_argument(
-        "--stream-recovery",
-        action="store_true",
-        default=os.environ.get("STREAM_RECOVERY", "false") == "true",
-    )
-    args = parser.parse_args()
-    if args.stream_recovery and args.since:
-        parser.error("--stream-recovery uses STREAM_TTL and cannot take --since")
-    since = date.fromisoformat(args.since) if args.since else None
+    since = parser.parse_args().since
+    since = date.fromisoformat(since) if since else None
     from pyspark.sql import SparkSession
 
+    now = datetime.now(UTC)
     feature_store = store()
+    load(feature_store, now, since)
     spark = SparkSession.builder.config(
         map=feature_store.config.offline_store.spark_conf
     ).getOrCreate()
     try:
-        report = run(
-            spark,
-            feature_store,
-            datetime.now(UTC),
-            int(os.environ.get("DP_LOOKBACK_DAYS", "0")),
-            since,
-            stream_recovery=args.stream_recovery,
-        )
+        report = {
+            "now": now.isoformat(),
+            "since": str(since) if since else None,
+            "samples": samples(spark, now),
+        }
         write_json(os.environ["RUN_REPORT"], report)
     finally:
         spark.stop()
