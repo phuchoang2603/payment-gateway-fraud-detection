@@ -1,5 +1,4 @@
 import os
-from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -11,23 +10,6 @@ def redis_address():
 
     with RedisContainer("redis:7.2.16") as redis:
         yield f"{redis.get_container_host_ip()}:{redis.get_exposed_port(6379)}"
-
-
-@pytest.fixture
-def lake(tmp_path):
-    from pyiceberg.catalog import load_catalog
-
-    from fraud_feast.apply import ensure_tables
-
-    catalog = load_catalog(
-        "test",
-        type="sql",
-        uri=f"sqlite:///{tmp_path}/catalog.db",
-        warehouse=f"file://{tmp_path}/warehouse",
-    )
-    catalog.create_namespace("gold")
-    ensure_tables(catalog)
-    return catalog
 
 
 @pytest.fixture(scope="session")
@@ -59,13 +41,37 @@ def spark(tmp_path_factory):
 
 
 @pytest.fixture
+def journal(spark):
+    from fraud_feast.contract import VIEW_FIELDS
+    from fraud_feast.repo import KEYS, TABLES
+
+    def write(scope, rows):
+        fields = VIEW_FIELDS[scope]
+        columns = ["integration_id", KEYS[scope], "event_timestamp", "revision", *fields]
+
+        def column_type(name):
+            if name == "event_timestamp":
+                return "timestamp"
+            if name.startswith("decline_rate_"):
+                return "double"
+            return "long" if name == "revision" or name in fields else "string"
+
+        schema = ", ".join(f"{name} {column_type(name)}" for name in columns)
+        values = [tuple(row.get(name) for name in columns) for row in rows]
+        spark.createDataFrame(values, schema).writeTo(f"lake.{TABLES[scope]}").using(
+            "iceberg"
+        ).createOrReplace()
+
+    return write
+
+
+@pytest.fixture
 def feature_store(tmp_path, redis_address, monkeypatch):
     from feast import FeatureStore
     from feast.repo_config import RepoConfig
 
     from fraud_feast.repo import definitions
 
-    monkeypatch.setenv("FEAST_STREAM_EPOCHS", "history-ci,live-ci")
     configuration = RepoConfig(
         project=f"ci_{uuid4().hex}",
         provider="local",
@@ -82,6 +88,3 @@ def feature_store(tmp_path, redis_address, monkeypatch):
     store = FeatureStore(config=configuration)
     store.apply(definitions())
     return store
-
-
-CONTRACTS = Path(__file__).resolve().parents[4] / "contracts" / "features"

@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from feast import FeatureView
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -12,7 +13,6 @@ AT = datetime(2026, 8, 1, 12, tzinfo=UTC)
 
 @pytest.fixture(scope="module")
 def transform(monkeypatch_module):
-    monkeypatch_module.setenv("FEAST_STREAM_EPOCHS", "history-ci,live-ci")
     view = next(item for item in definitions() if getattr(item, "name", "") == "request_features")
     return view.feature_transformation.udf
 
@@ -33,10 +33,10 @@ def inputs(**overrides):
         "ip_country": "US",
         "item_count": 2,
         "has_device": True,
-        "customer_daily__amount_sum_minor_30d": 6000,
-        "customer_daily__attempt_count_30d": 10,
-        "payment_method_daily__amount_sum_minor_30d": 2400,
-        "payment_method_daily__attempt_count_30d": 2,
+        "customer__amount_sum_minor_30d": 6000,
+        "customer__attempt_count_30d": 10,
+        "payment_method__amount_sum_minor_30d": 2400,
+        "payment_method__attempt_count_30d": 2,
     }
     values.update(overrides)
     return {name: [value] for name, value in values.items()}
@@ -101,8 +101,8 @@ def test_account_age_boundaries(transform, created, days):
 def test_relative_amount_partitions(transform, total, count, expected):
     result = one(
         transform,
-        customer_daily__amount_sum_minor_30d=total,
-        customer_daily__attempt_count_30d=count,
+        customer__amount_sum_minor_30d=total,
+        customer__attempt_count_30d=count,
     )
     assert result["customer_amount_to_30d_avg"] == expected
 
@@ -128,19 +128,16 @@ def test_scoring_hour_boundaries(transform, scored, hour):
     assert result["scored_hour_utc"] == hour
 
 
-def test_view_reads_only_the_two_daily_aggregates(monkeypatch):
-    monkeypatch.setenv("FEAST_STREAM_EPOCHS", "history-ci,live-ci")
-    views = {
-        item.name: item for item in definitions() if getattr(item, "name", "").endswith("_daily")
-    }
-    view = request_features_view(views["customer_daily"], views["payment_method_daily"])
+def test_view_reads_only_the_two_30d_aggregates():
+    views = {item.name: item for item in definitions() if isinstance(item, FeatureView)}
+    view = request_features_view(views["customer"], views["payment_method"])
     sources = {
         name: [field.name for field in projection.features]
         for name, projection in view.source_feature_view_projections.items()
     }
     assert sources == {
-        "customer_daily": ["amount_sum_minor_30d", "attempt_count_30d"],
-        "payment_method_daily": ["amount_sum_minor_30d", "attempt_count_30d"],
+        "customer": ["amount_sum_minor_30d", "attempt_count_30d"],
+        "payment_method": ["amount_sum_minor_30d", "attempt_count_30d"],
     }
 
 
@@ -157,8 +154,8 @@ def test_request_features_are_deterministic_and_scale_with_the_mean(
     request = dict(
         scored_at=scored,
         amount_minor=amount,
-        customer_daily__amount_sum_minor_30d=total,
-        customer_daily__attempt_count_30d=count,
+        customer__amount_sum_minor_30d=total,
+        customer__attempt_count_30d=count,
     )
     first, second = one(transform, **request), one(transform, **request)
     assert first == second

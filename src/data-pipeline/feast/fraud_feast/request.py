@@ -30,13 +30,13 @@ request_context = RequestSource(
 )
 
 
-def request_features_view(customer_daily, payment_method_daily):
+def request_features_view(customer, payment_method):
     @on_demand_feature_view(
         mode="python",
         sources=[
             request_context,
-            customer_daily[list(AVERAGE_FIELDS)],
-            payment_method_daily[list(AVERAGE_FIELDS)],
+            customer[list(AVERAGE_FIELDS)],
+            payment_method[list(AVERAGE_FIELDS)],
         ],
         schema=[Field(name=name, dtype=dtype) for name, dtype in REQUEST_FEATURES.items()],
     )
@@ -79,8 +79,8 @@ def request_features_view(customer_daily, payment_method_daily):
             ],
             "item_count": inputs["item_count"],
             "has_device": inputs["has_device"],
-            "customer_amount_to_30d_avg": relative("customer_daily"),
-            "payment_method_amount_to_30d_avg": relative("payment_method_daily"),
+            "customer_amount_to_30d_avg": relative("customer"),
+            "payment_method_amount_to_30d_avg": relative("payment_method"),
             "scored_hour_utc": [at.astimezone(UTC).hour if at.tzinfo else at.hour for at in scored],
         }
 

@@ -5,28 +5,6 @@ from urllib.parse import urlsplit
 
 import boto3
 from botocore.config import Config
-from pyiceberg.catalog import load_catalog
-
-
-def catalog():
-    lake = load_catalog(
-        "lake",
-        type="rest",
-        uri=os.environ["ICEBERG_REST_URI"],
-        warehouse=os.environ["ICEBERG_WAREHOUSE"],
-        credential=f"{os.environ['ICEBERG_CLIENT_ID']}:{os.environ['ICEBERG_CLIENT_SECRET']}",
-        **{
-            "oauth2-server-uri": os.environ["ICEBERG_OAUTH2_URI"],
-            "scope": "PRINCIPAL_ROLE:ALL",
-            "s3.endpoint": os.environ["S3_ENDPOINT"],
-            "s3.region": os.environ.get("AWS_REGION", "us-east-1"),
-            "s3.force-virtual-addressing": "false"
-            if os.environ.get("S3_PATH_STYLE") == "true"
-            else "true",
-        },
-    )
-    lake._session.headers.pop("X-Iceberg-Access-Delegation", None)
-    return lake
 
 
 def s3():
