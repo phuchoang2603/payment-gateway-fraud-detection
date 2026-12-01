@@ -58,7 +58,7 @@
 
 ## 6. Consumers
 
-- [ ] 6.1 Switch these to `payment_risk_v2` and the generated field lists, and retrain-ready the training defaults:
+- [x] 6.1 Switch these to `payment_risk_v2` and the generated field lists, and retrain-ready the training defaults:
   - `src/ml/risk_model` (dataset, training, notebook references)
   - `infra/charts/ml-training/files/*/payment-risk-training.yaml`
   - `src/llm/risk_serving`
