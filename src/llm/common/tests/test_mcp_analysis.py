@@ -33,18 +33,9 @@ def test_analysis_accepts_missing_history_but_rejects_failed_feature_reads(statu
         "score": 0.5,
         "model_version": "4",
         "decline_threshold": 0.7,
-        "views": {
-            view: {"status": "available"}
-            for view in (
-                "customer_daily",
-                "payment_method_daily",
-                "customer_stream",
-                "payment_method_stream",
-                "request_features",
-            )
-        },
+        "views": {view: {"status": "available"} for view in ("customer", "payment_method", "request_features")},
     }
-    data["views"]["customer_daily"]["status"] = status
+    data["views"]["customer"]["status"] = status
     if status in {"error", "timeout"}:
         with pytest.raises(ValueError, match="feature views"):
             validate("score_payment_risk", {"structuredContent": data})
@@ -54,12 +45,9 @@ def test_analysis_accepts_missing_history_but_rejects_failed_feature_reads(statu
 
 @pytest.mark.parametrize("status", ["available", "missing", "error"])
 def test_analysis_of_feature_reads_needs_no_score_and_still_rejects_failed_views(status):
-    views = {
-        view: {"status": "missing"}
-        for view in ("customer_daily", "payment_method_daily", "customer_stream", "payment_method_stream")
-    }
+    views = {view: {"status": "missing"} for view in ("customer", "payment_method")}
     views["request_features"] = {"status": "available"}
-    views["customer_stream"]["status"] = status
+    views["customer"]["status"] = status
     result = {"structuredContent": {"views": views}}
     if status == "error":
         with pytest.raises(ValueError, match="feature views"):
@@ -69,10 +57,7 @@ def test_analysis_of_feature_reads_needs_no_score_and_still_rejects_failed_views
 
 
 def test_analysis_of_feature_reads_rejects_missing_request_features():
-    views = {
-        view: {"status": "available"}
-        for view in ("customer_daily", "payment_method_daily", "customer_stream", "payment_method_stream")
-    }
+    views = {view: {"status": "available"} for view in ("customer", "payment_method")}
     with pytest.raises(ValueError, match="request features"):
         validate("get_risk_features", {"structuredContent": {"views": views}})
 
@@ -82,16 +67,7 @@ def test_analysis_rejects_missing_request_features():
         "score": 0.5,
         "model_version": "4",
         "decline_threshold": 0.7,
-        "views": {
-            view: {"status": "missing"}
-            for view in (
-                "customer_daily",
-                "payment_method_daily",
-                "customer_stream",
-                "payment_method_stream",
-                "request_features",
-            )
-        },
+        "views": {view: {"status": "missing"} for view in ("customer", "payment_method", "request_features")},
     }
     with pytest.raises(ValueError, match="request features"):
         validate("score_payment_risk", {"structuredContent": data})
