@@ -98,15 +98,9 @@ spec:
           ports:
             - {name: metrics, containerPort: 9249, protocol: TCP}
           env:
-            {{- include "data-pipelines.storageEnv" $ | nindent 12 }}
+            {{- include "data-pipelines.lakeEnv" $ | nindent 12 }}
             - name: KAFKA_BROKERS
               value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
-            - name: FEATURE_TOPIC
-              value: {{ .Values.features.updateTopic | quote }}
-            - name: SOURCE_TOPIC
-              value: {{ .Values.features.streaming.sourceTopic | quote }}
-            - name: SOURCE_PARTITIONS
-              value: {{ .Values.features.streaming.sourcePartitions | quote }}
             - name: MAX_ENTITY_ENTRIES
               value: {{ .Values.features.streaming.maxEntityEntries | quote }}
           volumeMounts:
@@ -198,6 +192,12 @@ spec:
             k8s:k8s-app: kube-dns
       toPorts:
         - ports: [{port: '53', protocol: ANY}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: polaris
+            app.kubernetes.io/name: polaris
+      toPorts:
+        - ports: [{port: '8181', protocol: TCP}, {port: '15008', protocol: TCP}]
     - toEntities: [kube-apiserver]
       toPorts:
         - ports: [{port: '443', protocol: TCP}, {port: '6443', protocol: TCP}]

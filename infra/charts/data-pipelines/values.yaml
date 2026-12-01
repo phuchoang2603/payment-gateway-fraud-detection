@@ -286,7 +286,6 @@ features:
   streaming:
     enabled: true
     sourceTopic: payments.events.v1
-    sourcePartitions: 3
     maxEntityEntries: 50000
     storageRoot: s3://platform-dev/runs/payment-gateway/flink
     jobManager:
