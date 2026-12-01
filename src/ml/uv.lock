@@ -2293,6 +2293,7 @@ name = "risk-model"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "fastapi" },
     { name = "fraud-feast", extra = ["spark"] },
     { name = "kubernetes" },
@@ -2323,6 +2324,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.44,<2" },
     { name = "fastapi", specifier = "==0.165.0" },
     { name = "fraud-feast", extras = ["spark"], editable = "../data-pipeline/feast" },
     { name = "jupyterlab", marker = "extra == 'notebook'", specifier = ">=4.4,<5" },

@@ -77,7 +77,7 @@ class DatasetReader:
     @classmethod
     def at(cls, snapshot_id):
         """Returns a reader on the default catalog for one snapshot."""
-        from fraud_feast.lake import catalog
+        from risk_model.lake import catalog
 
         return cls(catalog(), snapshot_id)
 
