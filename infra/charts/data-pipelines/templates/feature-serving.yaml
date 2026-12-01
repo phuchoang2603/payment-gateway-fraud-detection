@@ -133,6 +133,8 @@ spec:
       ports:
         - port: 6379
           protocol: TCP
+        - port: 15008
+          protocol: TCP
     - to:
         - namespaceSelector:
             matchLabels:
@@ -149,6 +151,7 @@ spec:
               app.kubernetes.io/name: polaris
       ports:
         - {port: 8181, protocol: TCP}
+        - {port: 15008, protocol: TCP}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
@@ -164,6 +167,8 @@ spec:
               strimzi.io/cluster: payment-gateway-kafka
       ports:
         - port: 9092
+          protocol: TCP
+        - port: 15008
           protocol: TCP
     {{- end }}
 {{- end }}
