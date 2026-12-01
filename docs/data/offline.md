@@ -1,6 +1,6 @@
 # Offline data
 
-Historical generation produces reproducible payment lifecycles and labels in Parquet. Spark preserves deliveries in Bronze, canonicalizes events and attempts in Silver, then builds Gold history features. ClickHouse builds analytics marts from Silver separately. Each stage changes the row's meaning as well as its schema.
+Historical generation produces reproducible payment lifecycles and labels in Parquet. Spark preserves deliveries in Bronze, canonicalizes events and attempts in Silver, then builds Gold dimensions and labels. ClickHouse builds analytics marts from Silver separately. Each stage changes the row's meaning as well as its schema.
 
 ## Historical generation
 
@@ -60,13 +60,13 @@ Dev uses `s3://platform-dev/datasets/payment-gateway/historical/v18`; GCP uses `
 
 <a id="pipeline"></a>
 
-`dp1-bronze` ingests the published source. `dp-pipeline(start, end)` builds Silver, then Gold features and the marts in parallel because both consume Silver. Each output goes to an audit branch or staging table, passes contract checks, then publishes. Daily runs and monthly backfills share these range-bounded jobs; plan steps skip matching range/input-snapshot/image outputs.
+`dp1-bronze` ingests the published source. `dp-pipeline(start, end)` builds Silver, then Gold dimensions and labels and the marts in parallel because both consume Silver. Each output goes to an audit branch or staging table, passes contract checks, then publishes. Daily runs and monthly backfills share these range-bounded jobs; plan steps skip matching range/input-snapshot/image outputs.
 
 ```mermaid
 flowchart LR
     raw["Parquet: nested event deliveries + label observations"] --> bronze["Bronze: same business schema + provenance"]
     bronze --> silver["Silver: canonical events + flat attempts + linked labels"]
-    silver --> gold["Gold: entity/time features, SCD2 profiles, training labels"]
+    silver --> gold["Gold: SCD2 customer profiles, training labels"]
     silver --> marts["Marts: attempt fact + merchant/day aggregates"]
 ```
 
@@ -132,24 +132,20 @@ All variants produced **202,070 rows** with checksum `-2964469759385603852493`. 
 
 ![AQE physical plan showing one skewed partition and 13 splits](images/spark-aqe-split-2026-11-04.png)
 
-### DP3: Silver → Gold history features
+### DP3: Silver → Gold dimensions and labels
 
-[`gold/features.py`](../../src/data-pipeline/batch/batch/gold/features.py) and [`gold/windows.py`](../../src/data-pipeline/batch/batch/gold/windows.py) implement [`fraud-history-batch-v1`](../../contracts/features/fraud-history-batch-v1.yaml). The grain changes from an attempt to an entity at a UTC-midnight anchor.
+[`gold/features.py`](../../src/data-pipeline/batch/batch/gold/features.py) builds the customer dimension and the attempt labels. Fraud history features are not computed here: the Flink job computes every window, 5 minutes to 30 days, in event time ([online data](online.md#windows)).
 
 | Gold output | Key / time fields | Derived schema |
 |---|---|---|
-| `feat_customer_daily` | `integration_id`, `customer_id`, `event_timestamp`; `created` identifies the source snapshot's commit time | Nullable counts such as `attempt_count_7d` (`bigint`), `amount_sum_minor_30d` (`bigint`), `decline_rate_7d` (`double`), and exact distinct merchants/devices/payment methods |
-| `feat_payment_method_daily` | `integration_id`, `payment_method_fingerprint`, `event_timestamp`, `created` | Equivalent card-history measures, including distinct customers |
 | `dim_customer` | `customer_sk`, customer keys, `valid_from_ts`/`valid_to_ts`, `version_number`, `is_current` | SCD2 profile fields, `profile_hash` and familiar-device state; a new version represents a change, not another payment |
 | `label_attempt` | Attempt keys, entity keys and scoring-time `event_timestamp` | Earliest linked label per attempt/source, with `is_fraud` and separate `label_available_at` |
 
-AWS v19 output: 34,004,866 customer versions, 348,030,903 customer-feature rows, 362,959,360 card-feature rows and 192,163,964 attempt labels.
+AWS v19 output: 34,004,866 customer versions and 192,163,964 attempt labels.
 
-For an anchor `s`, features read `[s − window, s)` using `coalesce(attempted_at, started_at)` and require that the attempt was observed before `s`. Outcome measures additionally require `outcome_at < s`. Incomplete windows are null; a complete empty window can be zero. Training takes the latest feature row at/before scoring time and only labels available by the cutoff.
+Training uses only labels available by the scoring cutoff. Labels and dimension versions are written as Gold tables with their own availability and validity times; the history features they are joined with come from the Flink journal.
 
-**Scale techniques.** Emit rows only when a value changes or coverage completes, rather than every entity every day: recorded output was 348M customer/363M card rows instead of about 1.1B rows per daily table. Familiar devices (used at least twice in 90 days) use an ordered XOR sweep rather than an interval join. Retries reset the audit branch before the dimension's delete/append rewrite. Gold's 12 GiB executor budget shifted from 9 GiB heap + 3 GiB overhead to 7 + 5, with `MALLOC_ARENA_MAX=2`, after native-memory OOMs.
-
-The 5-minute/1-hour/24-hour stream-feature tables are produced by Flink and its writer, including replay; this Spark stage owns the 7/30-day history.
+**Scale techniques.** Familiar devices (used at least twice in 90 days) use an ordered XOR sweep rather than an interval join. Retries reset the audit branch before the dimension's delete/append rewrite. Gold's 12 GiB executor budget shifted from 9 GiB heap + 3 GiB overhead to 7 + 5, with `MALLOC_ARENA_MAX=2`, after native-memory OOMs.
 
 ### Silver → ClickHouse marts
 
