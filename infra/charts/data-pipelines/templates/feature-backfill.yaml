@@ -13,6 +13,7 @@ spec:
   arguments:
     parameters:
       - {name: since, value: ""}
+      - {name: stage, value: discover}
   podMetadata:
     labels:
       app.kubernetes.io/name: data-pipelines
@@ -30,6 +31,10 @@ spec:
             arguments:
               parameters:
                 - {name: since, value: {{ "{{workflow.parameters.since}}" | quote }}}
+        - - name: discover
+            templateRef:
+              name: metadata-discovery
+              template: clickhouse
         - - name: materialize
             templateRef:
               name: feast-materialize
@@ -98,7 +103,6 @@ spec:
               state: suspended
               upgradeMode: stateless
         successCondition: status.lifecycleState == SUSPENDED
-        failureCondition: status.lifecycleState == FAILED
     - name: truncate
       container:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
