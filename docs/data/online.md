@@ -74,7 +74,7 @@ One bounded dev run on 2026-10-29, from PR #101's dev releases. Prod was untouch
 
 - **Run:** simulator run `e0810a50db3f41a4b6fb2b0f99b37c7a`, 11:17:10–12:18:31 UTC. Traffic was admitted for 3,600 s (until 12:17:10); held store-and-forward attempts kept flushing until the pod was removed.
 - **Configuration:** v18 manifest `a466e98e…cb553`, 1 payment/s, concurrency 4, `late_rate` 0.05 with 300–600 s delays, redelivery at 0.015.
-- **Flink:** job `a95a3fad89bf1791e9ce32b3453b8879`, epoch `live-v18`.
+- **Flink:** v2 job `a95a3fad89bf1791e9ce32b3453b8879`, journal `fraud.feature-updates.v2.live-v18`.
 - **Raw source:** `payments.events.v1`, read from the offsets at the run start. Bronze Kafka mode was not deployed in dev during the run.
 
 | Measure | Configured | Simulator report | Raw `payments.events.v1` | Flink metrics (11:51:40–12:12:49) |
