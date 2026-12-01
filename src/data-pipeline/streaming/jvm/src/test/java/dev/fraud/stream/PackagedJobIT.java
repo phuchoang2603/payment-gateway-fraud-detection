@@ -143,8 +143,7 @@ class PackagedJobIT {
               .region(Region.US_EAST_1)
               .forcePathStyle(true)
               .credentialsProvider(
-                  StaticCredentialsProvider.create(
-                      AwsBasicCredentials.create("admin", "password")))
+                  StaticCredentialsProvider.create(AwsBasicCredentials.create("admin", "password")))
               .build()) {
         s3.createBucket(request -> request.bucket("warehouse"));
       }
@@ -194,9 +193,8 @@ class PackagedJobIT {
                 null,
                 text("attempt_declined"));
         FlinkSink.forRowData(
-                write
-                    .fromData(
-                        TypeInformation.of(RowData.class), (RowData) start, (RowData) decline))
+                write.fromData(
+                    TypeInformation.of(RowData.class), (RowData) start, (RowData) decline))
             .tableLoader(
                 TableLoader.fromCatalog(loader, TableIdentifier.of("silver", "payment_events")))
             .append();
@@ -208,8 +206,7 @@ class PackagedJobIT {
                 .snapshotId();
       }
 
-      try (Admin admin =
-          Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
+      try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
         admin
             .createTopics(
                 List.of(
@@ -222,11 +219,13 @@ class PackagedJobIT {
       Properties producer = new Properties();
       producer.put("bootstrap.servers", kafka.getBootstrapServers());
       producer.put("key.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
-      producer.put(
-          "value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
+      producer.put("value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
       var live = KafkaPipelineTest.start("live-start", now).toBuilder();
       live.setPaymentId("live-payment").getAttemptStartedBuilder().setAttemptId("live-attempt");
-      live.getAttemptStartedBuilder().getContextBuilder().getCustomerBuilder().setCustomerId("customer");
+      live.getAttemptStartedBuilder()
+          .getContextBuilder()
+          .getCustomerBuilder()
+          .setCustomerId("customer");
       try (KafkaProducer<byte[], byte[]> out = new KafkaProducer<>(producer)) {
         out.send(new ProducerRecord<>(Sources.TOPIC, Wire.deterministic(live.build()))).get();
         out.send(new ProducerRecord<>(Sources.TOPIC, new byte[] {(byte) 255})).get();
@@ -294,8 +293,7 @@ class PackagedJobIT {
         assertEquals(1, rejects);
         assertEquals(1, both.getCustomer().getDeclinedCount30D());
         assertEquals(1, both.getCustomer().getRiskDeclinedCount30D());
-        assertEquals(
-            Features.Coverage.COVERAGE_COMPLETE, both.getCoverage().getThirtyDays());
+        assertEquals(Features.Coverage.COVERAGE_COMPLETE, both.getCoverage().getThirtyDays());
 
         long rows = 0;
         long until = System.nanoTime() + Duration.ofSeconds(60).toNanos();

@@ -23,8 +23,8 @@ public final class Wire {
       DAY = 24 * HOUR;
   public static final long[] WINDOWS = new long[Contract.WINDOW_SECONDS.length];
   public static final long HORIZON = DAY, RETENTION;
-  public static final List<FieldDescriptor> CUSTOMER =
-          Features.CustomerValues.getDescriptor().getFields(),
+  public static final List<FieldDescriptor>
+      CUSTOMER = Features.CustomerValues.getDescriptor().getFields(),
       METHOD = Features.MethodValues.getDescriptor().getFields();
 
   static {

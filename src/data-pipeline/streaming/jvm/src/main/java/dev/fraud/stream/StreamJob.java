@@ -68,8 +68,7 @@ public final class StreamJob {
             .name("Aggregate method windows");
     return new Branches(
         customers.union(methods),
-        invalid.union(
-            deduplicated.getSideOutput(REJECTS), attempts.getSideOutput(REJECTS)),
+        invalid.union(deduplicated.getSideOutput(REJECTS), attempts.getSideOutput(REJECTS)),
         attempts.getSideOutput(NOTICES));
   }
 
@@ -149,7 +148,9 @@ public final class StreamJob {
             .uid("payment-events");
     Branches branches =
         pipeline(
-            events, historyStart, Integer.parseInt(env.getOrDefault("MAX_ENTITY_ENTRIES", "50000")));
+            events,
+            historyStart,
+            Integer.parseInt(env.getOrDefault("MAX_ENTITY_ENTRIES", "50000")));
     branches
         .snapshots()
         .sinkTo(sink(brokers, "fraud-features-" + run + "-", new JournalRecords(run)))

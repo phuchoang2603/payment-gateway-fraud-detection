@@ -35,7 +35,8 @@ def java(definition, sha256, windows):
 
 public final class Contract {{
   public static final String ID = "{definition}";
-  public static final String SHA256 = "{sha256}";
+  public static final String SHA256 =
+      "{sha256}";
   public static final String[] WINDOW_NAMES = {{{names}}};
   public static final long[] WINDOW_SECONDS = {{{seconds}}};
 

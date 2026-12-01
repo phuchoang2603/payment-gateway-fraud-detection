@@ -16,7 +16,8 @@ public final class Deduplicate extends KeyedProcessFunction<String, Event, Event
 
   @Override
   public void open(OpenContext context) {
-    digests = getRuntimeContext().getState(new ValueStateDescriptor<>("event-digest", Types.STRING));
+    digests =
+        getRuntimeContext().getState(new ValueStateDescriptor<>("event-digest", Types.STRING));
     duplicates = getRuntimeContext().getMetricGroup().counter("duplicates_dropped");
     conflicts =
         getRuntimeContext()

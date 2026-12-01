@@ -198,7 +198,8 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     Double[] values = new Double[fields.size()];
     for (int f = 0; f < fields.size(); f++) {
       String name = fields.get(f).getName();
-      int i = Arrays.asList(Contract.WINDOW_NAMES).indexOf(name.substring(name.lastIndexOf('_') + 1));
+      int i =
+          Arrays.asList(Contract.WINDOW_NAMES).indexOf(name.substring(name.lastIndexOf('_') + 1));
       if (coverage[i].equals("unknown")) continue;
       String measure = name.substring(0, name.lastIndexOf('_'));
       values[f] =
