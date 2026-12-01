@@ -54,7 +54,7 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: vmagent
-      ports: [{port: 9404, protocol: TCP}]
+      ports: [{port: 9404, protocol: TCP}, {port: 15008, protocol: TCP}]
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
