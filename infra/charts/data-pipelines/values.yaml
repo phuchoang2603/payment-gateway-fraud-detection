@@ -210,6 +210,18 @@ catalog:
         serviceConnection:
           config:
             type: CustomPipeline
+    object-storage:
+      kind: storage
+      discover: false
+      source:
+        type: s3
+        serviceName: platform-object-storage
+        serviceConnection:
+          config:
+            type: S3
+            awsConfig:
+              awsRegion: ${AWS_REGION}
+              endPointURL: ${S3_ENDPOINT}
     flink:
       kind: pipeline
       discover: true
