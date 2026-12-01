@@ -62,8 +62,7 @@ SILVER_ATTEMPTS = table("silver.attempts")
 SILVER_LABELS = table("silver.labels")
 SILVER_REJECTED = table("silver.rejected_events")
 GOLD_DIM_CUSTOMER = table("gold.dim_customer")
-GOLD_FEAT_CUSTOMER = table("gold.feat_customer_daily")
-GOLD_FEAT_METHOD = table("gold.feat_payment_method_daily")
+GOLD_JOURNAL = (table("gold.feat_customer_stream"), table("gold.feat_payment_method_stream"))
 GOLD_LABEL_ATTEMPT = table("gold.label_attempt")
 MART_FACT = table("fact_payment_attempt", MARTS)
 MART_MERCHANT_DAY = table("fact_merchant_day", MARTS)
@@ -73,12 +72,12 @@ PIPELINES = {
     "dp1-bronze-kafka": "Bronze from the payments and labels topics",
     "dp2-silver": "Silver from pinned Bronze snapshots",
     "maintain-lakehouse": "Lakehouse compaction, layout and snapshot expiry",
-    "dp3-features": "Gold features, dimension and labels from pinned Silver",
+    "dp3-features": "Gold customer dimension and labels from pinned Silver",
     "dp3-marts": "ClickHouse marts from Silver",
-    "fraud-streaming": "Flink short-window snapshots and rejected events",
-    "feature-writer": "Stream features in Redis and Iceberg",
-    "feast-materialize": "Daily features in Redis with overlap",
-    "stream-history": "Deterministic Bronze replay into stream history",
+    "fraud-streaming": "Flink fraud-snapshot-v3 snapshots from Silver history and live events",
+    "feature-writer": "Stream features in Redis",
+    "feast-materialize": "Stream views from the Iceberg journal in Redis",
+    "feature-backfill": "Feature journal rebuilt from Silver history",
 }
 DP3 = ("dp3-features", "dp3-marts")
 
@@ -106,33 +105,29 @@ def edges(dataset_version: str) -> list[Edge]:
     gold_edges = [
         Edge(SILVER_ATTEMPTS, GOLD_DIM_CUSTOMER, "dp3-features"),
         Edge(SILVER_EVENTS, GOLD_DIM_CUSTOMER, "dp3-features"),
-        Edge(SILVER_ATTEMPTS, GOLD_FEAT_CUSTOMER, "dp3-features"),
-        Edge(SILVER_ATTEMPTS, GOLD_FEAT_METHOD, "dp3-features"),
         Edge(SILVER_ATTEMPTS, GOLD_LABEL_ATTEMPT, "dp3-features"),
         Edge(SILVER_LABELS, GOLD_LABEL_ATTEMPT, "dp3-features"),
         Edge(SILVER_ATTEMPTS, MART_FACT, "dp3-marts"),
         Edge(SILVER_LABELS, MART_FACT, "dp3-marts"),
         Edge(MART_FACT, MART_MERCHANT_DAY, "dp3-marts"),
     ]
-    epoch = f"live-{dataset_version}"
-    journal = topic(f"fraud.feature-updates.v2.{epoch}")
+    journal = topic("fraud.feature-updates.v3")
     streaming = Node("pipeline", pipeline_fqn("fraud-streaming"))
     writer = Node("pipeline", pipeline_fqn("feature-writer"))
     materialize = Node("pipeline", pipeline_fqn("feast-materialize"))
     feature_edges = [
         Edge(topic(PAYMENTS_TOPIC), streaming, "fraud-streaming"),
+        Edge(SILVER_EVENTS, streaming, "fraud-streaming"),
         Edge(streaming, journal, "fraud-streaming"),
-        Edge(streaming, topic(f"fraud.feature-rejects.v1.{epoch}"), "fraud-streaming"),
+        Edge(streaming, topic("fraud.feature-rejects.v3"), "fraud-streaming"),
         Edge(journal, writer, "feature-writer"),
-        Edge(GOLD_FEAT_CUSTOMER, materialize, "feast-materialize"),
-        Edge(GOLD_FEAT_METHOD, materialize, "feast-materialize"),
     ]
-    for scope in ("customer", "payment_method"):
-        target = table(f"gold.feat_stream_{scope}")
+    for target in GOLD_JOURNAL:
         feature_edges.extend(
             [
-                Edge(writer, target, "feature-writer"),
-                Edge(BRONZE_EVENTS, target, "stream-history"),
+                Edge(streaming, target, "fraud-streaming"),
+                Edge(SILVER_EVENTS, target, "feature-backfill"),
+                Edge(target, materialize, "feast-materialize"),
             ]
         )
     return historical_edges + kafka_edges + silver_edges + gold_edges + feature_edges

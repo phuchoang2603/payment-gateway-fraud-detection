@@ -165,8 +165,6 @@ def main() -> int:
     run_id = os.environ["RUN_ID"]
     sdk = client()
     parameters = run_parameters(os.environ.get("RUN_REPORT", ""))
-    if names == ["stream-history"]:
-        workflow_status = "Succeeded" if parameters else "Failed"
     summary = {}
     for name in names:
         pipeline_ref = ensure_pipeline(sdk, name)

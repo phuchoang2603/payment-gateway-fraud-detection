@@ -8,30 +8,19 @@ from openmetadata import integrations, lineage, publish
 ROOT = Path(__file__).resolve().parents[4]
 
 
-def test_feature_lineage_traces_writer_and_history_tables():
+def test_feature_lineage_traces_the_journal_from_silver_and_kafka():
     edges = lineage.edges("v19")
-    selected = [
-        edge
-        for edge in edges
-        if edge.pipeline == "feature-writer" or edge.pipeline in ("feast-materialize", "stream-history")
-    ]
-    assert len(selected) == 7
-    writer = lineage.Node("pipeline", lineage.pipeline_fqn("feature-writer"))
-    writes = [edge for edge in selected if edge.pipeline == "feature-writer" and edge.target.kind == "table"]
-    assert {edge.source for edge in writes} == {writer}
-    assert {edge.target for edge in writes} == {
-        lineage.table(f"gold.feat_stream_{scope}") for scope in ("customer", "payment_method")
+    streaming = lineage.Node("pipeline", lineage.pipeline_fqn("fraud-streaming"))
+    journal = set(lineage.GOLD_JOURNAL)
+    assert {edge.source for edge in edges if edge.target == streaming} == {
+        lineage.topic("payments.events.v1"),
+        lineage.SILVER_EVENTS,
     }
-    history = [edge for edge in selected if edge.pipeline == "stream-history"]
-    assert {edge.source for edge in history} == {lineage.BRONZE_EVENTS}
-    assert {edge.target for edge in history} == {
-        lineage.table("gold.feat_stream_customer"),
-        lineage.table("gold.feat_stream_payment_method"),
-    }
-    assert any(
-        edge.source == lineage.topic("payments.events.v1") and edge.pipeline == "fraud-streaming" for edge in edges
-    )
-    assert all("redis" not in edge.target.fqn.lower() for edge in selected)
+    assert {edge.target for edge in edges if edge.source == streaming} >= journal
+    assert {edge.target for edge in edges if edge.pipeline == "feature-backfill"} == journal
+    assert {edge.source for edge in edges if edge.pipeline == "feast-materialize"} == journal
+    assert not any(edge.pipeline == "feature-writer" and edge.target.kind == "table" for edge in edges)
+    assert all("redis" not in edge.target.fqn.lower() for edge in edges)
 
 
 def test_history_and_materialization_reports_keep_governance_parameters(tmp_path):
