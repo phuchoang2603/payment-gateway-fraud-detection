@@ -35,7 +35,7 @@ def test_version_change_rebuilds_binary_row_or_fails_without_a_score(second_vers
             return await Model(client, "http://model").score(
                 {
                     "request_features": {"status": "available", "values": {"amount_minor": 12000, "has_device": True}},
-                    "customer_daily": {"status": "expired", "values": {"attempt_count_7d": 999}},
+                    "customer": {"status": "expired", "values": {"attempt_count_7d": 999}},
                 }
             )
 

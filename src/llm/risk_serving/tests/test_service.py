@@ -29,7 +29,7 @@ def test_mcp_reads_and_scores_with_observable_success_and_failure(request_input,
             response = feast_response(datetime.now(UTC) - timedelta(minutes=1))
             if missing:
                 for name, field in zip(response["metadata"]["feature_names"], response["results"]):
-                    if name.startswith("customer_daily__"):
+                    if name.startswith("customer__"):
                         field.update(values=[None], statuses=["NOT_FOUND"], event_timestamps=["1970-01-01T00:00:00Z"])
             return httpx.Response(200, json=response)
         if broken:
@@ -56,10 +56,8 @@ def test_mcp_reads_and_scores_with_observable_success_and_failure(request_input,
         arguments = {"request": request_input.model_dump(mode="json")}
         feature_result = rpc(client, "tools/call", {"name": "get_risk_features", "arguments": arguments})
         assert set(feature_result["structuredContent"]["views"]) == {
-            "customer_daily",
-            "customer_stream",
-            "payment_method_daily",
-            "payment_method_stream",
+            "customer",
+            "payment_method",
             "request_features",
         }
         success = rpc(client, "tools/call", {"name": "score_payment_risk", "arguments": arguments})
@@ -69,9 +67,7 @@ def test_mcp_reads_and_scores_with_observable_success_and_failure(request_input,
         assert success["structuredContent"]["score"] == 0.8
         assert success["structuredContent"]["decline_threshold"] == 0.7
         assert success["structuredContent"]["at_or_above_decline_threshold"] is True
-        assert success["structuredContent"]["views"]["customer_daily"]["status"] == (
-            "missing" if missing else "available"
-        )
+        assert success["structuredContent"]["views"]["customer"]["status"] == ("missing" if missing else "available")
         broken = True
         failure = rpc(client, "tools/call", {"name": "score_payment_risk", "arguments": arguments})
         assert failure["isError"] is True
@@ -82,16 +78,12 @@ def test_mcp_reads_and_scores_with_observable_success_and_failure(request_input,
         assert 'risk_mcp_tool_calls_total{outcome="failure",tool="score_payment_risk"} 1.0' in metrics
         assert 'risk_tool_latency_seconds_count{tool="score_payment_risk"} 2.0' in metrics
         status = "missing" if missing else "available"
-        assert f'risk_view_status_total{{status="{status}",view="customer_daily"}} 3.0' in metrics
+        assert f'risk_view_status_total{{status="{status}",view="customer"}} 3.0' in metrics
 
 
 def customer_upstream(request):
     response = feast_response(datetime.now(UTC) - timedelta(minutes=1))
-    keep = [
-        i
-        for i, n in enumerate(response["metadata"]["feature_names"])
-        if n.startswith(("customer_daily__", "customer_stream__"))
-    ]
+    keep = [i for i, n in enumerate(response["metadata"]["feature_names"]) if n.startswith("customer__")]
     return httpx.Response(
         200,
         json={
@@ -108,11 +100,11 @@ def test_customer_features_route_returns_typed_views_and_counts_the_call():
         body = response.json()
         assert body["customer_id"] == "customer-1"
         assert body["integration_id"] == "merchant"
-        assert set(body["views"]) == {"customer_daily", "customer_stream"}
-        assert body["views"]["customer_daily"]["status"] == "available"
+        assert set(body["views"]) == {"customer"}
+        assert body["views"]["customer"]["status"] == "available"
         metrics = client.get("/metrics/").text
         assert 'risk_mcp_tool_calls_total{outcome="success",tool="customer_features"} 1.0' in metrics
-        assert 'risk_view_status_total{status="available",view="customer_stream"} 1.0' in metrics
+        assert 'risk_view_status_total{status="available",view="customer"} 1.0' in metrics
 
 
 @pytest.mark.parametrize(

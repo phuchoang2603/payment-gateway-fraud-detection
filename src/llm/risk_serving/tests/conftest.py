@@ -8,7 +8,7 @@ from fraud_risk_serving.features import VIEW_FIELDS, RiskRequest
 from fraud_risk_serving.model import HEADER
 
 NOW = datetime(2026, 11, 4, 7, tzinfo=UTC)
-ORDER = ["request_features__amount_minor", "customer_daily__attempt_count_7d", "request_features__has_device"]
+ORDER = ["request_features__amount_minor", "customer__attempt_count_7d", "request_features__has_device"]
 
 
 @pytest.fixture

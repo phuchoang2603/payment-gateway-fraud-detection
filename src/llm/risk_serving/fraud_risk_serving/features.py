@@ -5,7 +5,10 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from fraud_risk_serving import contract
 from fraud_risk_serving.upstream import read
+
+TTL = timedelta(days=30, hours=12)
 
 
 class RiskRequest(BaseModel):
@@ -23,30 +26,8 @@ class RiskRequest(BaseModel):
     has_device: bool = Field(strict=True)
 
 
-def daily_fields(scope):
-    measures = [
-        "attempt_count",
-        "amount_sum_minor",
-        "decided_count",
-        "declined_count",
-        "risk_declined_count",
-        "decline_rate",
-        "distinct_merchant_count",
-    ]
-    measures += (
-        ["distinct_device_count", "distinct_payment_method_count"]
-        if scope == "customer"
-        else ["distinct_customer_count"]
-    )
-    return [f"{measure}_{window}" for window in ("7d", "30d") for measure in measures]
-
-
 VIEW_FIELDS = {
-    "customer_daily": daily_fields("customer"),
-    "payment_method_daily": daily_fields("payment_method"),
-    "customer_stream": [f"customer_snapshot_attempt_count_{window}" for window in ("5m", "1h", "24h")]
-    + ["customer_snapshot_distinct_devices_24h"],
-    "payment_method_stream": [f"method_snapshot_attempt_count_{window}" for window in ("5m", "1h", "24h")],
+    **contract.VIEW_FIELDS,
     "request_features": [
         "amount_minor",
         "customer_account_age_days",
@@ -61,7 +42,7 @@ VIEW_FIELDS = {
 }
 
 
-CUSTOMER_VIEWS = ("customer_daily", "customer_stream")
+CUSTOMER_VIEWS = ("customer",)
 
 
 class ViewFeatures(BaseModel):
@@ -74,7 +55,7 @@ class CustomerFeatures(BaseModel):
     integration_id: str
     customer_id: str
     scored_at: AwareDatetime
-    views: dict[Literal["customer_daily", "customer_stream"], ViewFeatures]
+    views: dict[Literal["customer"], ViewFeatures]
 
 
 def nullable(name):
@@ -119,9 +100,7 @@ def evaluate(view, names, fields, scored_at):
             status = "missing"
         elif timestamp > scored_at:
             status = "future"
-        elif scored_at - timestamp > (
-            timedelta(hours=24, minutes=5) if view.endswith("_stream") else timedelta(days=31, hours=12)
-        ):
+        elif scored_at - timestamp > TTL:
             status = "expired"
         else:
             status = "available"
@@ -143,7 +122,7 @@ async def features(client, url, request: RiskRequest, scored_at: datetime):
         url.rstrip("/") + "/get-online-features",
         5,
         json={
-            "feature_service": "payment_risk_v1",
+            "feature_service": "payment_risk_v2",
             "full_feature_names": True,
             "entities": {key: [value] for key, value in entities.items()},
         },
@@ -158,9 +137,9 @@ async def features(client, url, request: RiskRequest, scored_at: datetime):
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("feature store returned a malformed response") from error
     for scope in ("customer", "payment_method"):
-        if views[scope + "_daily"]["status"] != "available" and views["request_features"]["status"] == "available":
+        if views[scope]["status"] != "available" and views["request_features"]["status"] == "available":
             views["request_features"]["values"][scope + "_amount_to_30d_avg"] = None
-    return {"feature_service": "payment_risk_v1", "scored_at": scored_at.isoformat(), "views": views}
+    return {"feature_service": "payment_risk_v2", "scored_at": scored_at.isoformat(), "views": views}
 
 
 async def customer_features(client, url, integration_id: str, customer_id: str, scored_at: datetime):
