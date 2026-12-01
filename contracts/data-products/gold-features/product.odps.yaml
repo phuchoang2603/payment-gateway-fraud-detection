@@ -7,15 +7,15 @@ status: active
 domain: fraud-detection
 type: consumer-aligned
 description:
-  purpose: The batch layer for Feast and training, computed from pinned Silver snapshots
-    per range of UTC days. It includes daily point-in-time features, an SCD2 customer
-    dimension and attempt labels. Flink owns the short windows.
-  usage: Join label_attempt to the feature tables on the entity key, taking the latest
-    feature row with event_timestamp at or before the label's event_timestamp. Join
+  purpose: The batch layer for training and the SCD2 customer dimension, computed from
+    pinned Silver snapshots per range of UTC days, with attempt labels. The streaming
+    job computes every feature window and writes its journal, which Feast serves.
+  usage: Join label_attempt to the feature journal tables on the entity key, taking the
+    latest journal row with event_timestamp at or before the label's event_timestamp. Join
     dim_customer on the customer key where valid_from_ts <= t < valid_to_ts, or valid_to_ts
     is null for the current version.
-  limitations: Synthetic data only. Feature rows exist only where a value changes,
-    so a lookup must take the latest row at or before the time, never an exact match.
+  limitations: Synthetic data only. Feature rows exist only where a value or coverage
+    changes, so a lookup must take the latest row at or before the time, never an exact match.
 team:
   name: Fraud data platform
   members:
@@ -36,7 +36,7 @@ customProperties:
     a lookback, and a backfill is a longer range. Each commit records the Silver snapshot
     IDs it read. Checks run as ClickHouse SQL in OpenMetadata.
 - property: definition
-  value: contracts/features/fraud-history-batch-v1.yaml
+  value: contracts/features/fraud-snapshot-v3.yaml
 inputPorts:
 - name: silver-attempts
   version: 1.0.0
@@ -56,23 +56,6 @@ outputPorts:
   customProperties:
   - property: table
     value: gold.dim_customer
-- name: feat-customer-daily
-  version: 1.0.0
-  type: tables
-  contractId: urn:datacontract:fraud:gold-feat-customer-daily
-  description: 7- and 30-day customer features at daily anchors, one row per change.
-  customProperties:
-  - property: table
-    value: gold.feat_customer_daily
-- name: feat-payment-method-daily
-  version: 1.0.0
-  type: tables
-  contractId: urn:datacontract:fraud:gold-feat-payment-method-daily
-  description: 7- and 30-day payment-method features at daily anchors, one row per
-    change.
-  customProperties:
-  - property: table
-    value: gold.feat_payment_method_daily
 - name: label-attempt
   version: 1.0.0
   type: tables
@@ -82,22 +65,22 @@ outputPorts:
   customProperties:
   - property: table
     value: gold.label_attempt
-- name: feat-stream-customer
+- name: feat-customer-stream
   version: 1.0.0
   type: tables
-  contractId: urn:datacontract:fraud:gold-feat-stream-customer
-  description: Flink snapshots from live and history epochs.
+  contractId: urn:datacontract:fraud:gold-feat-customer-stream
+  description: Customer feature journal of fraud-snapshot-v3, written by the streaming job.
   customProperties:
   - property: table
-    value: gold.feat_stream_customer
-- name: feat-stream-payment-method
+    value: gold.feat_customer_stream
+- name: feat-payment-method-stream
   version: 1.0.0
   type: tables
-  contractId: urn:datacontract:fraud:gold-feat-stream-payment-method
-  description: Flink snapshots from live and history epochs.
+  contractId: urn:datacontract:fraud:gold-feat-payment-method-stream
+  description: Payment-method feature journal of fraud-snapshot-v3, written by the streaming job.
   customProperties:
   - property: table
-    value: gold.feat_stream_payment_method
+    value: gold.feat_payment_method_stream
 support:
 - channel: GitHub maintainer
   url: https://github.com/phuchoang2603
