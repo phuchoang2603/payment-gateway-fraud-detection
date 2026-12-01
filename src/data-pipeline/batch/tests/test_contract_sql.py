@@ -16,6 +16,7 @@ from tests.lake import load_bronze
 
 CONTRACTS = Path(__file__).resolve().parents[4] / "contracts" / "data-products"
 PRODUCTS = ("bronze-payments", "silver-payments", "gold-features")
+STREAM_TABLES = ("gold.feat_customer_stream", "gold.feat_payment_method_stream")
 MART_PRODUCTS = ("payment-marts",)
 DATABASE = "lakehouse"
 AUTH = "Basic " + base64.b64encode(b"test:test").decode()
@@ -83,9 +84,14 @@ def test_every_lakehouse_and_mart_rule_analyzes_on_the_pinned_clickhouse(spark, 
     day = BASE.date()
     silver.run(spark, "contract-sql", day, day)
     gold.run(spark, "contract-sql", day, day)
-    stream_types = {"VARCHAR": T.StringType(), "TIMESTAMPTZ": T.TimestampType(), "BIGINT": T.LongType()}
+    stream_types = {
+        "VARCHAR": T.StringType(),
+        "TIMESTAMPTZ": T.TimestampType(),
+        "BIGINT": T.LongType(),
+        "DOUBLE": T.DoubleType(),
+    }
     for table in contract_tables("gold-features"):
-        if table["physicalName"] not in ("gold.feat_stream_customer", "gold.feat_stream_payment_method"):
+        if table["physicalName"] not in STREAM_TABLES:
             continue
         schema = T.StructType(
             [T.StructField(prop["name"], stream_types[prop["physicalType"]]) for prop in table["properties"]]

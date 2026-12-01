@@ -1,32 +1,21 @@
-"""DP3: gold features, the SCD2 customer dimension and attempt labels for a range of UTC days, from pinned Silver.
+"""DP3: the SCD2 customer dimension and attempt labels for a range of UTC days, from pinned Silver.
 
 A run over [start, end] is a pure function of Silver: it overwrites only the rows of those days (and the label days and
 customers they touch), so re-running a range changes nothing, the daily schedule runs yesterday plus a short lookback
-for late outcomes, and a backfill is the same job over a longer range.
+for late outcomes, and a backfill is the same job over a longer range. Feature windows are not computed here; the
+streaming job owns them.
 """
 
 import json
 import os
-from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from pyspark import StorageLevel
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from batch.days import DAY, between, day_range, every_day, midnight, on_days, utc
-from batch.gold.windows import (
-    ANCHOR,
-    Count,
-    DailyAnchors,
-    Distinct,
-    Ratio,
-    Total,
-    changes,
-    columns,
-    merge_intervals,
-    window_states,
-)
+from batch.days import DAY, between, day_range, every_day, midnight, on_days
+from batch.gold.intervals import merge_intervals
 from batch.lakehouse import (
     CODE_PROPERTY,
     code_version,
@@ -46,15 +35,12 @@ from batch.store import Store
 
 NAMESPACE = f"{ICEBERG_CATALOG}.gold"
 DIM_CUSTOMER = f"{NAMESPACE}.dim_customer"
-FEAT_CUSTOMER = f"{NAMESPACE}.feat_customer_daily"
-FEAT_METHOD = f"{NAMESPACE}.feat_payment_method_daily"
 LABEL_ATTEMPT = f"{NAMESPACE}.label_attempt"
-TABLES = (DIM_CUSTOMER, FEAT_CUSTOMER, FEAT_METHOD, LABEL_ATTEMPT)
-LOGIC_VERSION = "3"
+TABLES = (DIM_CUSTOMER, LABEL_ATTEMPT)
+LOGIC_VERSION = "4"
 
 RUN_PROPERTY = "dp3.run_id"
 LOGIC_PROPERTY = "dp3.logic_version"
-HISTORY_PROPERTY = "dp3.history_start"
 RANGE_PROPERTY = "dp3.range"
 SILVER_PROPERTIES = {
     silver.ATTEMPTS: "silver.attempts.snapshot_id",
@@ -62,73 +48,14 @@ SILVER_PROPERTIES = {
     silver.PAYMENT_EVENTS: "silver.payment_events.snapshot_id",
 }
 
+ANCHOR = "event_timestamp"
 ATTEMPT_KEY = silver.ATTEMPT_KEY
 PAYMENT_KEY = silver.PAYMENT_KEY
 CUSTOMER_KEY = ["integration_id", "customer_id"]
-METHOD_KEY = ["integration_id", "payment_method_fingerprint"]
-WINDOWS = {"7d": timedelta(days=7), "30d": timedelta(days=30)}
-CLOCK_MARGIN = timedelta(days=1)
-WINDOW_COLUMNS = [
-    *silver.ATTEMPT_KEY,
-    "customer_id",
-    "payment_method_fingerprint",
-    "merchant_id",
-    "device_fingerprint",
-    "amount_minor",
-    "started_at",
-    "attempted_at",
-    "outcome",
-    "outcome_at",
-    "decline_source",
-    "lifecycle_valid",
-]
 FAMILIAR_WINDOW = timedelta(days=90)
-
-DECIDED = "outcome IN ('succeeded', 'declined')"
-DECLINED = "outcome = 'declined'"
-COMMON = [
-    Count("attempt_count"),
-    Total("amount_sum_minor", "amount_minor"),
-    Count("decided_count", DECIDED, outcome=True),
-    Count("declined_count", DECLINED, outcome=True),
-    Count("risk_declined_count", f"{DECLINED} AND decline_source = 'DECLINE_SOURCE_RISK'", outcome=True),
-    Ratio("decline_rate", "declined_count", "decided_count"),
-    Distinct("distinct_merchant_count", "merchant_id"),
-]
-
-
-@dataclass(frozen=True)
-class View:
-    table: str
-    keys: tuple
-    measures: tuple
-
-    @property
-    def output(self) -> list[str]:
-        return columns(self.measures, WINDOWS)
-
-    @property
-    def columns(self) -> list[str]:
-        return [*self.keys, ANCHOR, "created", *self.output]
-
-
-CUSTOMER = View(
-    FEAT_CUSTOMER,
-    tuple(CUSTOMER_KEY),
-    (
-        *COMMON,
-        Distinct("distinct_device_count", "device_fingerprint"),
-        Distinct("distinct_payment_method_count", "payment_method_fingerprint"),
-    ),
-)
-METHOD = View(FEAT_METHOD, tuple(METHOD_KEY), (*COMMON, Distinct("distinct_customer_count", "customer_id")))
-VIEWS = (CUSTOMER, METHOD)
-
 
 PARTITIONS = {
     DIM_CUSTOMER: lambda: F.months("valid_from_ts"),
-    FEAT_CUSTOMER: lambda: F.days(ANCHOR),
-    FEAT_METHOD: lambda: F.days(ANCHOR),
     LABEL_ATTEMPT: lambda: F.days(ANCHOR),
 }
 PROFILE_ATTRIBUTES = [
@@ -150,23 +77,6 @@ START_PROFILE = {
 }
 
 
-def with_attempt_time(attempts: DataFrame) -> DataFrame:
-    return attempts.withColumn("attempt_time", F.coalesce(F.col("attempted_at"), F.col("started_at")))
-
-
-def history_start(attempts: DataFrame):
-    """H, the UTC midnight of the earliest start; None without attempts."""
-    micros = attempts.agg(F.min(F.unix_micros(F.date_trunc("day", "started_at")))).first()[0]
-    return None if micros is None else utc(micros)
-
-
-def commit_time(spark, table, snapshot) -> datetime:
-    row = spark.sql(
-        f"SELECT unix_micros(committed_at) AS micros FROM {table}.snapshots WHERE snapshot_id = {snapshot}"
-    ).first()
-    return utc(row["micros"])
-
-
 def started_between(frame: DataFrame, first: datetime, after: datetime) -> DataFrame:
     """Attempts started in [first, after). An attempt starts within its payment's expiry, so its payment_day is the
     day of its start or the day before, which prunes Silver's payment_day partitions."""
@@ -174,26 +84,6 @@ def started_between(frame: DataFrame, first: datetime, after: datetime) -> DataF
         F.col(silver.PAYMENT_DAY) <= F.lit(after.date())
     )
     return frame.where(days & between("started_at", first, after))
-
-
-def daily_features(view: View, attempts: DataFrame, start, floor, cutoff, created) -> DataFrame:
-    """Change rows at the daily anchors in (floor, cutoff], from every attempt still in a window at floor."""
-    read = started_between(attempts, floor - max(WINDOWS.values()) - CLOCK_MARGIN, cutoff)
-    states = window_states(
-        read.where(F.col(view.keys[1]).isNotNull()),
-        list(view.keys),
-        list(view.measures),
-        WINDOWS,
-        DailyAnchors(),
-        start,
-        floor,
-        cutoff,
-    )
-    return (
-        changes(states, list(view.keys), view.output, floor)
-        .withColumn("created", F.lit(created))
-        .select(*view.columns)
-    )
 
 
 def profiles(events: DataFrame, attempts: DataFrame) -> DataFrame:
@@ -460,34 +350,16 @@ def run(spark, run_id: str, start_day: date, end_day: date) -> dict:
         raise ValueError(f"start {start_day} is after end {end_day}")
     phases = {}
     snapshots, frames = silver_inputs(spark)
-    attempts = with_attempt_time(frames[silver.ATTEMPTS]).where(F.col("lifecycle_valid"))
-    start = history_start(attempts)
-    if start is None:
-        raise ValueError("silver.attempts has no lifecycle-valid attempts")
-    created = commit_time(spark, silver.ATTEMPTS, snapshots[silver.ATTEMPTS])
+    attempts = frames[silver.ATTEMPTS].where(F.col("lifecycle_valid"))
     floor, cutoff = midnight(start_day), midnight(end_day + DAY)
     pins = {
         **{prop: str(snapshots[table]) for table, prop in SILVER_PROPERTIES.items()},
         RUN_PROPERTY: run_id,
         LOGIC_PROPERTY: LOGIC_VERSION,
-        HISTORY_PROPERTY: start.isoformat(),
         RANGE_PROPERTY: f"{start_day}/{end_day}",
         CODE_PROPERTY: code_version(),
     }
     tables = {}
-    history = max(WINDOWS.values()) + CLOCK_MARGIN
-    windowed = (
-        started_between(frames[silver.ATTEMPTS], floor - history, cutoff)
-        .select(*WINDOW_COLUMNS)
-        .transform(with_attempt_time)
-        .persist(StorageLevel.MEMORY_AND_DISK)
-    )
-    for view in VIEWS:
-        with phase(spark, phases, f"write {view.table.split('.')[-1]}"):
-            rows = daily_features(view, windowed.where(F.col("lifecycle_valid")), start, floor, cutoff, created)
-            within = (F.col(ANCHOR) > F.lit(floor)) & (F.col(ANCHOR) <= F.lit(cutoff))
-            tables[view.table] = write(spark, view.table, rows, within, pins)
-    windowed.unpersist()
     with phase(spark, phases, "write label_attempt"):
         range_days = every_day(start_day, end_day)
         days = sorted({*range_days, *label_days(frames[silver.LABELS], attempts, floor, cutoff)})
@@ -503,8 +375,6 @@ def run(spark, run_id: str, start_day: date, end_day: date) -> dict:
         "start": str(start_day),
         "end": str(end_day),
         "silver_snapshots": {table.split(".", 1)[1]: snapshot for table, snapshot in snapshots.items()},
-        "created": created.isoformat(),
-        "history_start": start.isoformat(),
         "days": [str(day) for day in days],
         "customers": customers,
         "tables": tables,
