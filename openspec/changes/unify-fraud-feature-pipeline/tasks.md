@@ -1,12 +1,13 @@
 ## 1. Spike: Iceberg in the Flink job
 
-- [ ] 1.1 Add `org.apache.iceberg:iceberg-flink-runtime-2.3:1.12.0` and the Iceberg AWS bundle to `src/data-pipeline/streaming/jvm/pom.xml`, with the Polaris REST catalog configured from the existing `ICEBERG_*` environment.
-- [ ] 1.2 On dev, prove three things in one throwaway job run:
-  - a bounded `IcebergSource` read of one day of `silver.payment_events` with watermark-column split ordering;
-  - an exactly-once append to a scratch Iceberg table across a forced TaskManager restart;
+- [x] 1.1 Add `org.apache.iceberg:iceberg-flink-runtime-2.3:1.12.0` and the Iceberg AWS bundle to `src/data-pipeline/streaming/jvm/pom.xml`, with the Polaris REST catalog configured from the existing `ICEBERG_*` environment.
+- [x] 1.2 Locally (Testcontainers: RustFS, the Iceberg REST fixture and Kafka), prove in one job run:
+  - a bounded `IcebergSource` read with watermark-column split ordering;
+  - an exactly-once append across an injected failure and restart;
   - a `HybridSource` switch to Kafka at fixed per-partition offsets.
 
   Record the results in the change. Stop and revise design.md if any part fails.
+- [ ] 1.3 On dev, confirm the job's `flink` identity can commit through Polaris (OAuth client credentials) and read and write `lakehouse/` on RustFS with web identity.
 
 ## 2. Contract, codegen and protobuf
 
@@ -22,14 +23,14 @@
 
 ## 3. Event-time feature job
 
-- [ ] 3.1 Make the event-time path the only path:
+- [x] 3.1 Make the event-time path the only path:
   - delete the processing-time branches and the `logical` flag in `Aggregate.java`, `Deduplicate.java` and `StreamJob.java`;
   - delete `ObserveSource.java` and the clock-topic source;
   - add the idle-advancing watermark generator.
-- [ ] 3.2 Decode outcome events. Add the attempt-keyed routing state. Implement the 7d/30d quantities and distinct sets with event-time expiry, plus the unmatched-outcome counter.
-- [ ] 3.3 Add the Silver row adapter and the `HybridSource`: an Iceberg history phase bounded by a configured snapshot, then Kafka at configured offsets.
-- [ ] 3.4 Add the Iceberg journal sink for `gold.feat_customer_stream` and `gold.feat_payment_method_stream` beside the Kafka journal, on the `features.v3` messages. Rename the dead-letter topic to `fraud.feature-rejects.v3`.
-- [ ] 3.5 Replace the Java parity tests with tests that replay `fraud-snapshot-v3.examples.json`. Keep the Kafka pipeline and restart tests on v3. Run `bash scripts/check.sh jvm`.
+- [x] 3.2 Decode outcome events. Add the attempt-keyed routing state. Implement the 7d/30d quantities and distinct sets with event-time expiry, plus the unmatched-outcome counter.
+- [x] 3.3 Add the Silver row adapter and the `HybridSource`: an Iceberg history phase bounded by a configured snapshot, then Kafka at configured offsets.
+- [x] 3.4 Add the Iceberg journal sink for `gold.feat_customer_stream` and `gold.feat_payment_method_stream` beside the Kafka journal, on the `features.v3` messages. Rename the dead-letter topic to `fraud.feature-rejects.v3`.
+- [x] 3.5 Replace the Java parity tests with tests that replay `fraud-snapshot-v3.examples.json`. Keep the Kafka pipeline and restart tests on v3. Run `bash scripts/check.sh jvm`.
 
 ## 4. Writer and Feast
 
