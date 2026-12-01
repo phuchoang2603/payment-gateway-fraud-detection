@@ -11,7 +11,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import pyarrow.compute as pc
-from fraud_feast.lake import catalog, read_json, write_json
+from fraud_feast.lake import read_json, write_json
+
+from risk_model.lake import catalog
 
 from risk_model import drift, kube, triton
 from risk_model.data import CHUNK_DAYS, DatasetReader

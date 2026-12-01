@@ -14,7 +14,9 @@ import time
 from pathlib import Path
 
 import numpy as np
-from fraud_feast.lake import catalog, read_json, write_json
+from fraud_feast.lake import read_json, write_json
+
+from risk_model.lake import catalog
 from sklearn.metrics import precision_recall_curve
 
 from risk_model.data import DatasetReader, Split
