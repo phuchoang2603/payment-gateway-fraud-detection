@@ -114,6 +114,8 @@ spec:
       ports:
         - port: 6566
           protocol: TCP
+        - port: 15008
+          protocol: TCP
     - from:
         - ipBlock:
             cidr: 169.254.7.127/32
