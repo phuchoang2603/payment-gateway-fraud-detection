@@ -2,224 +2,241 @@ package dev.fraud.stream;
 
 import static dev.fraud.stream.Records.*;
 
+import com.google.protobuf.Descriptors.FieldDescriptor;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import org.apache.flink.api.common.functions.OpenContext;
+import org.apache.flink.api.common.state.ListState;
+import org.apache.flink.api.common.state.ListStateDescriptor;
 import org.apache.flink.api.common.state.MapState;
 import org.apache.flink.api.common.state.MapStateDescriptor;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
 import org.apache.flink.api.common.typeinfo.Types;
-import org.apache.flink.streaming.api.TimerService;
 import org.apache.flink.streaming.api.functions.KeyedProcessFunction;
 import org.apache.flink.util.Collector;
 
-public final class Aggregate extends KeyedProcessFunction<String, Packet, Output> {
-  private final String view, epoch, definition;
-  private final boolean logical;
+public final class Aggregate extends KeyedProcessFunction<String, Contribution, Snapshot> {
+  private static final Comparator<Contribution> ORDER =
+      Comparator.<Contribution>comparingLong(c -> c.availableAt).thenComparing(c -> c.eventId);
+  private final String view;
+  private final long historyStart;
   private final int maxEntries;
+  private transient ListState<Contribution> pending;
+  private transient MapState<String, Entry> entries;
+  private transient ValueState<Meta> meta;
 
-  interface MicroClock extends java.io.Serializable {
-    long now();
+  public static class Meta {
+    public String integration, entity, coverage;
+    public long revision, processed = Long.MIN_VALUE;
+    public int size;
+    public boolean started;
+    public Double[] values;
+
+    public Meta() {}
   }
 
-  private final MicroClock clock;
-  private transient ValueState<Metadata> metadata;
-  private transient MapState<String, Contribution> entries;
-  private transient MapState<String, Integer> devices;
-  private transient DeadlineQueue deadlines;
-
-  public Aggregate(String view, String epoch, String definition, boolean logical, int maxEntries) {
-    this(view, epoch, definition, logical, maxEntries, Wire::wallMicros);
-  }
-
-  Aggregate(
-      String view,
-      String epoch,
-      String definition,
-      boolean logical,
-      int maxEntries,
-      MicroClock clock) {
+  public Aggregate(String view, long historyStart, int maxEntries) {
     this.view = view;
-    this.epoch = epoch;
-    this.definition = definition;
-    this.logical = logical;
+    this.historyStart = historyStart;
     this.maxEntries = maxEntries;
-    this.clock = clock;
   }
 
   @Override
   public void open(OpenContext context) {
-    metadata =
-        getRuntimeContext().getState(new ValueStateDescriptor<>("metadata-jvm-v1", Metadata.class));
+    pending =
+        getRuntimeContext()
+            .getListState(new ListStateDescriptor<>("pending", Types.POJO(Contribution.class)));
     entries =
         getRuntimeContext()
             .getMapState(
-                new MapStateDescriptor<>(
-                    "contributions-jvm-v1", Types.STRING, Types.POJO(Contribution.class)));
-    devices =
-        getRuntimeContext()
-            .getMapState(new MapStateDescriptor<>("devices-jvm-v1", Types.STRING, Types.INT));
-    deadlines = new DeadlineQueue(getRuntimeContext());
+                new MapStateDescriptor<>("entries", Types.STRING, Types.POJO(Entry.class)));
+    meta = getRuntimeContext().getState(new ValueStateDescriptor<>("meta", Types.POJO(Meta.class)));
   }
 
   @Override
-  public void processElement(Packet packet, Context context, Collector<Output> out)
+  public void processElement(Contribution contribution, Context context, Collector<Snapshot> out)
       throws Exception {
-    Metadata state = metadata.value();
-    Long previous = deadlines.next();
-    if (state == null) {
-      state = new Metadata();
-      state.integration = packet.fact.integration;
-      state.entity = view.equals("customer") ? packet.fact.customer : packet.fact.method;
-      state.bootstrap = packet.bootstrap;
-      if (!logical)
-        for (long window : Wire.WINDOWS)
-          if (state.bootstrap + window > packet.now) deadlines.add(state.bootstrap + window, "", 4);
+    pending.add(contribution);
+    context.timerService().registerEventTimeTimer(Math.floorDiv(contribution.availableAt, 1000));
+  }
+
+  @Override
+  public void onTimer(long timestamp, OnTimerContext context, Collector<Snapshot> out)
+      throws Exception {
+    long limit = (timestamp + 1) * 1000;
+    Meta state = meta.value();
+    if (state == null) state = new Meta();
+    List<Contribution> ready = new ArrayList<>(), later = new ArrayList<>();
+    for (Contribution contribution : pending.get())
+      (contribution.availableAt + 1 <= limit ? ready : later).add(contribution);
+    pending.update(later);
+    ready.sort(ORDER);
+    long processed = state.processed;
+    TreeSet<Long> instants = new TreeSet<>();
+    Map<Long, List<Contribution>> arrivals = new java.util.HashMap<>();
+    for (Contribution contribution : ready) {
+      long instant = Math.max(contribution.availableAt + 1, processed + 1);
+      instants.add(instant);
+      arrivals.computeIfAbsent(instant, key -> new ArrayList<>()).add(contribution);
+      if (state.integration == null) {
+        state.integration = contribution.integration;
+        state.entity = view.equals("customer") ? contribution.customer : contribution.method;
+      }
     }
-    if (state.bootstrap != packet.bootstrap)
-      throw new IllegalStateException("bootstrap boundary changed within checkpoint state");
-    if (packet.now >= state.anchor) advance(state, packet.now, true, out);
-    else if (logical) throw new IllegalStateException("entity clock regressed");
-    String identity = packet.fact.identity();
-    Contribution prior = entries.get(identity);
-    if (prior != null && !prior.digest.equals(packet.fact.digest))
-      throw new IllegalStateException("conflicting attempt start");
-    if (prior == null) {
+    for (Entry entry : entries.values()) changes(entry.attemptTime, processed, limit, instants);
+    for (long window : Wire.WINDOWS) {
+      long boundary = historyStart + window;
+      if (boundary > processed && boundary <= limit && state.integration != null)
+        instants.add(boundary);
+    }
+    while (!instants.isEmpty()) {
+      long instant = instants.pollFirst();
+      for (Contribution contribution : arrivals.getOrDefault(instant, List.of())) {
+        if (apply(state, contribution))
+          changes(contribution.attemptTime, instant - 1, limit, instants);
+      }
+      emit(state, instant, out);
+      evict(state, instant);
+      state.processed = instant;
+    }
+    state.processed = Math.max(state.processed, limit);
+    if (state.integration != null) meta.update(state);
+    schedule(state, later, context);
+  }
+
+  private static void changes(long attemptTime, long after, long limit, Set<Long> instants) {
+    List<Long> candidates = new ArrayList<>();
+    candidates.add(attemptTime + 1);
+    for (long window : Wire.WINDOWS) candidates.add(attemptTime + window + 1);
+    for (long instant : candidates) if (instant > after && instant <= limit) instants.add(instant);
+  }
+
+  private boolean apply(Meta state, Contribution contribution) throws Exception {
+    Entry entry = entries.get(contribution.attemptKey);
+    if (contribution.kind == Kind.START) {
+      if (entry != null) return false;
       if (state.size >= maxEntries) throw new IllegalStateException("entity state limit exceeded");
-      Contribution contribution = new Contribution();
-      contribution.startedAt = packet.fact.startedAt;
-      contribution.device = packet.fact.device;
-      contribution.digest = packet.fact.digest;
-      entries.put(identity, contribution);
+      entry = new Entry();
+      entry.customer = contribution.customer;
+      entry.method = contribution.method;
+      entry.merchant = contribution.merchant;
+      entry.device = contribution.device;
+      entry.attemptTime = contribution.attemptTime;
+      entry.amount = contribution.amount;
+      entries.put(contribution.attemptKey, entry);
       state.size++;
-      deadlines.add(contribution.startedAt + 1, identity, 0);
+      state.started = true;
+      return true;
     }
-    state.progress = packet.progress;
-    state.availableAt = Math.max(state.availableAt, packet.now);
-    long now = logical ? packet.now : clock.now();
-    advance(state, now, false, out);
-    emit(state, now, out);
-    metadata.update(state);
-    schedule(previous, deadlines.next(), context.timerService());
+    if (entry == null || entry.outcome != null) return false;
+    entry.outcome = contribution.kind;
+    entry.risk = contribution.risk;
+    entries.put(contribution.attemptKey, entry);
+    return false;
   }
 
-  private void activate(Metadata state, String identity, Contribution entry, long now)
-      throws Exception {
-    if (entry.startedAt < now - Wire.DAY) {
-      entries.remove(identity);
-      state.size--;
-      return;
-    }
-    for (int i = 0; i < Wire.WINDOWS.length; i++) {
-      if (entry.startedAt < now - Wire.WINDOWS[i]) continue;
-      state.counts[i]++;
-      deadlines.add(entry.startedAt + Wire.WINDOWS[i] + 1, identity, i + 1);
-      if (i == 2 && view.equals("customer") && entry.device != null) {
-        Integer count = devices.get(entry.device);
-        if (count == null) {
-          count = 0;
-          state.distinct++;
-        }
-        devices.put(entry.device, count + 1);
-      }
-    }
+  private void evict(Meta state, long instant) throws Exception {
+    List<String> gone = new ArrayList<>();
+    for (Map.Entry<String, Entry> item : entries.entries())
+      if (item.getValue().attemptTime + Wire.RETENTION < instant) gone.add(item.getKey());
+    for (String key : gone) entries.remove(key);
+    state.size -= gone.size();
   }
 
-  private void advance(Metadata state, long now, boolean emitEach, Collector<Output> out)
-      throws Exception {
-    if (now < state.anchor) throw new IllegalStateException("entity clock regressed");
-    Long instant;
-    while ((instant = deadlines.next()) != null && instant <= now) {
-      long boundary = emitEach ? instant : now;
-      String key = deadlines.removeFirst();
-      // Expiry at an instant precedes admission at that instant, as in the reference model.
-      java.util.ArrayList<Action> activations = new java.util.ArrayList<>();
-      while (key != null) {
-        Action action = deadlines.take(key);
-        key = action.next;
-        if (action.kind == 4) continue;
-        if (action.kind == 0) {
-          activations.add(action);
-          continue;
-        }
-        Contribution entry = entries.get(action.identity);
-        if (entry == null) throw new IllegalStateException("expiry has no contribution");
-        state.counts[action.kind - 1]--;
-        if (action.kind == 3) {
-          if (view.equals("customer") && entry.device != null) {
-            int count = devices.get(entry.device) - 1;
-            if (count == 0) {
-              devices.remove(entry.device);
-              state.distinct--;
-            } else devices.put(entry.device, count);
-          }
-          entries.remove(action.identity);
-          state.size--;
-        }
-      }
-      for (Action action : activations)
-        activate(state, action.identity, entries.get(action.identity), boundary);
-      if (emitEach) emit(state, boundary, out);
-    }
-    state.anchor = now;
-  }
-
-  private void emit(Metadata state, long now, Collector<Output> out) {
-    int coverage = 0;
-    for (int i = 0; i < 3; i++) if (now - Wire.WINDOWS[i] >= state.bootstrap) coverage |= 1 << i;
-    boolean progressChanged = state.previousConsumed.length != state.progress.length;
-    if (!progressChanged) {
-      for (int i = 0; i < state.progress.length; i++) {
-        if (state.previousConsumed[i] != state.progress[i].consumed) {
-          progressChanged = true;
-          break;
-        }
-      }
-    }
-    if (state.previousCoverage == coverage
-        && Arrays.equals(state.previousCounts, state.counts)
-        && !progressChanged) return;
-    state.previousCoverage = coverage;
-    System.arraycopy(state.counts, 0, state.previousCounts, 0, state.counts.length);
-    if (state.previousConsumed.length != state.progress.length)
-      state.previousConsumed = new long[state.progress.length];
-    for (int i = 0; i < state.progress.length; i++)
-      state.previousConsumed[i] = state.progress[i].consumed;
+  private void emit(Meta state, long anchor, Collector<Snapshot> out) throws Exception {
+    if (!state.started) return;
+    String[] coverage = new String[Wire.WINDOWS.length];
+    for (int i = 0; i < coverage.length; i++)
+      coverage[i] = anchor - Wire.WINDOWS[i] >= historyStart ? "complete" : "unknown";
+    Double[] values = values(anchor, coverage);
+    String covered = String.join(",", coverage);
+    if (covered.equals(state.coverage) && Arrays.equals(values, state.values)) return;
+    state.coverage = covered;
+    state.values = values;
     state.revision++;
-    state.writeAt = Math.max(now, state.writeAt + 1);
-    state.anchor = now;
-    out.collect(Wire.snapshot(state, view, epoch, definition, now));
+    Snapshot snapshot = new Snapshot();
+    snapshot.view = view;
+    snapshot.integration = state.integration;
+    snapshot.entity = state.entity;
+    snapshot.revision = state.revision;
+    snapshot.anchor = anchor;
+    snapshot.coverage = coverage;
+    snapshot.values = values;
+    out.collect(snapshot);
   }
 
-  private void schedule(Long previous, Long next, TimerService timers) {
-    Long before = previous == null ? null : Wire.timerAt(previous),
-        after = next == null ? null : Wire.timerAt(next);
-    if (java.util.Objects.equals(before, after)) return;
-    if (before != null) {
-      if (logical) timers.deleteEventTimeTimer(before);
-      else timers.deleteProcessingTimeTimer(before);
+  private Double[] values(long anchor, String[] coverage) throws Exception {
+    int windows = Wire.WINDOWS.length;
+    long[] attempts = new long[windows], amounts = new long[windows], decided = new long[windows];
+    long[] declined = new long[windows], risk = new long[windows];
+    List<Set<String>> merchants = sets(windows), devices = sets(windows), others = sets(windows);
+    for (Entry entry : entries.values()) {
+      for (int i = 0; i < windows; i++) {
+        if (entry.attemptTime < anchor - Wire.WINDOWS[i] || entry.attemptTime >= anchor) continue;
+        attempts[i]++;
+        amounts[i] += entry.amount;
+        if (entry.outcome != null) {
+          decided[i]++;
+          if (entry.outcome == Kind.DECLINE) {
+            declined[i]++;
+            if (entry.risk) risk[i]++;
+          }
+        }
+        merchants.get(i).add(entry.merchant);
+        if (entry.device != null) devices.get(i).add(entry.device);
+        others.get(i).add(view.equals("customer") ? entry.method : entry.customer);
+      }
     }
-    if (after != null) {
-      if (logical) timers.registerEventTimeTimer(after);
-      else timers.registerProcessingTimeTimer(after);
+    List<FieldDescriptor> fields = Wire.fields(view);
+    Double[] values = new Double[fields.size()];
+    for (int f = 0; f < fields.size(); f++) {
+      String name = fields.get(f).getName();
+      int i = Arrays.asList(Contract.WINDOW_NAMES).indexOf(name.substring(name.lastIndexOf('_') + 1));
+      if (coverage[i].equals("unknown")) continue;
+      String measure = name.substring(0, name.lastIndexOf('_'));
+      values[f] =
+          switch (measure) {
+            case "attempt_count" -> (double) attempts[i];
+            case "amount_sum_minor" -> (double) amounts[i];
+            case "decided_count" -> (double) decided[i];
+            case "declined_count" -> (double) declined[i];
+            case "risk_declined_count" -> (double) risk[i];
+            case "decline_rate" -> decided[i] == 0 ? null : (double) declined[i] / decided[i];
+            case "distinct_merchant_count" -> (double) merchants.get(i).size();
+            case "distinct_device_count" -> (double) devices.get(i).size();
+            case "distinct_payment_method_count", "distinct_customer_count" ->
+                (double) others.get(i).size();
+            default -> throw new IllegalStateException("unknown feature " + name);
+          };
     }
+    return values;
   }
 
-  @Override
-  public void onTimer(long timestamp, OnTimerContext context, Collector<Output> out)
+  private static List<Set<String>> sets(int count) {
+    List<Set<String>> sets = new ArrayList<>();
+    for (int i = 0; i < count; i++) sets.add(new HashSet<>());
+    return sets;
+  }
+
+  private void schedule(Meta state, List<Contribution> later, OnTimerContext context)
       throws Exception {
-    Metadata state = metadata.value();
-    if (state == null) return;
-    long now = logical ? timestamp * 1000 : clock.now();
-    advance(state, now, logical, out);
-    if (!logical) emit(state, now, out);
-    metadata.update(state);
-    // The callback consumed the old registration even if the next deadline rounds to the same
-    // millisecond.
-    Long next = deadlines.next();
-    if (next != null) {
-      if (logical) context.timerService().registerEventTimeTimer(Wire.timerAt(next));
-      else context.timerService().registerProcessingTimeTimer(Wire.timerAt(next));
-    }
+    long next = Long.MAX_VALUE;
+    for (Contribution contribution : later)
+      next = Math.min(next, Math.floorDiv(contribution.availableAt, 1000));
+    TreeSet<Long> instants = new TreeSet<>();
+    for (Entry entry : entries.values())
+      changes(entry.attemptTime, state.processed, Long.MAX_VALUE, instants);
+    if (state.started)
+      for (long window : Wire.WINDOWS)
+        if (historyStart + window > state.processed) instants.add(historyStart + window);
+    if (!instants.isEmpty()) next = Math.min(next, Math.floorDiv(instants.first() - 1, 1000));
+    if (next != Long.MAX_VALUE) context.timerService().registerEventTimeTimer(next);
   }
 }

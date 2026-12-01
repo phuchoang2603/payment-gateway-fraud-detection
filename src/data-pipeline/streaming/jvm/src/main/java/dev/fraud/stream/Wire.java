@@ -3,14 +3,17 @@ package dev.fraud.stream;
 import static dev.fraud.stream.Records.*;
 
 import com.google.protobuf.CodedOutputStream;
+import com.google.protobuf.Descriptors.FieldDescriptor;
+import com.google.protobuf.Message;
 import com.google.protobuf.MessageLite;
 import com.google.protobuf.Timestamp;
-import features.v2.Features;
+import features.v3.Features;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 import payments.v1.Events;
 
 public final class Wire {
@@ -18,7 +21,17 @@ public final class Wire {
       MINUTE = 60 * SECOND,
       HOUR = 60 * MINUTE,
       DAY = 24 * HOUR;
-  public static final long[] WINDOWS = {5 * MINUTE, HOUR, DAY};
+  public static final long[] WINDOWS = new long[Contract.WINDOW_SECONDS.length];
+  public static final long HORIZON = DAY, RETENTION;
+  public static final List<FieldDescriptor> CUSTOMER =
+          Features.CustomerValues.getDescriptor().getFields(),
+      METHOD = Features.MethodValues.getDescriptor().getFields();
+
+  static {
+    for (int i = 0; i < WINDOWS.length; i++) WINDOWS[i] = Contract.WINDOW_SECONDS[i] * SECOND;
+    RETENTION = WINDOWS[WINDOWS.length - 1] + HORIZON;
+  }
+
   private static final ThreadLocal<MessageDigest> SHA =
       ThreadLocal.withInitial(
           () -> {
@@ -31,14 +44,8 @@ public final class Wire {
 
   private Wire() {}
 
-  public static class Rejected extends RuntimeException {
-    public final String kind, eventId;
-
-    public Rejected(String kind, String message, String eventId) {
-      super(message);
-      this.kind = kind;
-      this.eventId = eventId;
-    }
+  public static List<FieldDescriptor> fields(String view) {
+    return view.equals("customer") ? CUSTOMER : METHOD;
   }
 
   public static byte[] deterministic(MessageLite message) {
@@ -65,11 +72,6 @@ public final class Wire {
     return key.toString();
   }
 
-  public static byte[] entityKey(String epoch, String view, String integration, String entity) {
-    return hash(compound(epoch, view, integration, entity).getBytes(StandardCharsets.UTF_8))
-        .getBytes(StandardCharsets.US_ASCII);
-  }
-
   public static long micros(Timestamp stamp) {
     if (stamp.getSeconds() < -62135596800L
         || stamp.getSeconds() > 253402300799L
@@ -85,79 +87,90 @@ public final class Wire {
         .build();
   }
 
-  public static long wallMicros() {
-    java.time.Instant now = java.time.Instant.now();
-    return now.getEpochSecond() * SECOND + now.getNano() / 1000;
-  }
-
-  public static long timerAt(long micros) {
-    return Math.floorDiv(micros, 1000) + (Math.floorMod(micros, 1000) == 0 ? 0 : 1);
-  }
-
-  public static Events.PaymentEvent parse(byte[] raw) {
-    try {
-      return Events.PaymentEvent.parseFrom(raw);
-    } catch (com.google.protobuf.InvalidProtocolBufferException e) {
-      throw new Rejected("undecodable", "payment event is not decodable protobuf", null);
-    }
-  }
-
-  public static void validate(Events.PaymentEvent event) {
-    if (event.getSchemaVersion() != 3
-        || event.getEventId().isEmpty()
+  public static Event event(Events.PaymentEvent event) {
+    if (event.getEventId().isEmpty()
         || event.getIntegrationId().isEmpty()
         || event.getPaymentId().isEmpty()
-        || event.getAggregateVersion() == 0
-        || !event.hasOccurredAt()
         || !event.hasRecordedAt()
-        || event.getPayloadCase() == Events.PaymentEvent.PayloadCase.PAYLOAD_NOT_SET)
-      throw new Rejected(
-          "invalid_event", "invalid or unsupported payment event", event.getEventId());
-    try {
-      micros(event.getOccurredAt());
-      micros(event.getRecordedAt());
-    } catch (IllegalArgumentException e) {
-      throw new Rejected("invalid_event", "invalid payment event timestamp", event.getEventId());
+        || !event.hasOccurredAt()) throw new IllegalArgumentException("invalid payment event");
+    Event result = new Event();
+    result.eventId = event.getEventId();
+    result.integration = event.getIntegrationId();
+    result.payment = event.getPaymentId();
+    result.availableAt = micros(event.getRecordedAt());
+    switch (event.getPayloadCase()) {
+      case ATTEMPT_STARTED -> {
+        Events.AttemptStarted body = event.getAttemptStarted();
+        result.kind = Kind.START;
+        result.attempt = body.getAttemptId();
+        result.customer = body.getContext().getCustomer().getCustomerId();
+        result.merchant = body.getContext().getMerchant().getMerchantId();
+        result.method = body.getSignals().getPaymentMethod().getFingerprint();
+        result.device =
+            body.getSignals().hasDeviceFingerprint()
+                ? body.getSignals().getDeviceFingerprint()
+                : null;
+        result.amount = body.getContext().getSnapshot().getTotal().getMinorUnits();
+        result.attemptTime =
+            body.getSignals().hasAttemptedAt()
+                ? micros(body.getSignals().getAttemptedAt())
+                : micros(event.getOccurredAt());
+      }
+      case ATTEMPT_DECLINED -> {
+        result.kind = Kind.DECLINE;
+        result.attempt = event.getAttemptDeclined().getAttemptId();
+        result.risk =
+            event.getAttemptDeclined().getSource() == Events.DeclineSource.DECLINE_SOURCE_RISK;
+      }
+      case PAYMENT_SUCCEEDED -> {
+        result.kind = Kind.SUCCESS;
+        result.attempt = event.getPaymentSucceeded().getAttemptId();
+      }
+      default -> {
+        return null;
+      }
     }
+    return valid(result);
   }
 
-  public static Fact fact(Events.PaymentEvent event) {
-    if (!event.hasAttemptStarted()) return null;
-    Events.AttemptStarted body = event.getAttemptStarted();
-    if (body.getAttemptId().isEmpty()
-        || body.getContext().getCustomer().getCustomerId().isEmpty()
-        || body.getSignals().getPaymentMethod().getFingerprint().isEmpty()
-        || !body.getSignals().hasAttemptedAt()
-        || (body.getSignals().hasDeviceFingerprint()
-            && body.getSignals().getDeviceFingerprint().isEmpty()))
-      throw new Rejected(
-          "invalid_context", "invalid self-contained attempt context", event.getEventId());
-    Fact fact = new Fact();
-    try {
-      fact.startedAt = micros(body.getSignals().getAttemptedAt());
-    } catch (IllegalArgumentException e) {
-      throw new Rejected("invalid_context", "invalid attempt time", event.getEventId());
-    }
-    fact.eventId = event.getEventId();
-    fact.digest = hash(deterministic(event));
-    fact.integration = event.getIntegrationId();
-    fact.payment = event.getPaymentId();
-    fact.attempt = body.getAttemptId();
-    fact.recordedAt = micros(event.getRecordedAt());
-    fact.customer = body.getContext().getCustomer().getCustomerId();
-    fact.method = body.getSignals().getPaymentMethod().getFingerprint();
-    fact.device =
-        body.getSignals().hasDeviceFingerprint() ? body.getSignals().getDeviceFingerprint() : null;
-    return fact;
+  public static Event valid(Event event) {
+    if (event.attempt == null || event.attempt.isEmpty())
+      throw new IllegalArgumentException("missing attempt identity");
+    if (event.kind == Kind.START
+        && (event.customer == null
+            || event.customer.isEmpty()
+            || event.method == null
+            || event.method.isEmpty()
+            || event.merchant == null
+            || event.merchant.isEmpty()
+            || (event.device != null && event.device.isEmpty())
+            || event.amount < 0)) throw new IllegalArgumentException("invalid attempt context");
+    return event;
   }
 
-  public static Output reject(Rejected error, Input source) {
+  public static Reject rejection(String kind, String message, String eventId, Reject origin) {
+    Reject reject = new Reject();
+    reject.kind = kind;
+    reject.message = message;
+    reject.eventId = eventId;
+    if (origin != null) {
+      reject.raw = origin.raw;
+      reject.topic = origin.topic;
+      reject.partition = origin.partition;
+      reject.offset = origin.offset;
+      reject.timestamp = origin.timestamp;
+    }
+    return reject;
+  }
+
+  public static Output reject(Reject reject) {
     Output result =
         new Output(
-            error.eventId == null || error.eventId.isEmpty()
+            reject.eventId == null || reject.eventId.isEmpty()
                 ? null
-                : error.eventId.getBytes(StandardCharsets.UTF_8),
-            source.raw);
+                : reject.eventId.getBytes(StandardCharsets.UTF_8),
+            reject.raw);
+    String message = reject.message.substring(0, Math.min(reject.message.length(), 200));
     result.headerNames =
         new String[] {
           "x-reject-class",
@@ -167,60 +180,62 @@ public final class Wire {
           "x-source-offset",
           "x-source-timestamp"
         };
-    String message = error.getMessage();
     result.headerValues =
         new byte[][] {
-          error.kind.getBytes(StandardCharsets.UTF_8),
-          message.substring(0, Math.min(message.length(), 200)).getBytes(StandardCharsets.US_ASCII),
-          source.topic.getBytes(StandardCharsets.UTF_8),
-          Integer.toString(source.partition).getBytes(StandardCharsets.US_ASCII),
-          Long.toString(source.offset).getBytes(StandardCharsets.US_ASCII),
-          Long.toString(source.timestamp).getBytes(StandardCharsets.US_ASCII)
+          reject.kind.getBytes(StandardCharsets.UTF_8),
+          message.getBytes(StandardCharsets.US_ASCII),
+          String.valueOf(reject.topic).getBytes(StandardCharsets.UTF_8),
+          Integer.toString(reject.partition).getBytes(StandardCharsets.US_ASCII),
+          Long.toString(reject.offset).getBytes(StandardCharsets.US_ASCII),
+          Long.toString(reject.timestamp).getBytes(StandardCharsets.US_ASCII)
         };
     return result;
   }
 
-  public static Output snapshot(
-      Metadata state, String view, String epoch, String definition, long now) {
-    Features.SnapshotValues.Builder values = Features.SnapshotValues.newBuilder();
-    if (now - WINDOWS[0] >= state.bootstrap) values.setAttemptCount5M(state.counts[0]);
-    if (now - WINDOWS[1] >= state.bootstrap) values.setAttemptCount1H(state.counts[1]);
-    if (now - WINDOWS[2] >= state.bootstrap) {
-      values.setAttemptCount24H(state.counts[2]);
-      if (view.equals("customer")) values.setDistinctDevices24H(state.distinct);
-    }
+  public static Features.SnapshotUpdate update(Snapshot snapshot, String run) {
     Features.WindowCoverage.Builder coverage = Features.WindowCoverage.newBuilder();
-    coverage
-        .setFiveMinutesValue(now - WINDOWS[0] >= state.bootstrap ? 2 : 1)
-        .setOneHourValue(now - WINDOWS[1] >= state.bootstrap ? 2 : 1)
-        .setTwentyFourHoursValue(now - WINDOWS[2] >= state.bootstrap ? 2 : 1);
+    List<FieldDescriptor> windows = Features.WindowCoverage.getDescriptor().getFields();
+    for (int i = 0; i < windows.size(); i++)
+      coverage.setField(
+          windows.get(i),
+          Features.Coverage.forNumber(snapshot.coverage[i].equals("complete") ? 2 : 1)
+              .getValueDescriptor());
+    Message.Builder values =
+        snapshot.view.equals("customer")
+            ? Features.CustomerValues.newBuilder()
+            : Features.MethodValues.newBuilder();
+    List<FieldDescriptor> fields = fields(snapshot.view);
+    for (int i = 0; i < fields.size(); i++) {
+      Double value = snapshot.values[i];
+      if (value == null) continue;
+      FieldDescriptor field = fields.get(i);
+      values.setField(
+          field,
+          field.getJavaType() == FieldDescriptor.JavaType.DOUBLE
+              ? (Object) value
+              : (Object) value.longValue());
+    }
     Features.SnapshotUpdate.Builder update =
         Features.SnapshotUpdate.newBuilder()
-            .setSchemaVersion(1)
             .setDefinition(
                 Features.DefinitionIdentity.newBuilder()
-                    .setVersion("fraud-snapshot-v2")
-                    .setSha256(definition))
-            .setEpoch(epoch)
-            .setViewValue(view.equals("customer") ? 1 : 2)
-            .setIntegrationId(state.integration)
-            .setEntityId(state.entity)
-            .setRevision(state.revision)
-            .setAnchor(timestamp(now))
-            .setSourceAvailableAt(timestamp(state.availableAt))
-            .setOnlineWriteAt(timestamp(state.writeAt))
-            .setCoverage(coverage)
-            .setValues(values);
-    for (Progress progress : state.progress)
-      update.addSourceProgress(
-          Features.SourcePartitionProgress.newBuilder()
-              .setTopic(progress.topic)
-              .setPartition(progress.partition)
-              .setConsumedOffset(progress.consumed)
-              .setObservedHighWatermark(progress.high)
-              .setObservedAt(timestamp(progress.observedAt)));
-    update.setSnapshotId(hash(deterministic(update.build())));
-    return new Output(
-        entityKey(epoch, view, state.integration, state.entity), deterministic(update.build()));
+                    .setVersion(Contract.ID)
+                    .setSha256(Contract.SHA256))
+            .setRunId(run)
+            .setViewValue(snapshot.view.equals("customer") ? 1 : 2)
+            .setIntegrationId(snapshot.integration)
+            .setEntityId(snapshot.entity)
+            .setRevision(snapshot.revision)
+            .setAnchor(timestamp(snapshot.anchor))
+            .setCoverage(coverage);
+    if (snapshot.view.equals("customer"))
+      update.setCustomer((Features.CustomerValues) values.build());
+    else update.setMethod((Features.MethodValues) values.build());
+    return update.build();
+  }
+
+  public static byte[] key(Snapshot snapshot) {
+    return (snapshot.integration + "/" + snapshot.view + "/" + snapshot.entity)
+        .getBytes(StandardCharsets.UTF_8);
   }
 }

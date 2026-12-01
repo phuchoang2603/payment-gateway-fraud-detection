@@ -85,6 +85,10 @@ Journal messages move to a `features.v3` package. The `features.v2` package and 
 - [Split ordering by watermark column fails on Silver's layout] → Silver is partitioned by day. A bounded out-of-orderness of one day is the fallback, within the 24-hour horizon handling.
 - [Retraining is required] → No model depends on the old features. `ml-training` retrains on `payment_risk_v2` after the backfill.
 
+## Spike results
+
+A local Testcontainers run (RustFS 1.0.6, the Iceberg REST fixture and Kafka, Flink MiniCluster) passed with `iceberg-flink-runtime-2.3` 1.12.0. It showed 1000 rows appended exactly once across an injected failure and restart, a bounded `IcebergSource` with a watermark column, and a `HybridSource` switching to Kafka at a fixed offset. The job needs the shaded Hadoop client (`hadoop-client-api`/`-runtime`), and Flink's `flink-connector-files` and table runtime from the distribution, plus the JDK `--add-opens` flags the Flink image already sets. Polaris OAuth and RustFS web identity remain to be confirmed on dev (task 1.3).
+
 ## Migration Plan
 
 1. **Spike:** add `iceberg-flink-runtime-2.3`. Prove a bounded Silver read, an exactly-once Iceberg append through Polaris, and a HybridSource switch at fixed offsets on dev.
