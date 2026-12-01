@@ -60,7 +60,7 @@ agents:
   modelConfig: default-model-config
   runtime:
     image: ghcr.io/phuchoang2603/payment-gateway-fraud-detection/agent-runtime
-  snapshotRoot: s3://platform-dev/substrate/llm-agents/
+  snapshotRoot: s3://platform-dev/substrate/
   workerPool:
     name: llm-agents
     image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.1
