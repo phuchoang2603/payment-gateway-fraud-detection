@@ -15,7 +15,7 @@ func scored(score float64, enforced bool) application.Result {
 	return application.Result{EvidenceHash: "hash", Evidence: application.Evidence{
 		AssessmentID: "assessment-1",
 		Decision:     domain.Decision{Declined: enforced, Reasons: []string{domain.ModelReason}, PolicyVersion: domain.ModelPolicyVersion},
-		Features:     application.FeatureObservation{Service: "payment_risk_v1"},
+		Features:     application.FeatureObservation{Service: "payment_risk_v2"},
 		Model: &application.ModelObservation{
 			Name: "payment-risk", Version: "v3", Status: application.ModelAvailable, Score: &score,
 			ReadAt: readAt, Threshold: 0.8, Enforced: enforced, Declined: enforced,
@@ -25,7 +25,7 @@ func scored(score float64, enforced bool) application.Result {
 
 func TestAnEnforcedScoreCarriesTheModelVersionFeatureSetAndScoreInTheResponse(t *testing.T) {
 	assessment := riskAssessment(scored(0.9, true), paymentsv1.RiskOutcome_RISK_OUTCOME_DECLINE)
-	if assessment.GetModelVersion() != "v3" || assessment.GetFeatureSetVersion() != "payment_risk_v1" || assessment.GetRiskScore() != 0.9 ||
+	if assessment.GetModelVersion() != "v3" || assessment.GetFeatureSetVersion() != "payment_risk_v2" || assessment.GetRiskScore() != 0.9 ||
 		assessment.PolicyVersion != domain.ModelPolicyVersion || assessment.AssessmentId != "assessment-1" || assessment.EvidenceSha256 != "hash" || assessment.Outcome != paymentsv1.RiskOutcome_RISK_OUTCOME_DECLINE {
 		t.Fatalf("assessment %+v", assessment)
 	}

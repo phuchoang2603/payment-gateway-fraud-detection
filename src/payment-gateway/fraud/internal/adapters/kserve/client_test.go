@@ -22,7 +22,7 @@ import (
 
 var fixedNow = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
-var order = []string{"customer_daily__attempt_count_7d", "customer_daily__decline_rate_7d", "request_features__has_device", "request_features__ip_shipping_country_mismatch", "customer_stream__customer_snapshot_attempt_count_5m"}
+var order = []string{"customer__attempt_count_7d", "customer__decline_rate_7d", "request_features__has_device", "request_features__ip_shipping_country_mismatch", "payment_method__attempt_count_5m"}
 
 func newClient(t *testing.T, url string) *Client {
 	t.Helper()
@@ -42,7 +42,7 @@ func number(value float64) application.FeatureValue { return application.Feature
 func boolean(value bool) application.FeatureValue { return application.FeatureValue{Boolean: &value} }
 
 func views(v map[string]application.ViewObservation) application.FeatureObservation {
-	return application.FeatureObservation{Service: "payment_risk_v1", Views: v}
+	return application.FeatureObservation{Service: "payment_risk_v2", Views: v}
 }
 
 type triton struct {
@@ -147,9 +147,9 @@ func (f *triton) answer(t *testing.T, w http.ResponseWriter, r *http.Request) {
 
 func TestTheRowFollowsTheModelOrderAndMarksEverythingUnknownMissing(t *testing.T) {
 	got := row(views(map[string]application.ViewObservation{
-		"customer_daily":   {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(3), "decline_rate_7d": number(0.25), "unrelated": integer(9)}},
+		"customer":         {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(3), "decline_rate_7d": number(0.25), "unrelated": integer(9)}},
 		"request_features": {Status: "available", Values: map[string]application.FeatureValue{"has_device": boolean(true), "ip_shipping_country_mismatch": {}}},
-		"customer_stream":  {Status: "expired", Values: map[string]application.FeatureValue{"customer_snapshot_attempt_count_5m": integer(4)}},
+		"payment_method":   {Status: "expired", Values: map[string]application.FeatureValue{"attempt_count_5m": integer(4)}},
 	}), order)
 	want := []float32{3, 0.25, 1, float32(math.NaN()), float32(math.NaN())}
 	for index := range want {
@@ -169,7 +169,7 @@ func TestAScoreIsRequestedInTheModelOrderAndTheFraudProbabilityRead(t *testing.T
 	fake := newTriton()
 	server := fake.serve(t)
 	features := views(map[string]application.ViewObservation{
-		"customer_daily":   {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(3)}},
+		"customer":         {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(3)}},
 		"request_features": {Status: "available", Values: map[string]application.FeatureValue{"has_device": boolean(true)}},
 	})
 	observation := newClient(t, server.URL+"/").Score(t.Context(), features)
@@ -235,7 +235,7 @@ func TestAnythingElseIsAnErrorWithoutAScoreOrVersion(t *testing.T) {
 		{"server error", func(f *triton) { f.status = http.StatusInternalServerError }},
 		{"config not json", func(f *triton) { f.configBody = `parameters` }},
 		{"config without parameters", func(f *triton) { f.configBody = `{}` }},
-		{"order not json", func(f *triton) { f.featureOrder = `customer_daily__a` }},
+		{"order not json", func(f *triton) { f.featureOrder = `customer__a` }},
 		{"empty order", func(f *triton) { f.featureOrder = `[]` }},
 		{"no registry version", func(f *triton) { f.registryVersion = "" }},
 		{"registry version without v", func(f *triton) { f.registryVersion = "3" }},
@@ -432,21 +432,21 @@ func profiled(t *testing.T, edges string) (*Client, *triton, *bins) {
 }
 
 func TestScoredFeaturesAreCountedIntoTheBinsOfTheServedProfile(t *testing.T) {
-	edges := `{"customer_daily__attempt_count_7d":[2,5],"customer_daily__decline_rate_7d":[0.5],"request_features__has_device":[1],"request_features__ip_shipping_country_mismatch":[1],"customer_stream__customer_snapshot_attempt_count_5m":[3]}`
+	edges := `{"customer__attempt_count_7d":[2,5],"customer__decline_rate_7d":[0.5],"request_features__has_device":[1],"request_features__ip_shipping_country_mismatch":[1],"payment_method__attempt_count_5m":[3]}`
 	client, _, counter := profiled(t, edges)
 	observation := client.Score(context.Background(), views(map[string]application.ViewObservation{
-		"customer_daily":   {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(5), "decline_rate_7d": number(0.1)}},
+		"customer":         {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": integer(5), "decline_rate_7d": number(0.1)}},
 		"request_features": {Status: "available", Values: map[string]application.FeatureValue{"has_device": boolean(true), "ip_shipping_country_mismatch": boolean(false)}},
 	}))
 	if observation.Status != application.ModelAvailable {
 		t.Fatalf("status %s", observation.Status)
 	}
 	want := map[string]int64{
-		"customer_daily__attempt_count_7d/2/v3":                    1,
-		"customer_daily__decline_rate_7d/0/v3":                     1,
-		"request_features__has_device/1/v3":                        1,
-		"request_features__ip_shipping_country_mismatch/0/v3":      1,
-		"customer_stream__customer_snapshot_attempt_count_5m/m/v3": 1,
+		"customer__attempt_count_7d/2/v3":                     1,
+		"customer__decline_rate_7d/0/v3":                      1,
+		"request_features__has_device/1/v3":                   1,
+		"request_features__ip_shipping_country_mismatch/0/v3": 1,
+		"payment_method__attempt_count_5m/m/v3":               1,
 	}
 	if len(counter.seen) != len(want) {
 		t.Fatalf("counted %v", counter.seen)
@@ -459,7 +459,7 @@ func TestScoredFeaturesAreCountedIntoTheBinsOfTheServedProfile(t *testing.T) {
 }
 
 func TestNothingIsCountedWithoutAProfileOrWithAMalformedOne(t *testing.T) {
-	for name, edges := range map[string]string{"none": "", "text": "nope", "unsorted": `{"customer_daily__attempt_count_7d":[5,2]}`, "missing feature": `{"customer_daily__attempt_count_7d":[2]}`} {
+	for name, edges := range map[string]string{"none": "", "text": "nope", "unsorted": `{"customer__attempt_count_7d":[5,2]}`, "missing feature": `{"customer__attempt_count_7d":[2]}`} {
 		client, _, counter := profiled(t, edges)
 		if status := client.Score(context.Background(), views(nil)).Status; status != application.ModelAvailable {
 			t.Fatalf("%s: status %s", name, status)
@@ -471,7 +471,7 @@ func TestNothingIsCountedWithoutAProfileOrWithAMalformedOne(t *testing.T) {
 }
 
 func TestAnAnswerFromAnotherVersionCountsNothing(t *testing.T) {
-	edges := `{"customer_daily__attempt_count_7d":[2],"customer_daily__decline_rate_7d":[1],"request_features__has_device":[1],"request_features__ip_shipping_country_mismatch":[1],"customer_stream__customer_snapshot_attempt_count_5m":[1]}`
+	edges := `{"customer__attempt_count_7d":[2],"customer__decline_rate_7d":[1],"request_features__has_device":[1],"request_features__ip_shipping_country_mismatch":[1],"payment_method__attempt_count_5m":[1]}`
 	client, fake, counter := profiled(t, edges)
 	fake.modelVersion = "4"
 	if status := client.Score(context.Background(), views(nil)).Status; status != application.ModelError {
