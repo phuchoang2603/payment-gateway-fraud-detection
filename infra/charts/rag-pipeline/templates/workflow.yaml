@@ -8,6 +8,8 @@ kind: WorkflowTemplate
 metadata:
   name: rag-knowledge
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   serviceAccountName: rag-pipeline
   entrypoint: knowledge

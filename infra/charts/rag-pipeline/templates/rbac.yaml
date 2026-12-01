@@ -3,12 +3,16 @@ kind: ServiceAccount
 metadata:
   name: rag-pipeline
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: rag-pipeline
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 rules:
   - apiGroups: [argoproj.io]
     resources: [workflowtaskresults]
@@ -19,6 +23,8 @@ kind: RoleBinding
 metadata:
   name: rag-pipeline
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 subjects:
   - kind: ServiceAccount
     name: rag-pipeline

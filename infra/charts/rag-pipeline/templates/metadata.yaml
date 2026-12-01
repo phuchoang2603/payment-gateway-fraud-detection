@@ -23,5 +23,7 @@ kind: ConfigMap
 metadata:
   name: rag-metadata-connectors
   namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 data:
   connectors.json: {{ $connectors | toJson | quote }}
