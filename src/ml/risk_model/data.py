@@ -6,10 +6,11 @@ from dataclasses import dataclass
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
+from fraud_feast.repo import TABLES
 from pyiceberg.expressions import And, GreaterThanOrEqual, LessThan
 
 TABLE = "ml.payment_risk_v2_examples"
-JOURNAL_TABLES = ("gold.feat_customer_stream", "gold.feat_payment_method_stream")
+JOURNAL_TABLES = (TABLES["customer"], TABLES["payment_method"])
 KEY = ("integration_id", "payment_id", "attempt_id")
 BUCKETS = 1000
 CHUNK_DAYS = 16
