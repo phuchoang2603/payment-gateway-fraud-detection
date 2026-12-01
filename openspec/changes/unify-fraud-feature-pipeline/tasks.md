@@ -34,13 +34,13 @@
 
 ## 4. Writer and Feast
 
-- [ ] 4.1 Reduce `fraud_feast/stream_writer.py` to the online pusher: v3 journal, read-committed, push, then commit offsets. Delete:
+- [x] 4.1 Reduce `fraud_feast/stream_writer.py` to the online pusher: v3 journal, read-committed, push, then commit offsets. Delete:
   - its Iceberg, Parquet, history and offset-property code
   - `fraud_feast/history.py`
   - the matching tests
-- [ ] 4.2 In `fraud_feast/repo.py`, define the two stream views over the journal tables (TTL 30d12h) and `payment_risk_v2`. Delete the daily views, `DAILY_*`, `SparkSource` daily sources and `payment_risk_v1`.
-- [ ] 4.3 Rewrite `fraud_feast/materialize.py` as `materialize_incremental` over the stream views with an optional since day and the online verify stage. Delete the daily, skip-dedup and stream-recovery paths and `spark_jars.py` if unused.
-- [ ] 4.4 Run `bash scripts/check.sh python src/data-pipeline/feast`.
+- [x] 4.2 In `fraud_feast/repo.py`, define the two stream views over the journal tables (TTL 30d12h) and `payment_risk_v2`. Delete the daily views, `DAILY_*`, `SparkSource` daily sources and `payment_risk_v1`.
+- [x] 4.3 Rewrite `fraud_feast/materialize.py` as `materialize_incremental` over the stream views with an optional since day and the online verify stage. Delete the daily, skip-dedup and stream-recovery paths and `spark_jars.py` if unused.
+- [x] 4.4 Run `bash scripts/check.sh python src/data-pipeline/feast`.
 
 ## 5. Spark, charts and workflows
 
