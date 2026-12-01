@@ -1,5 +1,4 @@
 agents:
-  snapshotRoot: s3://platform-dev/substrate/
   runtime:
     env:
       - {name: OTEL_TRACES_SAMPLER, value: parentbased_traceidratio}
