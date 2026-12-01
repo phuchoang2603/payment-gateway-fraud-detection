@@ -118,18 +118,22 @@ spec:
   job:
     jarURI: local:///opt/flink/opt/fraud-streaming.jar
     entryClass: dev.fraud.stream.StreamJob
+    {{- with .Values.features.history }}
+    {{- if .start }}
     args:
       - --history-start
-      - {{ .Values.features.history.start | quote }}
+      - {{ .start | quote }}
       - --history-snapshot
-      - {{ .Values.features.history.snapshot | quote }}
+      - {{ .snapshot | quote }}
       - --kafka-start-offsets
-      - {{ .Values.features.history.kafkaStartOffsets | quote }}
+      - {{ .kafkaStartOffsets | quote }}
       - --run-id
-      - {{ .Values.features.history.runId | quote }}
+      - {{ .runId | quote }}
+    {{- end }}
     parallelism: 1
     upgradeMode: last-state
-    state: running
+    state: {{ ternary "running" "suspended" (not (empty .start)) }}
+    {{- end }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
