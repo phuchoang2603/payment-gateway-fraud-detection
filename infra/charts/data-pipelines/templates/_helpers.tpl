@@ -581,8 +581,6 @@ spec:
   value: {{ .Values.config.AWS_REGION | quote }}
 - name: FEAST_REGISTRY
   value: {{ .Values.features.registry | quote }}
-- name: FEAST_STREAM_EPOCHS
-  value: {{ .Values.features.epochs | quote }}
 - name: FEAST_REDIS_ADDR
   value: {{ printf "%s:6379" .Values.features.redis.name | quote }}
 - name: FEAST_REDIS_PASSWORD

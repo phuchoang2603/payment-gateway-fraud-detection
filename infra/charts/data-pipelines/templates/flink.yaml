@@ -13,16 +13,7 @@ metadata:
 rules:
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames:
-      - fraud-streaming-{{ .Values.features.epoch }}
-      {{- $day := .Values.features.historyStart | toDate "2006-01-02" }}
-      {{- $last := .Values.features.historyEnd | toDate "2006-01-02" }}
-      {{- range until 400 }}
-      {{- if lt $day.Unix $last.Unix }}
-      - fraud-streaming-{{ $.Values.features.historyEpoch }}-{{ $day | date "20060102" }}
-      {{- $day = dateModify (printf "+%dh" (mul 24 $.Values.features.historyUnitDays)) $day }}
-      {{- end }}
-      {{- end }}
+    resourceNames: [fraud-streaming]
     verbs: [get]
   - apiGroups: [""]
     resources: [pods, services, configmaps]
@@ -46,7 +37,7 @@ roleRef:
 apiVersion: flink.apache.org/v1beta1
 kind: FlinkDeployment
 metadata:
-  name: fraud-streaming-{{ .Values.features.epoch }}
+  name: fraud-streaming
   namespace: {{ .Values.namespace }}
 spec:
   image: {{ include "data-pipelines.image" (dict "image" .Values.images.streaming "global" $.Values.global) | quote }}
@@ -66,15 +57,15 @@ spec:
     taskmanager.memory.managed.fraction: '0.5'
     execution.checkpointing.interval: 10s
     execution.checkpointing.storage: filesystem
-    execution.checkpointing.dir: {{ printf "%s/checkpoints/%s" .Values.features.streaming.storageRoot .Values.features.epoch | quote }}
-    execution.checkpointing.savepoint-dir: {{ printf "%s/savepoints/%s" .Values.features.streaming.storageRoot .Values.features.epoch | quote }}
+    execution.checkpointing.dir: {{ printf "%s/checkpoints" .Values.features.streaming.storageRoot | quote }}
+    execution.checkpointing.savepoint-dir: {{ printf "%s/savepoints" .Values.features.streaming.storageRoot | quote }}
     execution.checkpointing.timeout: 2min
     execution.checkpointing.num-retained: '3'
     execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
     high-availability.type: kubernetes
     high-availability.kubernetes.leader-election.lease-duration: 60s
     high-availability.kubernetes.leader-election.renew-deadline: 45s
-    high-availability.storageDir: {{ printf "%s/checkpoints/ha/%s" .Values.features.streaming.storageRoot .Values.features.epoch | quote }}
+    high-availability.storageDir: {{ printf "%s/checkpoints/ha" .Values.features.streaming.storageRoot | quote }}
     s3.endpoint: {{ .Values.config.S3_ENDPOINT | quote }}
     s3.path.style.access: {{ .Values.config.S3_PATH_STYLE | toString | quote }}
     s3.region: {{ .Values.config.AWS_REGION | quote }}
@@ -110,10 +101,8 @@ spec:
             {{- include "data-pipelines.storageEnv" $ | nindent 12 }}
             - name: KAFKA_BROKERS
               value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
-            - name: FEATURE_EPOCH
-              value: {{ .Values.features.epoch | quote }}
             - name: FEATURE_TOPIC
-              value: {{ (printf "fraud.feature-updates.v2.%s" $.Values.features.epoch) | quote }}
+              value: {{ .Values.features.updateTopic | quote }}
             - name: SOURCE_TOPIC
               value: {{ .Values.features.streaming.sourceTopic | quote }}
             - name: SOURCE_PARTITIONS
@@ -129,6 +118,15 @@ spec:
   job:
     jarURI: local:///opt/flink/opt/fraud-streaming.jar
     entryClass: dev.fraud.stream.StreamJob
+    args:
+      - --history-start
+      - {{ .Values.features.history.start | quote }}
+      - --history-snapshot
+      - {{ .Values.features.history.snapshot | quote }}
+      - --kafka-start-offsets
+      - {{ .Values.features.history.kafkaStartOffsets | quote }}
+      - --run-id
+      - {{ .Values.features.history.runId | quote }}
     parallelism: 1
     upgradeMode: last-state
     state: running
