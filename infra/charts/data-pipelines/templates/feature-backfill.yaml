@@ -55,6 +55,11 @@ spec:
                 - {name: since, value: {{ "{{inputs.parameters.since}}" | quote }}}
                 - {name: snapshot, value: {{ "{{steps.plan.outputs.parameters.snapshot}}" | quote }}}
                 - {name: offsets, value: {{ "{{steps.plan.outputs.parameters.offsets}}" | quote }}}
+        - - name: wait-live
+            template: wait-live
+            arguments:
+              parameters:
+                - {name: offsets, value: {{ "{{steps.plan.outputs.parameters.offsets}}" | quote }}}
     - name: plan
       outputs:
         parameters:
@@ -140,5 +145,31 @@ spec:
                 - '{{ "{{workflow.name}}" }}'
         successCondition: status.lifecycleState == STABLE && status.jobStatus.state == RUNNING
         failureCondition: status.lifecycleState == FAILED
+    - name: wait-live
+      inputs:
+        parameters:
+          - {name: offsets}
+      {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
+      container:
+        image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
+        command:
+          - python
+          - -m
+          - batch.feature_backfill
+          - wait-live
+          - --brokers
+          - {{ .Values.bronze.kafka.bootstrapServers | quote }}
+          - --topic
+          - {{ .Values.features.streaming.sourceTopic | quote }}
+          - --run-id
+          - '{{ "{{workflow.name}}" }}'
+          - --start
+          - '{{ "{{inputs.parameters.offsets}}" }}'
+          - --timeout-seconds
+          - "3600"
+        resources:
+          requests: {cpu: 50m, ephemeral-storage: 1Gi}
+          limits: {memory: 1Gi, ephemeral-storage: 1Gi}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
     {{- include "data-pipelines.publish" (dict "root" $ "pipelines" "feature-backfill" "dataset" .Values.bronze.datasetVersion "report" "") | nindent 4 }}
 {{- end }}

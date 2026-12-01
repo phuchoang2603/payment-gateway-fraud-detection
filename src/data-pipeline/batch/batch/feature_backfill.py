@@ -2,13 +2,17 @@
 
 `plan` pins the published Silver snapshot of payment events and the Kafka positions its Bronze snapshot already holds, so
 the streaming job's history phase reads exactly that Silver and the live phase starts after it. `truncate` empties the
-feature journal tables that the rebuilt history rewrites.
+feature journal tables that the rebuilt history rewrites. `wait-live` returns once the job's committed Kafka position has
+reached those positions on every partition, which means the job is reading live input.
 """
 
 import argparse
 import json
+import time
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from confluent_kafka import Consumer, TopicPartition
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
@@ -49,13 +53,62 @@ def truncate(spark) -> None:
             spark.sql(f"DELETE FROM {table}")
 
 
+def is_live(committed: Mapping[int, int], start: Mapping[str, int], partitions: Sequence[int]) -> bool:
+    """Whether every partition's committed position has reached its start; a partition absent from start starts at 0."""
+    return all(
+        partition in committed and committed[partition] >= int(start.get(str(partition), 0))
+        for partition in partitions
+    )
+
+
+def wait_live(brokers: str, topic: str, run_id: str, start: Mapping[str, int], timeout_seconds: int, poll_seconds=10):
+    """Block until the feature job of this run has committed live input past the planned positions."""
+    # NOTE: the streaming job commits its live position under the consumer group fraud-features-<run-id>.
+    consumer = Consumer(
+        {"bootstrap.servers": brokers, "group.id": f"fraud-features-{run_id}", "enable.auto.commit": False}
+    )
+    try:
+        partitions = sorted(consumer.list_topics(topic, timeout=30).topics[topic].partitions)
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            committed = {
+                entry.partition: entry.offset
+                for entry in consumer.committed([TopicPartition(topic, p) for p in partitions], timeout=30)
+                if entry.offset >= 0
+            }
+            if is_live(committed, start, partitions):
+                return
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"feature job {run_id} has not reached live input on {topic} within {timeout_seconds}s"
+                )
+            time.sleep(poll_seconds)
+    finally:
+        consumer.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="batch.feature_backfill")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("truncate")
     planner = commands.add_parser("plan")
     planner.add_argument("out_dir", type=Path)
+    waiter = commands.add_parser("wait-live")
+    waiter.add_argument("--brokers", required=True)
+    waiter.add_argument("--topic", required=True)
+    waiter.add_argument("--run-id", required=True)
+    waiter.add_argument("--start", default="", help="planned offsets as JSON; empty when no Kafka history was planned")
+    waiter.add_argument("--timeout-seconds", type=int, default=3600)
     arguments = parser.parse_args()
+    if arguments.command == "wait-live":
+        wait_live(
+            arguments.brokers,
+            arguments.topic,
+            arguments.run_id,
+            json.loads(arguments.start) if arguments.start else {},
+            arguments.timeout_seconds,
+        )
+        return 0
     spark = session("feature-backfill")
     try:
         if arguments.command == "plan":
