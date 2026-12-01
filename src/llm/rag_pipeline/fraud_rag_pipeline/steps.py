@@ -43,7 +43,11 @@ def read_text(storage: fs.S3FileSystem, uri: str) -> str:
 
 
 def exists(storage: fs.S3FileSystem, uri: str) -> bool:
-    return storage.get_file_info(key(uri)).type != fs.FileType.NotFound
+    # NOTE: a prefix-scoped grant cannot authorize HeadObject on a missing key (it returns 403, not 404), so list the parent instead.
+    path = key(uri)
+    parent = path.rsplit("/", 1)[0]
+    found = storage.get_file_info(fs.FileSelector(parent, allow_not_found=True))
+    return any(info.path == path for info in found)
 
 
 def corpus_uri(version: str) -> str:
