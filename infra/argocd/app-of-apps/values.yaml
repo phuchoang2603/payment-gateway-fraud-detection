@@ -46,6 +46,12 @@ applications:
     destinationNamespace: gateway-data
     path: infra/charts/data-pipelines
     syncWave: "2"
+    ignoreDifferences:
+      - group: flink.apache.org
+        kind: FlinkDeployment
+        name: fraud-streaming
+        namespace: gateway-data
+        jsonPointers: [/spec/job/args, /spec/job/state, /spec/job/upgradeMode]
   clickhouse:
     destinationNamespace: gateway-data
     path: infra/charts/clickhouse
