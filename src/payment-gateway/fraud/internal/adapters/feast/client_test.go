@@ -27,8 +27,8 @@ func TestViewAvailabilityBoundaries(t *testing.T) {
 		{"malformed", now, json.RawMessage(`"4"`), "error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fields := map[string]featureResult{"customer_stream__customer_snapshot_attempt_count_5m": {Values: []json.RawMessage{tc.value}, Statuses: []string{"PRESENT"}, EventTimestamps: []time.Time{tc.timestamp}}}
-			result := evaluate("customer_stream", []string{"customer_snapshot_attempt_count_5m"}, fields, now, time.Hour)
+			fields := map[string]featureResult{"customer__attempt_count_5m": {Values: []json.RawMessage{tc.value}, Statuses: []string{"PRESENT"}, EventTimestamps: []time.Time{tc.timestamp}}}
+			result := evaluate("customer", []string{"attempt_count_5m"}, fields, now, time.Hour)
 			if result.Status != tc.status {
 				t.Fatalf("status = %s, want %s", result.Status, tc.status)
 			}
@@ -49,7 +49,7 @@ func TestStoreAndForwardUsesServerScoringTimeForRequestAndViewAvailability(t *te
 			Entities         map[string][]any `json:"entities"`
 			FullFeatureNames bool             `json:"full_feature_names"`
 		}
-		if json.NewDecoder(r.Body).Decode(&request) != nil || request.FeatureService != "payment_risk_v1" || !request.FullFeatureNames || request.Entities["integration_id"][0] != "integration" || len(request.Entities) != 11 || request.Entities["has_device"][0] != false || request.Entities["ip_country"][0] != nil || request.Entities["amount_minor"][0] != float64(500) || request.Entities["item_count"][0] != float64(2) || request.Entities["scored_at"][0] != now.Format(time.RFC3339Nano) || request.Entities["merchant_account_created_at"][0] != now.Add(-24*time.Hour).Format(time.RFC3339Nano) {
+		if json.NewDecoder(r.Body).Decode(&request) != nil || request.FeatureService != "payment_risk_v2" || !request.FullFeatureNames || request.Entities["integration_id"][0] != "integration" || len(request.Entities) != 11 || request.Entities["has_device"][0] != false || request.Entities["ip_country"][0] != nil || request.Entities["amount_minor"][0] != float64(500) || request.Entities["item_count"][0] != float64(2) || request.Entities["scored_at"][0] != now.Format(time.RFC3339Nano) || request.Entities["merchant_account_created_at"][0] != now.Add(-24*time.Hour).Format(time.RFC3339Nano) {
 			t.Error("invalid feature service request")
 		}
 		reply := response{}
@@ -67,10 +67,7 @@ func TestStoreAndForwardUsesServerScoringTimeForRequestAndViewAvailability(t *te
 					}
 				}
 				timestamp := now.Add(-time.Minute)
-				if view == "payment_method_stream" {
-					timestamp = now.Add(time.Microsecond)
-				}
-				if view == "customer_daily" {
+				if view == "customer" {
 					timestamp = now.Add(-time.Hour - time.Microsecond)
 				}
 				if view == "request_features" {
@@ -84,23 +81,20 @@ func TestStoreAndForwardUsesServerScoringTimeForRequestAndViewAvailability(t *te
 		}
 	}))
 	defer server.Close()
-	client, err := New(Config{URL: server.URL, FeatureService: "payment_risk_v1", Timeout: time.Second, DailyTTL: time.Hour, StreamTTL: time.Hour})
+	client, err := New(Config{URL: server.URL, FeatureService: "payment_risk_v2", Timeout: time.Second, TTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
 	client.now = func() time.Time { return now }
 	observation := client.Read(context.Background(), application.Request{ScoredAt: now, Identity: application.Identity{IntegrationID: "integration"}, CustomerID: "customer", MethodFingerprint: "method", MerchantAccountCreatedAt: now.Add(-24 * time.Hour), ItemCount: 2, Input: domain.Input{AttemptedAt: now.Add(-10 * time.Minute), AmountMinor: 500}})
-	if calls != 1 || len(observation.Views) != 5 {
+	if calls != 1 || len(observation.Views) != 3 {
 		t.Fatalf("calls = %d, views = %d", calls, len(observation.Views))
 	}
 	for name, view := range observation.Views {
 		want := "available"
-		if name == "customer_daily" {
+		if name == "customer" {
 			want = "expired"
-		}
-		if name == "payment_method_stream" {
-			want = "future"
 		}
 		if view.Status != want {
 			t.Fatalf("%s status = %s, want %s", name, view.Status, want)
@@ -108,7 +102,7 @@ func TestStoreAndForwardUsesServerScoringTimeForRequestAndViewAvailability(t *te
 	}
 	features := observation.Views["request_features"].Values
 	if features["customer_amount_to_30d_avg"].Number != nil || features["payment_method_amount_to_30d_avg"].Number == nil {
-		t.Fatalf("expired daily view must null its ratio only: %+v", features)
+		t.Fatalf("expired customer view must null its ratio only: %+v", features)
 	}
 }
 

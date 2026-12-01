@@ -123,8 +123,7 @@ func (s *Service) Decide(ctx context.Context, request Request) (Result, error) {
 		SchemaVersion: 2, AssessmentID: claim.ID, RequestDigest: request.Digest, Identity: request.Identity,
 		CustomerID: request.CustomerID, MethodFingerprint: request.MethodFingerprint, Input: request.Input, HistoricalShadowOnly: true,
 		Features: FeatureObservation{Views: map[string]ViewObservation{
-			"customer_daily": {Status: "disabled"}, "payment_method_daily": {Status: "disabled"},
-			"customer_stream": {Status: "disabled"}, "payment_method_stream": {Status: "disabled"},
+			"customer": {Status: "disabled"}, "payment_method": {Status: "disabled"},
 			"request_features": {Status: "disabled"},
 		}},
 	}}

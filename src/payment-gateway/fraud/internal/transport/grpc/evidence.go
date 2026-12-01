@@ -50,7 +50,7 @@ func evidenceProto(value application.Evidence) *fraudv1.AssessmentEvidence {
 		EvaluatedAt:     timestamppb.New(value.EvaluatedAt),
 		UsedAmountMinor: value.Input.AmountMinor, UsedCustomerCreatedAt: timestamppb.New(value.Input.CustomerCreatedAt), UsedAttemptedAt: timestamppb.New(value.Input.AttemptedAt), UsedShippingCountry: value.Input.ShippingCountry, UsedIpCountry: value.Input.IPCountry, HistoricalFeaturesShadowOnly: value.HistoricalShadowOnly,
 	}
-	for _, name := range []string{"customer_daily", "payment_method_daily", "customer_stream", "payment_method_stream", "request_features"} {
+	for _, name := range []string{"customer", "payment_method", "request_features"} {
 		if view, exists := value.Features.Views[name]; exists {
 			result.Views = append(result.Views, viewProto(name, view))
 		}

@@ -16,8 +16,8 @@ import (
 )
 
 type Config struct {
-	URL, FeatureService          string
-	Timeout, DailyTTL, StreamTTL time.Duration
+	URL, FeatureService string
+	Timeout, TTL        time.Duration
 }
 type Client struct {
 	config Config
@@ -27,7 +27,7 @@ type Client struct {
 
 func New(config Config) (*Client, error) {
 	endpoint, err := url.Parse(config.URL)
-	if err != nil || endpoint.Scheme != "http" || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || config.FeatureService == "" || config.Timeout <= 0 || config.DailyTTL <= 0 || config.StreamTTL <= 0 {
+	if err != nil || endpoint.Scheme != "http" || endpoint.Host == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" || config.FeatureService == "" || config.Timeout <= 0 || config.TTL <= 0 {
 		return nil, errors.New("invalid Feast endpoint, service or TTL")
 	}
 	transport := &http.Transport{DialContext: (&net.Dialer{Timeout: config.Timeout}).DialContext, MaxConnsPerHost: 128, MaxIdleConns: 128, MaxIdleConnsPerHost: 128, IdleConnTimeout: time.Minute, ResponseHeaderTimeout: config.Timeout}
@@ -36,31 +36,13 @@ func New(config Config) (*Client, error) {
 func (c *Client) Close() { c.http.CloseIdleConnections() }
 
 var viewFields = map[string][]string{
-	"customer_stream":       {"customer_snapshot_attempt_count_5m", "customer_snapshot_attempt_count_1h", "customer_snapshot_attempt_count_24h", "customer_snapshot_distinct_devices_24h"},
-	"payment_method_stream": {"method_snapshot_attempt_count_5m", "method_snapshot_attempt_count_1h", "method_snapshot_attempt_count_24h"},
-	"customer_daily":        dailyFields("customer"),
-	"payment_method_daily":  dailyFields("payment_method"),
-	"request_features":      {"amount_minor", "customer_account_age_days", "merchant_account_age_days", "ip_shipping_country_mismatch", "item_count", "has_device", "customer_amount_to_30d_avg", "payment_method_amount_to_30d_avg", "scored_hour_utc"},
+	"customer":         contractViewFields["customer"],
+	"payment_method":   contractViewFields["payment_method"],
+	"request_features": {"amount_minor", "customer_account_age_days", "merchant_account_age_days", "ip_shipping_country_mismatch", "item_count", "has_device", "customer_amount_to_30d_avg", "payment_method_amount_to_30d_avg", "scored_hour_utc"},
 }
 
 func nullableRequestFeature(name string) bool {
 	return name == "ip_shipping_country_mismatch" || strings.HasSuffix(name, "_amount_to_30d_avg")
-}
-
-func dailyFields(scope string) []string {
-	measures := []string{"attempt_count", "amount_sum_minor", "decided_count", "declined_count", "risk_declined_count", "decline_rate", "distinct_merchant_count"}
-	if scope == "customer" {
-		measures = append(measures, "distinct_device_count", "distinct_payment_method_count")
-	} else {
-		measures = append(measures, "distinct_customer_count")
-	}
-	fields := make([]string, 0, len(measures)*2)
-	for _, window := range []string{"7d", "30d"} {
-		for _, measure := range measures {
-			fields = append(fields, measure+"_"+window)
-		}
-	}
-	return fields
 }
 
 type featureResult struct {
@@ -137,15 +119,11 @@ func (c *Client) Read(ctx context.Context, request application.Request) (observa
 		fields[name] = decoded.Results[index]
 	}
 	for name, names := range viewFields {
-		ttl := c.config.DailyTTL
-		if strings.HasSuffix(name, "_stream") {
-			ttl = c.config.StreamTTL
-		}
-		observation.Views[name] = evaluate(name, names, fields, request.ScoredAt, ttl)
+		observation.Views[name] = evaluate(name, names, fields, request.ScoredAt, c.config.TTL)
 	}
 	if features, exists := observation.Views["request_features"]; exists && features.Status == "available" {
 		for _, scope := range []string{"customer", "payment_method"} {
-			if observation.Views[scope+"_daily"].Status != "available" {
+			if observation.Views[scope].Status != "available" {
 				features.Values[scope+"_amount_to_30d_avg"] = application.FeatureValue{}
 			}
 		}

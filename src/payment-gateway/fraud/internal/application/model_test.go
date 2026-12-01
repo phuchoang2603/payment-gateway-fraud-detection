@@ -48,7 +48,7 @@ func available() FeatureObservation {
 	for _, name := range RequiredViews {
 		views[name] = ViewObservation{Status: "available"}
 	}
-	return FeatureObservation{Service: "payment_risk_v1", Views: views}
+	return FeatureObservation{Service: "payment_risk_v2", Views: views}
 }
 
 func answer(score float64) ModelObservation {
@@ -161,7 +161,7 @@ func TestTheScorerSeesTheFeatureReadUnderItsOwnDeadline(t *testing.T) {
 	features := available()
 	scorer := &fakeScorer{observation: answer(0.1)}
 	decide(t, features, scorer, 0.5, 1000)
-	if scorer.calls != 1 || scorer.seen.Service != "payment_risk_v1" || len(scorer.seen.Views) != len(RequiredViews) {
+	if scorer.calls != 1 || scorer.seen.Service != "payment_risk_v2" || len(scorer.seen.Views) != len(RequiredViews) {
 		t.Fatalf("scorer saw %+v after %d calls", scorer.seen, scorer.calls)
 	}
 	if scorer.deadline <= 0 || scorer.deadline > 150*time.Millisecond {

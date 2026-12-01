@@ -92,11 +92,9 @@ func run() error {
 	var history application.HistoryReader
 	if endpoint := os.Getenv("FRAUD_FEAST_URL"); endpoint != "" {
 		freshness := feast.Config{URL: endpoint, FeatureService: os.Getenv("FRAUD_FEATURE_SERVICE"), Timeout: config.HistoryTimeout}
-		for name, target := range map[string]*time.Duration{"FRAUD_FEATURE_TTL_DAILY": &freshness.DailyTTL, "FRAUD_FEATURE_TTL_STREAM": &freshness.StreamTTL} {
-			*target, err = time.ParseDuration(os.Getenv(name))
-			if err != nil {
-				return fmt.Errorf("%s must be a positive duration", name)
-			}
+		freshness.TTL, err = time.ParseDuration(os.Getenv("FRAUD_FEATURE_TTL"))
+		if err != nil {
+			return errors.New("FRAUD_FEATURE_TTL must be a positive duration")
 		}
 		reader, err := feast.New(freshness)
 		if err != nil {

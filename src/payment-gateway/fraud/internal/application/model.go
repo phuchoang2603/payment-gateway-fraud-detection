@@ -39,7 +39,7 @@ type ModelConfig struct {
 
 // RequiredViews are the feature views that must all be available before a score can be enforced. They
 // are the views of the feature service, which the Feast adapter's tests check.
-var RequiredViews = []string{"customer_daily", "payment_method_daily", "customer_stream", "payment_method_stream", "request_features"}
+var RequiredViews = []string{"customer", "payment_method", "request_features"}
 
 func complete(features FeatureObservation) bool {
 	for _, name := range RequiredViews {

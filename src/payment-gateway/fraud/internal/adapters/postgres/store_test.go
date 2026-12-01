@@ -112,7 +112,7 @@ func (h *history) Read(_ context.Context, request application.Request) applicati
 	h.calls++
 	h.scoredAt = request.ScoredAt
 	value := h.value
-	return application.FeatureObservation{Service: "payment_risk_v1", Views: map[string]application.ViewObservation{"customer_daily": {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": {Integer: &value}}}, "payment_method_daily": {Status: "timeout"}}}
+	return application.FeatureObservation{Service: "payment_risk_v2", Views: map[string]application.ViewObservation{"customer": {Status: "available", Values: map[string]application.FeatureValue{"attempt_count_7d": {Integer: &value}}}, "payment_method": {Status: "timeout"}}}
 }
 
 func TestAssessmentResponseLossReplaysOriginalEvidenceAndRejectsExpiredRecovery(t *testing.T) {
