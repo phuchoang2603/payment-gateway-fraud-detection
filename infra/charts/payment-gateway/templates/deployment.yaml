@@ -108,10 +108,8 @@ spec:
               value: {{ $.Values.features.service | quote }}
             - name: FRAUD_FEAST_TIMEOUT
               value: {{ $.Values.features.timeout | quote }}
-            - name: FRAUD_FEATURE_TTL_DAILY
-              value: {{ $.Values.features.ttlDaily | quote }}
-            - name: FRAUD_FEATURE_TTL_STREAM
-              value: {{ $.Values.features.ttlStream | quote }}
+            - name: FRAUD_FEATURE_TTL
+              value: {{ $.Values.features.ttl | quote }}
             - name: FRAUD_MODEL_URL
               value: {{ $.Values.model.url | quote }}
             - name: FRAUD_MODEL_NAME
