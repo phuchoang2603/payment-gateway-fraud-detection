@@ -37,4 +37,4 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.protobuf]
 python-package = "fraud_feast.contracts"
-sources = ["features/v2/features.proto"]
+sources = ["features/v3/features.proto"]

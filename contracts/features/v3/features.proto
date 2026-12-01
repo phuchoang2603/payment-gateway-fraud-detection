@@ -1,0 +1,88 @@
+syntax = "proto3";
+package features.v3;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/phuchoang2603/payment-gateway-fraud-detection/shared/proto/features/v3;featuresv3";
+
+enum EntityView {
+  ENTITY_VIEW_UNSPECIFIED = 0;
+  ENTITY_VIEW_CUSTOMER = 1;
+  ENTITY_VIEW_METHOD = 2;
+}
+enum Coverage {
+  COVERAGE_UNSPECIFIED = 0;
+  COVERAGE_UNKNOWN = 1;
+  COVERAGE_COMPLETE = 2;
+}
+message WindowCoverage {
+  Coverage five_minutes = 1;
+  Coverage one_hour = 2;
+  Coverage twenty_four_hours = 3;
+  Coverage seven_days = 4;
+  Coverage thirty_days = 5;
+}
+message DefinitionIdentity {
+  string version = 1;
+  string sha256 = 2;
+}
+message CustomerValues {
+  optional int64 attempt_count_5m = 1;
+  optional int64 attempt_count_1h = 2;
+  optional int64 attempt_count_24h = 3;
+  optional int64 distinct_device_count_24h = 4;
+  optional int64 attempt_count_7d = 5;
+  optional int64 amount_sum_minor_7d = 6;
+  optional int64 decided_count_7d = 7;
+  optional int64 declined_count_7d = 8;
+  optional int64 risk_declined_count_7d = 9;
+  optional double decline_rate_7d = 10;
+  optional int64 distinct_merchant_count_7d = 11;
+  optional int64 distinct_device_count_7d = 12;
+  optional int64 distinct_payment_method_count_7d = 13;
+  optional int64 attempt_count_30d = 14;
+  optional int64 amount_sum_minor_30d = 15;
+  optional int64 decided_count_30d = 16;
+  optional int64 declined_count_30d = 17;
+  optional int64 risk_declined_count_30d = 18;
+  optional double decline_rate_30d = 19;
+  optional int64 distinct_merchant_count_30d = 20;
+  optional int64 distinct_device_count_30d = 21;
+  optional int64 distinct_payment_method_count_30d = 22;
+}
+message MethodValues {
+  optional int64 attempt_count_5m = 1;
+  optional int64 attempt_count_1h = 2;
+  optional int64 attempt_count_24h = 3;
+  optional int64 attempt_count_7d = 4;
+  optional int64 amount_sum_minor_7d = 5;
+  optional int64 decided_count_7d = 6;
+  optional int64 declined_count_7d = 7;
+  optional int64 risk_declined_count_7d = 8;
+  optional double decline_rate_7d = 9;
+  optional int64 distinct_merchant_count_7d = 10;
+  optional int64 distinct_customer_count_7d = 11;
+  optional int64 attempt_count_30d = 12;
+  optional int64 amount_sum_minor_30d = 13;
+  optional int64 decided_count_30d = 14;
+  optional int64 declined_count_30d = 15;
+  optional int64 risk_declined_count_30d = 16;
+  optional double decline_rate_30d = 17;
+  optional int64 distinct_merchant_count_30d = 18;
+  optional int64 distinct_customer_count_30d = 19;
+}
+// One snapshot of one entity view at anchor s. Revisions increase per entity view.
+message SnapshotUpdate {
+  DefinitionIdentity definition = 1;
+  string run_id = 2;
+  EntityView view = 3;
+  string integration_id = 4;
+  string entity_id = 5;
+  uint64 revision = 6;
+  google.protobuf.Timestamp anchor = 7;
+  WindowCoverage coverage = 8;
+  oneof values {
+    CustomerValues customer = 9;
+    MethodValues method = 10;
+  }
+}

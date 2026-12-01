@@ -142,14 +142,7 @@ check_go_mutations() (
 )
 
 check_jvm() (
-  if has_own_devenv src/data-pipeline/streaming; then
-    in_project_devenv jvm src/data-pipeline/streaming
-    return
-  fi
-  cd src/data-pipeline/streaming
-  mkdir -p jvm/target
-  PYTHONPATH=.:.. uv run --locked --no-default-groups --group dev python jvm/parity_fixture.py jvm/target/parity.json
-  mvn -B -f jvm/pom.xml verify
+  mvn -B -f src/data-pipeline/streaming/jvm/pom.xml verify
 )
 
 usage() {

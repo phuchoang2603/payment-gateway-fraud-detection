@@ -1,0 +1,205 @@
+{
+  "format": "Each case lists input events in delivery order and expectations about the latest snapshot of one entity view at or before 'at'. Events override the template named by 'kind'; omitted 'attempt_time' equals 'available_at'. Listed values and coverage are asserted, unlisted ones are not. 'snapshot': null asserts that the view has no snapshot at or before 'at'. 'counters' are asserted after all events are processed. Times are UTC.",
+  "defaults": {
+    "integration_id": "i",
+    "history_start": "2025-07-01T00:00:00Z"
+  },
+  "templates": {
+    "start": {
+      "customer_id": "c",
+      "method": "card",
+      "merchant_id": "m",
+      "device": "d",
+      "amount_minor": 100
+    },
+    "decline": {
+      "source": "risk"
+    },
+    "success": {}
+  },
+  "cases": [
+    {
+      "name": "upper_boundary_excludes_the_attempt_itself",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:00:00Z", "snapshot": null},
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:00:00.000001Z", "values": {"attempt_count_5m": 1, "attempt_count_30d": 1}}
+      ]
+    },
+    {
+      "name": "lower_boundary_7d_inclusive",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-08T12:00:00Z", "values": {"attempt_count_7d": 1, "attempt_count_30d": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-08T12:00:00.000001Z", "values": {"attempt_count_7d": 0, "attempt_count_30d": 1}}
+      ]
+    },
+    {
+      "name": "expiry_without_new_input",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:05:00Z", "values": {"attempt_count_5m": 1, "attempt_count_1h": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:05:00.000001Z", "values": {"attempt_count_5m": 0, "attempt_count_1h": 1}},
+        {"view": "method", "entity": "card", "at": "2025-10-01T12:00:00.000001Z", "values": {"attempt_count_5m": 0, "attempt_count_24h": 0, "attempt_count_7d": 0, "attempt_count_30d": 0}}
+      ]
+    },
+    {
+      "name": "window_between_midnights",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T10:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T23:59:59Z", "values": {"attempt_count_7d": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-08T09:59:59Z", "values": {"attempt_count_7d": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-08T10:00:00.000001Z", "values": {"attempt_count_7d": 0}}
+      ]
+    },
+    {
+      "name": "identical_redelivery_counts_once",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"},
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "values": {"attempt_count_5m": 1, "attempt_count_7d": 1, "amount_sum_minor_7d": 100}}
+      ]
+    },
+    {
+      "name": "conflicting_content_is_rejected",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"},
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z", "amount_minor": 999}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "values": {"attempt_count_7d": 1, "amount_sum_minor_7d": 100}}
+      ],
+      "counters": {"rejected_conflicting_duplicate": 1}
+    },
+    {
+      "name": "store_and_forward_inside_horizon",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z", "attempt_time": "2025-09-01T11:50:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:00:00.000001Z", "values": {"attempt_count_5m": 0, "attempt_count_1h": 1, "attempt_count_24h": 1, "attempt_count_7d": 1, "attempt_count_30d": 1}}
+      ]
+    },
+    {
+      "name": "horizon_boundary",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-02T12:00:00Z", "attempt_time": "2025-09-01T12:00:00Z"},
+        {"kind": "start", "event_id": "s2", "attempt_id": "a2", "available_at": "2025-09-02T12:00:01Z", "attempt_time": "2025-09-01T12:00:00.999999Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-02T12:00:02Z", "values": {"attempt_count_24h": 0, "attempt_count_7d": 1}}
+      ],
+      "counters": {"too_late": 1}
+    },
+    {
+      "name": "client_and_server_time_disagree",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z", "attempt_time": "2025-09-01T11:58:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:02:59Z", "values": {"attempt_count_5m": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:03:00.000001Z", "values": {"attempt_count_5m": 0, "attempt_count_1h": 1}}
+      ]
+    },
+    {
+      "name": "outcome_after_the_anchor",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"},
+        {"kind": "decline", "event_id": "o1", "attempt_id": "a1", "available_at": "2025-09-01T12:02:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "values": {"attempt_count_7d": 1, "decided_count_7d": 0, "declined_count_7d": 0, "risk_declined_count_7d": 0, "decline_rate_7d": null}},
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:02:00.000001Z", "values": {"attempt_count_7d": 1, "decided_count_7d": 1, "declined_count_7d": 1, "risk_declined_count_7d": 1, "decline_rate_7d": 1.0}},
+        {"view": "method", "entity": "card", "at": "2025-09-01T12:02:00.000001Z", "values": {"declined_count_30d": 1, "decline_rate_30d": 1.0}}
+      ]
+    },
+    {
+      "name": "processor_decline_and_success",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"},
+        {"kind": "decline", "event_id": "o1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:10Z", "source": "processor"},
+        {"kind": "start", "event_id": "s2", "attempt_id": "a2", "available_at": "2025-09-01T12:01:00Z"},
+        {"kind": "success", "event_id": "o2", "attempt_id": "a2", "available_at": "2025-09-01T12:01:10Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:02:00Z", "values": {"attempt_count_7d": 2, "decided_count_7d": 2, "declined_count_7d": 1, "risk_declined_count_7d": 0, "decline_rate_7d": 0.5}}
+      ]
+    },
+    {
+      "name": "empty_denominator",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "values": {"decided_count_7d": 0, "decline_rate_7d": null, "decided_count_30d": 0, "decline_rate_30d": null}}
+      ]
+    },
+    {
+      "name": "unmatched_outcome",
+      "events": [
+        {"kind": "decline", "event_id": "o1", "attempt_id": "unknown", "available_at": "2025-09-01T12:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "snapshot": null}
+      ],
+      "counters": {"unmatched_outcome": 1}
+    },
+    {
+      "name": "amounts_and_distinct_entities",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z", "method": "card-1", "merchant_id": "m1", "device": "d1", "amount_minor": 100},
+        {"kind": "start", "event_id": "s2", "attempt_id": "a2", "available_at": "2025-09-02T12:00:00Z", "method": "card-2", "merchant_id": "m2", "device": "d1", "amount_minor": 250},
+        {"kind": "start", "event_id": "s3", "attempt_id": "a3", "available_at": "2025-09-03T12:00:00Z", "customer_id": "c2", "method": "card-1", "merchant_id": "m1", "device": null, "amount_minor": 50}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-03T13:00:00Z", "values": {"attempt_count_7d": 2, "amount_sum_minor_7d": 350, "distinct_payment_method_count_7d": 2, "distinct_merchant_count_7d": 2, "distinct_device_count_7d": 1, "distinct_device_count_24h": 0}},
+        {"view": "customer", "entity": "c2", "at": "2025-09-03T13:00:00Z", "values": {"attempt_count_7d": 1, "distinct_device_count_7d": 0, "distinct_device_count_24h": 0}},
+        {"view": "method", "entity": "card-1", "at": "2025-09-03T13:00:00Z", "values": {"attempt_count_7d": 2, "amount_sum_minor_7d": 150, "distinct_customer_count_7d": 2, "distinct_merchant_count_7d": 1}}
+      ]
+    },
+    {
+      "name": "repeated_device_leaves_after_its_last_attempt",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T00:00:00Z", "device": "d"},
+        {"kind": "start", "event_id": "s2", "attempt_id": "a2", "available_at": "2025-09-01T12:00:00Z", "device": "d"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-02T00:00:00.000001Z", "values": {"attempt_count_24h": 1, "distinct_device_count_24h": 1}},
+        {"view": "customer", "entity": "c", "at": "2025-09-02T12:00:00.000001Z", "values": {"attempt_count_24h": 0, "distinct_device_count_24h": 0, "distinct_device_count_7d": 1}}
+      ]
+    },
+    {
+      "name": "integration_separation",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-01T12:00:00Z"},
+        {"kind": "start", "event_id": "s2", "attempt_id": "a2", "available_at": "2025-09-01T12:00:01Z", "integration_id": "j"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-01T12:01:00Z", "values": {"attempt_count_5m": 1}},
+        {"view": "customer", "entity": "c", "integration_id": "j", "at": "2025-09-01T12:01:00Z", "values": {"attempt_count_5m": 1}}
+      ]
+    },
+    {
+      "name": "coverage_after_history_start",
+      "history_start": "2025-09-01T00:00:00Z",
+      "events": [
+        {"kind": "start", "event_id": "s1", "attempt_id": "a1", "available_at": "2025-09-02T00:00:00Z"}
+      ],
+      "expect": [
+        {"view": "customer", "entity": "c", "at": "2025-09-02T00:00:00.000001Z", "coverage": {"5m": "complete", "1h": "complete", "24h": "complete", "7d": "unknown", "30d": "unknown"}, "values": {"attempt_count_24h": 1, "attempt_count_7d": null, "attempt_count_30d": null, "decline_rate_7d": null}},
+        {"view": "customer", "entity": "c", "at": "2025-09-08T00:00:00.000001Z", "coverage": {"7d": "complete", "30d": "unknown"}, "values": {"attempt_count_7d": 1, "attempt_count_30d": null}},
+        {"view": "customer", "entity": "c", "at": "2025-09-09T00:00:00.000001Z", "coverage": {"7d": "complete"}, "values": {"attempt_count_7d": 0}}
+      ]
+    }
+  ]
+}

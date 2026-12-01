@@ -152,16 +152,11 @@ def features(text: str, entry: dict) -> str:
         "## Time and freshness rules",
     ]
     lines += [f"- {name}: {rule}" for name, rule in contract["time"].items()]
-    for feature in contract["features"]:
-        window = feature.get("window_seconds")
-        lines += [
-            "",
-            f"## Feature {feature['name']}",
-            f"- Type: {feature['type']}; units: {feature['units']}; scope: {feature['scope']}.",
-            f"- Formula: {feature['formula']}.",
-            f"- Window: {f'{window} seconds' if window else 'none (request-time value)'}.",
-            f"- Missing values: {feature['missing']}.",
-        ]
+    windows = ", ".join(contract["windows"])
+    lines += ["", "## Windows", f"Continuous event-time windows: {windows}."]
+    for view, features in contract["views"].items():
+        lines += ["", f"## {view.capitalize()} features"]
+        lines += [f"- `{feature['name']}` ({feature['type']}): {feature['formula']}." for feature in features]
     return "\n".join(lines)
 
 
