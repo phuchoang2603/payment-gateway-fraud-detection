@@ -3,13 +3,12 @@ import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 from fraud_rag_common import store
 from fraud_rag_common.gateway import Embedder
-from pyarrow import fs
+from s3fs import S3FileSystem
 
 from fraud_rag_pipeline import corpus, offline, validation
 from fraud_rag_pipeline.chunking import chunk
@@ -18,36 +17,20 @@ from fraud_rag_pipeline.openmetadata import client as catalog
 OUTPUTS = Path(os.environ.get("STEP_OUTPUTS", "/tmp/outputs"))
 
 
-def filesystem() -> fs.S3FileSystem:
-    endpoint = urlparse(os.environ["S3_ENDPOINT"])
-    return fs.S3FileSystem(
-        region=os.environ["AWS_REGION"],
-        endpoint_override=endpoint.netloc,
-        scheme=endpoint.scheme or "https",
-        force_virtual_addressing=os.environ.get("S3_PATH_STYLE", "true") != "true",
+def filesystem() -> S3FileSystem:
+    style = "path" if os.environ.get("S3_PATH_STYLE", "true") == "true" else "virtual"
+    return S3FileSystem(
+        client_kwargs={"endpoint_url": os.environ["S3_ENDPOINT"], "region_name": os.environ["AWS_REGION"]},
+        config_kwargs={"s3": {"addressing_style": style}},
     )
 
 
-def key(uri: str) -> str:
-    return uri.removeprefix("s3://")
+def write_text(storage: S3FileSystem, uri: str, text: str) -> None:
+    storage.pipe_file(uri, text.encode())
 
 
-def write_text(storage: fs.S3FileSystem, uri: str, text: str) -> None:
-    with storage.open_output_stream(key(uri)) as stream:
-        stream.write(text.encode())
-
-
-def read_text(storage: fs.S3FileSystem, uri: str) -> str:
-    with storage.open_input_stream(key(uri)) as stream:
-        return stream.read().decode()
-
-
-def exists(storage: fs.S3FileSystem, uri: str) -> bool:
-    # NOTE: a prefix-scoped grant cannot authorize HeadObject on a missing key (it returns 403, not 404), so list the parent instead.
-    path = key(uri)
-    parent = path.rsplit("/", 1)[0]
-    found = storage.get_file_info(fs.FileSelector(parent, allow_not_found=True))
-    return any(info.path == path for info in found)
+def read_text(storage: S3FileSystem, uri: str) -> str:
+    return storage.cat_file(uri).decode()
 
 
 def corpus_uri(version: str) -> str:
@@ -115,7 +98,7 @@ def publish() -> None:
     version = corpus.knowledge_version(documents, settings, model, revision)
     storage = filesystem()
     prefix = corpus_uri(version)
-    if not exists(storage, f"{prefix}/manifest.json"):
+    if not storage.exists(f"{prefix}/manifest.json"):
         for document in documents:
             write_text(storage, f"{prefix}/documents/{document.doc_id}.md", document.text)
         manifest = corpus.manifest(documents, version, settings, model, revision)
@@ -147,13 +130,13 @@ def stage_chunks() -> None:
             raise SystemExit(f"{document.doc_id}: stored document does not match its manifest hash")
     rows = chunk_rows(documents, version)
     schema = pa.schema([field for field in offline.SCHEMA if field.name != "embedding"])
-    with storage.open_output_stream(key(run_uri("chunks.parquet"))) as stream:
+    with storage.open(run_uri("chunks.parquet"), "wb") as stream:
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), stream)
     print(json.dumps({"knowledge_version": version, "chunks": len(rows)}))
 
 
 def read_table(name: str) -> pa.Table:
-    with filesystem().open_input_file(key(run_uri(name))) as stream:
+    with filesystem().open(run_uri(name), "rb") as stream:
         return pq.read_table(stream)
 
 
@@ -161,7 +144,7 @@ def embed() -> None:
     chunks = read_table("chunks.parquet")
     vectors = Embedder.from_env().documents(chunks.column("text").to_pylist())
     embedded = chunks.append_column("embedding", pa.array(vectors, type=pa.list_(pa.float32())))
-    with filesystem().open_output_stream(key(run_uri("embedded.parquet"))) as stream:
+    with filesystem().open(run_uri("embedded.parquet"), "wb") as stream:
         pq.write_table(embedded.select(offline.SCHEMA.names).cast(offline.SCHEMA), stream)
     print(json.dumps({"embedded": embedded.num_rows}))
 

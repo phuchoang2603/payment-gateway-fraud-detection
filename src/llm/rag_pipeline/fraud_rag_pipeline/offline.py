@@ -36,6 +36,7 @@ def catalog() -> Catalog:
             "credential": f"{os.environ['ICEBERG_CLIENT_ID']}:{os.environ['ICEBERG_CLIENT_SECRET']}",
             "oauth2-server-uri": os.environ["ICEBERG_OAUTH2_URI"],
             "scope": "PRINCIPAL_ROLE:ALL",
+            "py-io-impl": "pyiceberg.io.fsspec.FsspecFileIO",
             "s3.endpoint": os.environ["S3_ENDPOINT"],
             "s3.region": os.environ["AWS_REGION"],
             "s3.force-virtual-addressing": "false" if os.environ.get("S3_PATH_STYLE", "true") == "true" else "true",
