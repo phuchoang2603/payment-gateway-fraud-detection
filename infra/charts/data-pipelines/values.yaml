@@ -142,9 +142,8 @@ catalog:
   kafkaClient: data-pipelines
   openmetadataSecret:
     name: data-pipelines-openmetadata
-    store: doppler-gateway
-    data:
-      OPENMETADATA_TOKEN: OPENMETADATA_TOKEN
+    store: openmetadata
+    remoteSecret: openmetadata-ingestion-bot
   connectors:
     clickhouse:
       kind: database
