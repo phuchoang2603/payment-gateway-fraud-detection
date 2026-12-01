@@ -116,7 +116,7 @@ public final class StreamJob {
     ParameterTool params = ParameterTool.fromArgs(args);
     Map<String, String> env = System.getenv();
     String run = params.getRequired("run-id"), brokers = required(env, "KAFKA_BROKERS");
-    long historyStart = micros(params.getRequired("history-start"));
+    long historyStart = day(params.getRequired("history-start"));
     String snapshot = params.get("history-snapshot", "");
     Map<Integer, Long> offsets = new HashMap<>();
     String rawOffsets = params.get("kafka-start-offsets", "");
@@ -172,6 +172,11 @@ public final class StreamJob {
         .uid("feature-rejects")
         .name("Feature rejects");
     execution.execute("fraud-features-" + run);
+  }
+
+  static long day(String value) {
+    return java.time.LocalDate.parse(value).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond()
+        * Wire.SECOND;
   }
 
   static long micros(String value) {
