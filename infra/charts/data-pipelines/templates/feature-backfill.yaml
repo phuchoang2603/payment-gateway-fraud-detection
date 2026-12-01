@@ -147,7 +147,7 @@ spec:
                 - '{{ "{{inputs.parameters.offsets}}" }}'
                 - --run-id
                 - '{{ "{{workflow.name}}" }}'
-        successCondition: status.lifecycleState == STABLE && status.jobStatus.state == RUNNING
+        successCondition: status.lifecycleState == STABLE,status.jobStatus.state == RUNNING
         failureCondition: status.lifecycleState == FAILED
     - name: wait-live
       inputs:

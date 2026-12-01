@@ -253,7 +253,7 @@ class PackagedJobIT {
                       + " /opt/flink/bin/flink run -d -Dstate.backend.type=rocksdb"
                       + " -c dev.fraud.stream.StreamJob /opt/flink/opt/fraud-streaming.jar"
                       + " --run-id it --history-start "
-                      + Instant.ofEpochSecond(now / Wire.SECOND - 31 * 24 * 3600)
+                      + java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(31)
                       + " --history-snapshot "
                       + snapshot
                       + "; tail -F /opt/flink/log/*.log")
