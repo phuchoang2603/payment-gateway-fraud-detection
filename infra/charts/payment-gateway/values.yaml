@@ -165,12 +165,16 @@ services:
         ports:
         - port: 5432
           protocol: TCP
+        - port: 15008
+          protocol: TCP
       - to:
         - podSelector:
             matchLabels:
               strimzi.io/cluster: payment-gateway-kafka
         ports:
         - port: 9092
+          protocol: TCP
+        - port: 15008
           protocol: TCP
       - to:
         - namespaceSelector:
@@ -187,6 +191,8 @@ services:
         - port: 8429
           protocol: TCP
         - port: 10429
+          protocol: TCP
+        - port: 15008
           protocol: TCP
       - to:
         - namespaceSelector:
