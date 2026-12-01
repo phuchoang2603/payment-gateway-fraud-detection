@@ -19,6 +19,7 @@ def load(feature_store, now, since=None):
     start = datetime.combine(since, time.min, UTC)
     if start >= now:
         raise ValueError("materialization start must precede now")
+    # NOTE: materialize_incremental takes no start bound, so a since day needs this range call.
     feature_store.materialize(start, now, feature_views=views)
 
 
