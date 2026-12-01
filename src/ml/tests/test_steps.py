@@ -79,7 +79,7 @@ class Reader:
         """Returns a fixed provenance."""
         return {
             "training_set_snapshot": 7,
-            "feature_service": "payment_risk_v1",
+            "feature_service": "payment_risk_v2",
             "features": FEATURES,
             "sources": {"t": 1},
             "window": f"{TRAIN.split('..')[0]}..{TEST.split('..')[1]}",

@@ -11,11 +11,11 @@ import pytest
 from risk_model.data import KEY, DatasetReader, Split
 from risk_model.split import Window
 
-FEATURES = ["customer_daily__count", "request_features__amount"]
+FEATURES = ["customer__attempt_count_7d", "request_features__amount_minor"]
 PROPERTIES = {
     "ml.features": json.dumps(FEATURES),
     "ml.sample_rate": "0.1",
-    "ml.feature_service": "payment_risk_v1",
+    "ml.feature_service": "payment_risk_v2",
     "ml.sources": json.dumps({"lake.gold.label_attempt": 5}),
     "ml.window": "2026-10-01..2026-10-03",
     "ml.cutoff": "2026-10-04T00:00:00Z",
@@ -82,7 +82,7 @@ def test_provenance_and_properties_come_from_the_snapshot_summary():
     assert version.features == FEATURES and version.sample_rate == 0.1
     assert version.provenance() == {
         "training_set_snapshot": 7,
-        "feature_service": "payment_risk_v1",
+        "feature_service": "payment_risk_v2",
         "features": FEATURES,
         "sources": {"lake.gold.label_attempt": 5},
         "window": "2026-10-01..2026-10-03",

@@ -4,8 +4,9 @@ import functools
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 
-from pyiceberg.expressions import And, GreaterThanOrEqual, In, LessThan
+from pyiceberg.expressions import And, GreaterThanOrEqual, LessThan
 
+from risk_model.data import JOURNAL_TABLES
 from risk_model.split import Window
 
 
@@ -53,12 +54,11 @@ def reference_day(create_time):
     return moment.date()
 
 
-def has_rows(table, day, epochs):
-    """Returns whether a stream table has a row in one of the epochs on a UTC day."""
+def has_rows(table, day):
+    """Returns whether a feature journal table has a row on a UTC day."""
     start = datetime.combine(day, time.min, UTC)
     found = table.scan(
         row_filter=And(
-            In("epoch", list(epochs)),
             GreaterThanOrEqual("event_timestamp", start.isoformat()),
             LessThan("event_timestamp", (start + timedelta(days=1)).isoformat()),
         ),
@@ -69,7 +69,7 @@ def has_rows(table, day, epochs):
 
 
 def partition_days(table):
-    """Returns the set of days a stream table has partitions for."""
+    """Returns the set of days a feature journal table has partitions for."""
     return {
         next(iter(row.values()))
         for row in table.inspect.partitions().column("partition").to_pylist()
@@ -90,17 +90,14 @@ def latest_covered(days, span, not_after, covers):
 
 
 def covered_end(catalog, span, not_after):
-    """Returns the latest covered end day for the stream tables of the configured epochs, or None."""
-    from fraud_feast.repo import TABLES, epochs
-
-    configured = epochs()
-    tables = [catalog.load_table(name) for name in TABLES.values()]
+    """Returns the latest end day that the feature journal tables cover for `span` days, or None."""
+    tables = [catalog.load_table(name) for name in JOURNAL_TABLES]
     days = set.intersection(*(partition_days(table) for table in tables))
     return latest_covered(
         days,
         span,
         not_after,
-        lambda day: all(has_rows(table, day, configured) for table in tables),
+        lambda day: all(has_rows(table, day) for table in tables),
     )
 
 

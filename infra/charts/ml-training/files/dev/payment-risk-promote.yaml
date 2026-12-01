@@ -95,8 +95,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_STREAM_EPOCHS
-              envVar: FEAST_STREAM_EPOCHS
             - configMapKey: FEAST_S3_ENDPOINT_URL
               envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL

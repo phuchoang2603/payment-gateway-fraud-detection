@@ -9,6 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from risk_model import windows
+from risk_model.data import JOURNAL_TABLES
 from risk_model.split import WindowSplitter
 from risk_model.windows import (
     covered_end,
@@ -109,7 +110,7 @@ def test_a_cutoff_is_new_only_when_it_is_later_than_the_registered_one():
 
 
 class Partitioned:
-    """A stream table that reports a partition for each given day."""
+    """A journal table that reports a partition for each given day."""
 
     def __init__(self, days):
         self.days = days
@@ -136,8 +137,8 @@ def run(first, last):
     return {first + timedelta(days=offset) for offset in range((last - first).days + 1)}
 
 
-def test_the_latest_covered_day_skips_a_gap_between_replay_and_live_data():
-    """The latest covered day skips a gap between replay and live data."""
+def test_the_latest_covered_day_skips_a_gap_in_the_journal():
+    """The latest covered day skips a gap in the journal."""
     replayed = run(date(2026, 10, 14), date(2026, 10, 20))
     days = replayed | {date(2026, 11, 2)}
     assert latest_covered(days, 6, date(2026, 11, 1), lambda _: True) == date(2026, 10, 20)
@@ -170,8 +171,8 @@ def test_the_latest_covered_day_stops_at_the_cap_and_needs_the_whole_span_before
     assert latest_covered(set(), 1, date(2026, 10, 20), lambda _: True) is None
 
 
-def test_a_day_without_rows_in_the_epochs_rules_out_every_span_that_contains_it():
-    """A day without rows in the epochs rules out every span that contains it."""
+def test_a_day_without_rows_rules_out_every_span_that_contains_it():
+    """A day without journal rows rules out every span that contains it."""
     days = run(date(2026, 10, 1), date(2026, 10, 5))
     last_missing, middle_missing = {date(2026, 10, 5)}, {date(2026, 10, 3)}
     cap = date(2026, 10, 5)
@@ -215,7 +216,7 @@ def test_the_chosen_end_day_is_covered_and_no_later_covered_day_exists(days, spa
 
 
 class Scan:
-    """A stream table whose scan finds a fixed number of rows and records its options."""
+    """A journal table whose scan finds a fixed number of rows and records its options."""
 
     def __init__(self, rows):
         self.rows, self.options = rows, []
@@ -231,8 +232,8 @@ class Scan:
 def test_a_day_has_rows_when_a_one_row_scan_of_its_bounds_finds_one():
     """has_rows scans one row between the day's midnights and reports whether any came back."""
     table = Scan(1)
-    assert has_rows(table, date(2026, 10, 20), ["history-v18", "live-v18"])
-    assert not has_rows(Scan(0), date(2026, 10, 20), ["history-v18"])
+    assert has_rows(table, date(2026, 10, 20))
+    assert not has_rows(Scan(0), date(2026, 10, 20))
     (options,) = table.options
     assert options["limit"] == 1 and options["selected_fields"] == ("event_timestamp",)
     bounds = repr(options["row_filter"])
@@ -240,33 +241,29 @@ def test_a_day_has_rows_when_a_one_row_scan_of_its_bounds_finds_one():
 
 
 class Rows(Partitioned):
-    """A stream table with partitions for some days and rows on a subset of them."""
+    """A journal table with partitions for some days and rows on a subset of them."""
 
     def __init__(self, days, with_rows=None):
         super().__init__(days)
         self.with_rows = set(days if with_rows is None else with_rows)
 
 
-def test_the_covered_end_needs_every_stream_table_to_have_rows_on_every_day_of_the_span(
+def test_the_covered_end_needs_every_journal_table_to_have_rows_on_every_day_of_the_span(
     monkeypatch,
 ):
     """A day missing rows in one table ends the covered range before it."""
-    from fraud_feast.repo import TABLES
-
-    monkeypatch.setenv("FEAST_STREAM_EPOCHS", "history-ci,live-ci")
-    monkeypatch.setattr(windows, "has_rows", lambda table, day, epochs: day in table.with_rows)
+    customer_name, method_name = JOURNAL_TABLES
+    monkeypatch.setattr(windows, "has_rows", lambda table, day: day in table.with_rows)
     days = run(date(2026, 10, 14), date(2026, 10, 20))
     customer = Rows(days)
     method = Rows(days, with_rows=days - {date(2026, 10, 20)})
     catalog = SimpleNamespace(
-        load_table=lambda name: {TABLES["customer"]: customer, TABLES["payment_method"]: method}[
-            name
-        ]
+        load_table=lambda name: {customer_name: customer, method_name: method}[name]
     )
     assert covered_end(catalog, 3, date(2026, 11, 1)) == date(2026, 10, 19)
     assert covered_end(catalog, 3, date(2026, 10, 18)) == date(2026, 10, 18)
     assert covered_end(catalog, 7, date(2026, 11, 1)) is None
     catalog = SimpleNamespace(
-        load_table=lambda name: Rows(days) if name == TABLES["customer"] else Rows([])
+        load_table=lambda name: Rows(days) if name == customer_name else Rows([])
     )
     assert covered_end(catalog, 1, date(2026, 11, 1)) is None

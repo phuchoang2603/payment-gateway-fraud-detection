@@ -54,7 +54,7 @@ def plan_windows(
     """Chooses the windows and cutoff of a run, and whether it has new data to train on.
 
     All four `fixed_*` values override the rule. Otherwise the windows end on the latest day, at or
-    before the creation time minus `lag_days`, whose whole span the stream tables cover. The run
+    before the creation time minus `lag_days`, whose whole span the feature journal covers. The run
     proceeds unless that cutoff is not newer than the newest registered model's, or `force` is set.
     """
     if fixed_train and fixed_validation and fixed_test and fixed_cutoff:
