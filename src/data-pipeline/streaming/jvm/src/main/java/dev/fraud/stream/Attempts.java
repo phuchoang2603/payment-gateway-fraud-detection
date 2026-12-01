@@ -20,7 +20,8 @@ import org.slf4j.LoggerFactory;
 public final class Attempts extends KeyedProcessFunction<String, Event, Contribution> {
   private static final Logger LOG = LoggerFactory.getLogger(Attempts.class);
   static final Comparator<Event> ORDER =
-      Comparator.<Event>comparingLong(event -> event.availableAt).thenComparing(event -> event.eventId);
+      Comparator.<Event>comparingLong(event -> event.availableAt)
+          .thenComparing(event -> event.eventId);
   private transient ListState<Event> pending;
   private transient ValueState<Contribution> start;
   private transient ValueState<Boolean> decided;

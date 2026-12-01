@@ -64,8 +64,7 @@ public final class Journal {
     int id = 1;
     columns.add(NestedField.required(id++, "integration_id", Types.StringType.get()));
     columns.add(NestedField.required(id++, KEYS.get(view), Types.StringType.get()));
-    columns.add(
-        NestedField.required(id++, "event_timestamp", Types.TimestampType.withZone()));
+    columns.add(NestedField.required(id++, "event_timestamp", Types.TimestampType.withZone()));
     columns.add(NestedField.required(id++, "revision", Types.LongType.get()));
     columns.add(NestedField.required(id++, "run_id", Types.StringType.get()));
     columns.add(NestedField.required(id++, "definition_sha256", Types.StringType.get()));
@@ -121,11 +120,13 @@ public final class Journal {
       row.setField(
           2,
           TimestampData.fromEpochMillis(
-              Math.floorDiv(snapshot.anchor, 1000), (int) Math.floorMod(snapshot.anchor, 1000) * 1000));
+              Math.floorDiv(snapshot.anchor, 1000),
+              (int) Math.floorMod(snapshot.anchor, 1000) * 1000));
       row.setField(3, snapshot.revision);
       row.setField(4, StringData.fromString(run));
       row.setField(5, StringData.fromString(Contract.SHA256));
-      for (int i = 0; i < windows; i++) row.setField(6 + i, StringData.fromString(snapshot.coverage[i]));
+      for (int i = 0; i < windows; i++)
+        row.setField(6 + i, StringData.fromString(snapshot.coverage[i]));
       for (int i = 0; i < fields.size(); i++) {
         Double value = snapshot.values[i];
         row.setField(

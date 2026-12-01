@@ -85,8 +85,7 @@ class KafkaPipelineTest {
       Properties producer = new Properties();
       producer.put("bootstrap.servers", brokers);
       producer.put("key.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
-      producer.put(
-          "value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
+      producer.put("value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
       try (KafkaProducer<byte[], byte[]> out = new KafkaProducer<>(producer)) {
         byte[] started = Wire.deterministic(start("start", BASE));
         out.send(new ProducerRecord<>(Sources.TOPIC, started)).get();

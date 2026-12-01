@@ -53,7 +53,8 @@ class ConformanceTest {
             (example.has("history_start") ? example : defaults).get("history_start").asText());
     List<Event> events = new ArrayList<>();
     for (JsonNode raw : example.get("events")) {
-      ObjectNode node = ((ObjectNode) examples.get("templates").get(raw.get("kind").asText())).deepCopy();
+      ObjectNode node =
+          ((ObjectNode) examples.get("templates").get(raw.get("kind").asText())).deepCopy();
       node.setAll((ObjectNode) raw);
       events.add(event(node, defaults));
     }

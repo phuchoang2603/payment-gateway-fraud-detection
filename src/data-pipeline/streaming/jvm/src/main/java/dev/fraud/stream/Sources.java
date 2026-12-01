@@ -204,8 +204,7 @@ public final class Sources {
         .build();
   }
 
-  public static KafkaSource<Event> live(
-      String brokers, String group, Map<Integer, Long> offsets) {
+  public static KafkaSource<Event> live(String brokers, String group, Map<Integer, Long> offsets) {
     var start =
         offsets.isEmpty()
             ? OffsetsInitializer.earliest()
