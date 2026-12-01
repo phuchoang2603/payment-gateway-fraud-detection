@@ -137,5 +137,7 @@ spec:
       ports:
         - port: 6379
           protocol: TCP
+        - port: 15008
+          protocol: TCP
 {{- end }}
 {{- end }}
