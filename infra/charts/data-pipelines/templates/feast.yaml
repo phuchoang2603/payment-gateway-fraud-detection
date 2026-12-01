@@ -13,7 +13,6 @@ spec:
   arguments:
     parameters:
       - {name: since, value: ""}
-      - {name: stream-recovery, value: "false"}
   podMetadata:
     labels:
       app.kubernetes.io/name: data-pipelines
@@ -46,12 +45,8 @@ spec:
           - {name: SPARK_LOCAL_DIRS, value: /tmp/spark}
           - name: PYSPARK_SUBMIT_ARGS
             value: {{ printf "--driver-memory %s pyspark-shell" .Values.features.driverMemory | quote }}
-          - name: DP_LOOKBACK_DAYS
-            value: {{ .Values.pipeline.lookbackDays | quote }}
           - name: SINCE_DAY
             value: {{ "{{workflow.parameters.since}}" | quote }}
-          - name: STREAM_RECOVERY
-            value: {{ "{{workflow.parameters.stream-recovery}}" | quote }}
           - name: RUN_REPORT
             value: {{ $report | quote }}
           {{- include "data-pipelines.env" $ | nindent 10 }}

@@ -53,9 +53,7 @@ spec:
             {{- include "data-pipelines.feastEnv" $ | nindent 12 }}
           {{- if ne $mode "serve" }}
             - name: FEATURE_UPDATE_TOPIC
-              value: {{ (printf "fraud.feature-updates.v2.%s" $.Values.features.epoch) | quote }}
-            - name: FEATURE_EPOCH
-              value: {{ $.Values.features.epoch | quote }}
+              value: {{ $.Values.features.updateTopic | quote }}
           {{- end }}
           {{- if eq $mode "serve" }}
           ports:

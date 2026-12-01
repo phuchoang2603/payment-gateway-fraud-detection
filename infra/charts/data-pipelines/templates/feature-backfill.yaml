@@ -1,0 +1,144 @@
+{{- if .Values.features.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: feature-backfill
+  namespace: {{ .Values.namespace }}
+spec:
+  serviceAccountName: data-pipelines
+  {{- include "data-pipelines.workflowPlacement" $ | nindent 2 }}
+  entrypoint: backfill
+  onExit: publish
+  activeDeadlineSeconds: 14400
+  arguments:
+    parameters:
+      - {name: since, value: ""}
+  podMetadata:
+    labels:
+      app.kubernetes.io/name: data-pipelines
+  podGC:
+    strategy: OnPodCompletion
+    deleteDelayDuration: 5m
+    labelSelector:
+      matchLabels:
+        data-pipelines.fraud-detection.dev/scratch: "true"
+  templates:
+    - name: backfill
+      steps:
+        - - name: rebuild
+            template: rebuild
+            arguments:
+              parameters:
+                - {name: since, value: {{ "{{workflow.parameters.since}}" | quote }}}
+        - - name: materialize
+            templateRef:
+              name: feast-materialize
+              template: run
+    - name: rebuild
+      synchronization:
+        mutexes:
+          - name: dp-writer
+      inputs:
+        parameters:
+          - {name: since}
+      steps:
+        - - name: plan
+            template: plan
+        - - name: stop
+            template: stop
+        - - name: truncate
+            template: truncate
+        - - name: restart
+            template: restart
+            arguments:
+              parameters:
+                - {name: since, value: {{ "{{inputs.parameters.since}}" | quote }}}
+                - {name: snapshot, value: {{ "{{steps.plan.outputs.parameters.snapshot}}" | quote }}}
+                - {name: offsets, value: {{ "{{steps.plan.outputs.parameters.offsets}}" | quote }}}
+    - name: plan
+      outputs:
+        parameters:
+          - name: snapshot
+            valueFrom: {path: /tmp/feature-backfill/snapshot}
+          - name: offsets
+            valueFrom: {path: /tmp/feature-backfill/offsets}
+      {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
+      container:
+        image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
+        command: [python, -m, batch.feature_backfill, plan, /tmp/feature-backfill]
+        env:
+          - {name: MASTER, value: "local[*]"}
+          - {name: PYSPARK_SUBMIT_ARGS, value: "--driver-memory 2g pyspark-shell"}
+          {{- include "data-pipelines.lakeEnv" $ | nindent 10 }}
+        volumeMounts:
+          {{- include "data-pipelines.identityMount" $ | nindent 10 }}
+        resources:
+          requests: {cpu: 500m, ephemeral-storage: 1Gi}
+          limits: {memory: 3Gi, ephemeral-storage: 2Gi}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
+      volumes:
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
+    - name: stop
+      resource:
+        action: patch
+        mergeStrategy: merge
+        manifest: |
+          apiVersion: flink.apache.org/v1beta1
+          kind: FlinkDeployment
+          metadata:
+            name: fraud-streaming
+            namespace: {{ .Values.namespace }}
+          spec:
+            job:
+              state: suspended
+              upgradeMode: stateless
+        successCondition: status.lifecycleState == SUSPENDED
+        failureCondition: status.lifecycleState == FAILED
+    - name: truncate
+      container:
+        image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
+        command: [python, -m, batch.feature_backfill, truncate]
+        env:
+          - {name: MASTER, value: "local[*]"}
+          - {name: PYSPARK_SUBMIT_ARGS, value: "--driver-memory 2g pyspark-shell"}
+          {{- include "data-pipelines.lakeEnv" $ | nindent 10 }}
+        volumeMounts:
+          {{- include "data-pipelines.identityMount" $ | nindent 10 }}
+        resources:
+          requests: {cpu: 500m, ephemeral-storage: 1Gi}
+          limits: {memory: 3Gi, ephemeral-storage: 2Gi}
+        {{- include "data-pipelines.securityContext" $ | nindent 8 }}
+      volumes:
+        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
+    - name: restart
+      inputs:
+        parameters:
+          - {name: since}
+          - {name: snapshot}
+          - {name: offsets}
+      resource:
+        action: patch
+        mergeStrategy: merge
+        manifest: |
+          apiVersion: flink.apache.org/v1beta1
+          kind: FlinkDeployment
+          metadata:
+            name: fraud-streaming
+            namespace: {{ .Values.namespace }}
+          spec:
+            job:
+              state: running
+              upgradeMode: stateless
+              args:
+                - --history-start
+                - '{{ "{{inputs.parameters.since}}" }}'
+                - --history-snapshot
+                - '{{ "{{inputs.parameters.snapshot}}" }}'
+                - --kafka-start-offsets
+                - '{{ "{{inputs.parameters.offsets}}" }}'
+                - --run-id
+                - '{{ "{{workflow.name}}" }}'
+        successCondition: status.lifecycleState == STABLE && status.jobStatus.state == RUNNING
+        failureCondition: status.lifecycleState == FAILED
+    {{- include "data-pipelines.publish" (dict "root" $ "pipelines" "feature-backfill" "dataset" .Values.bronze.datasetVersion "report" "") | nindent 4 }}
+{{- end }}
