@@ -46,7 +46,7 @@
 
 - [x] 5.1 Delete `batch/gold/windows.py` and the 7d/30d code in `batch/gold/features.py`, keeping `dim_customer` and `label_attempt`. Drop the daily tables from the gold contracts in `contracts/data-products/gold-features`. Add journal compaction to `batch/maintenance.py`.
 - [x] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with the HybridSource history start, snapshot and offsets as values.
-- [ ] 5.3 Add the `feature-backfill` WorkflowTemplate:
+- [x] 5.3 Add the `feature-backfill` WorkflowTemplate:
   - pin Silver under the pipeline mutex and derive offsets;
   - truncate the journal;
   - restart the FlinkDeployment stateless;
@@ -54,7 +54,7 @@
   - run `feast-materialize`;
   - publish in the exit handler.
 - [x] 5.4 Update `feast-materialize` and its daily schedule in `templates/feast.yaml` for incremental journal materialization.
-- [ ] 5.5 Run `bash scripts/check.sh python src/data-pipeline/batch` and `scripts/render-diff.sh`, and confirm that only the intended resources change.
+- [x] 5.5 Run `bash scripts/check.sh python src/data-pipeline/batch` and `scripts/render-diff.sh`, and confirm that only the intended resources change.
 
 ## 6. Consumers
 
@@ -64,11 +64,11 @@
   - `src/llm/risk_serving`
   - `infra/charts/payment-gateway/values.yaml`
   - the Go Fraud feature client
-- [ ] 6.2 Run the affected Go and Python checks.
+- [x] 6.2 Run the affected Go and Python checks.
 
 ## 7. Docs and specs
 
-- [ ] 7.1 Update the existing pages that describe the replaced behavior. Keep the rubric rows true:
+- [x] 7.1 Update the existing pages that describe the replaced behavior. Keep the rubric rows true:
   - `docs/data/online.md`, `docs/data/offline.md`
   - `docs/ml/feature-store.md`
   - `docs/data/orchestration-governance.md`
