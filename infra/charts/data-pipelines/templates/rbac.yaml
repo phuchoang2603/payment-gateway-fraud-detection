@@ -64,7 +64,7 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: spark
-{{- range list .Values.catalog.openmetadataSecret }}
+{{- with .Values.catalog.openmetadataSecret }}
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -76,15 +76,14 @@ metadata:
 spec:
   refreshInterval: 1h
   secretStoreRef:
-    kind: ClusterSecretStore
+    kind: SecretStore
     name: {{ .store }}
   target:
     name: {{ .name }}
   data:
-  {{- range $local, $remote := .data }}
-    - secretKey: {{ $local }}
+    - secretKey: OPENMETADATA_TOKEN
       remoteRef:
-        key: {{ $remote }}
-  {{- end }}
+        key: {{ .remoteSecret }}
+        property: OPENMETADATA_TOKEN
 {{- end }}
 {{- end }}
