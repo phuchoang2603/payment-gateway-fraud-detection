@@ -19,6 +19,8 @@ spec:
           protocol: TCP
         - port: 8000
           protocol: TCP
+        - port: 15008
+          protocol: TCP
     - from:
         - namespaceSelector:
             matchLabels:
@@ -27,6 +29,8 @@ spec:
         - port: 5432
           protocol: TCP
         - port: 8000
+          protocol: TCP
+        - port: 15008
           protocol: TCP
     - from:
         - podSelector:
@@ -37,6 +41,8 @@ spec:
       ports:
         - port: 5432
           protocol: TCP
+        - port: 15008
+          protocol: TCP
     - from:
         - podSelector:
             matchLabels:
@@ -44,6 +50,8 @@ spec:
               strimzi.io/cluster: payment-gateway-connect
       ports:
         - port: 5432
+          protocol: TCP
+        - port: 15008
           protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1

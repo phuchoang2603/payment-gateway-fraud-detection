@@ -34,6 +34,8 @@ spec:
         - port: {{ .containerPort }}
           protocol: TCP
         {{- end }}
+        - port: 15008
+          protocol: TCP
     {{- else if not $svc.mesh.enabled }}
     []
     {{- end }}
