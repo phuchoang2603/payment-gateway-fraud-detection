@@ -65,6 +65,7 @@ spec:
             arguments:
               parameters:
                 - {name: offsets, value: {{ "{{steps.plan.outputs.parameters.offsets}}" | quote }}}
+                - {name: history-end, value: {{ "{{steps.plan.outputs.parameters.history-end}}" | quote }}}
         - - name: keep-state
             template: keep-state
     - name: keep-state
@@ -87,6 +88,8 @@ spec:
             valueFrom: {path: /tmp/feature-backfill/snapshot}
           - name: offsets
             valueFrom: {path: /tmp/feature-backfill/offsets}
+          - name: history-end
+            valueFrom: {path: /tmp/feature-backfill/history_end}
       {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
       container:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
@@ -168,6 +171,7 @@ spec:
       inputs:
         parameters:
           - {name: offsets}
+          - {name: history-end}
       {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
       container:
         image: {{ include "data-pipelines.image" (dict "image" .Values.images.spark "global" .Values.global) | quote }}
@@ -184,6 +188,10 @@ spec:
           - '{{ "{{workflow.name}}" }}'
           - --start
           - '{{ "{{inputs.parameters.offsets}}" }}'
+          - --rest
+          - http://fraud-streaming-rest.{{ .Values.namespace }}:8081
+          - --history-end
+          - '{{ "{{inputs.parameters.history-end}}" }}'
           - --timeout-seconds
           - "3600"
         resources:

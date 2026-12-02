@@ -19,3 +19,9 @@ def test_live_begins_only_when_every_partition_has_committed_past_its_planned_st
     assert feature_backfill.is_live({0: 43, 2: 8}, start, [0, 2])
     assert not feature_backfill.is_live({0: 42, 2: 8}, start, [0, 2])
     assert not feature_backfill.is_live({0: 43}, start, [0, 2])
+
+
+def test_history_is_applied_only_once_every_aggregation_subtask_reaches_its_end():
+    assert feature_backfill.applied_through([1_000, 1_200], 1_000)
+    assert not feature_backfill.applied_through([999, 1_200], 1_000)
+    assert not feature_backfill.applied_through([], 1_000)

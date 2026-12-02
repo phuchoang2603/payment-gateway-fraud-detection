@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add `org.apache.iceberg:iceberg-flink-runtime-2.3:1.12.0` and the Iceberg AWS bundle to `src/data-pipeline/streaming/jvm/pom.xml`, with the Polaris REST catalog configured from the existing `ICEBERG_*` environment.
 - [x] 1.2 Locally (Testcontainers: RustFS, the Iceberg REST fixture and Kafka), prove in one job run:
-  - a bounded `IcebergSource` read with watermark-column split ordering;
+  - a bounded `IcebergSource` read;
   - an exactly-once append across an injected failure and restart;
   - a `HybridSource` switch to Kafka at fixed per-partition offsets.
 

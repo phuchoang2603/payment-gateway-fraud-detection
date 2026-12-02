@@ -199,7 +199,6 @@ public final class Sources {
                 Expressions.in(
                     "payload_case", "attempt_started", "attempt_declined", "payment_succeeded"),
                 Expressions.greaterThanOrEqual("recorded_at", start)))
-        .watermarkColumn("recorded_at")
         .streaming(false)
         .build();
   }
@@ -250,9 +249,8 @@ public final class Sources {
 
     @Override
     public void onEvent(Event event, long timestamp, WatermarkOutput output) {
-      if (event.reject != null) return;
-      latest = Math.max(latest, timestamp);
       seenAt = wall.getAsLong();
+      if (event.reject == null && event.origin != null) latest = Math.max(latest, timestamp);
     }
 
     @Override
