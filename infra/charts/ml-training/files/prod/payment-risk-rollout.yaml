@@ -90,8 +90,6 @@ platforms:
               runtimeValue:
                 constant: ml-training-config
             keyToEnv:
-            - configMapKey: AWS_REGION
-              envVar: AWS_REGION
             - configMapKey: S3_ENDPOINT
               envVar: S3_ENDPOINT
             - configMapKey: S3_PATH_STYLE

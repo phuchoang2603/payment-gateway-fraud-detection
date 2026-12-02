@@ -5,7 +5,6 @@ from kfp import dsl, kubernetes
 IMAGE = "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/ml:chart"
 CONFIG = "ml-training-config"
 CONFIG_KEYS = (
-    "AWS_REGION",
     "S3_ENDPOINT",
     "S3_PATH_STYLE",
     "ICEBERG_REST_URI",
