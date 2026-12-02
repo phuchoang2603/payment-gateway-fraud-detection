@@ -29,7 +29,7 @@ See proposal.md - Why. Current state that shapes the approach:
 ### Event time everywhere, from the existing logical branch
 The processing-time branch in `Aggregate`, `Deduplicate` and `StreamJob` is deleted, so the logical (event-time) branch becomes the job. The clock-topic source and `ObserveSource` go too, because time comes from record event times.
 
-Live input uses a watermark generator over attempt and outcome times. When the source has been idle for a configured interval, it advances to processing time minus that interval, so windows still expire without traffic. Recorded input ends with the final watermark.
+Live input uses a watermark generator over attempt and outcome times. While the latest event is older than the catch-up bound, or before any event after a restart, the generator waits a ten-minute quiet period before following processing time; a history read never pauses that long, and a finished backfill or a quiet live topic still reaches the present. When the source has been idle for a configured interval, it advances to processing time minus that interval, so windows still expire without traffic. Recorded input ends with the final watermark.
 
 *Alternative:* keep processing time live and event time for history. Rejected: replay could never equal live, which is today's documented gap.
 

@@ -1,0 +1,75 @@
+package dev.fraud.stream;
+
+import static dev.fraud.stream.Records.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import org.apache.flink.api.common.eventtime.Watermark;
+import org.apache.flink.api.common.eventtime.WatermarkOutput;
+import org.junit.jupiter.api.Test;
+
+class ClockTest {
+  static final long DAY = 24 * 3600 * 1000L, IDLE = 30_000, LIVE = 5_000, QUIET = 600_000;
+  static final long NOW = 1_800_000_000_000L;
+
+  static class Collected implements WatermarkOutput {
+    final List<Long> marks = new ArrayList<>();
+
+    @Override
+    public void emitWatermark(Watermark watermark) {
+      marks.add(watermark.getTimestamp());
+    }
+
+    @Override
+    public void markIdle() {}
+
+    @Override
+    public void markActive() {}
+  }
+
+  static Sources.Clock clock(AtomicLong wall) {
+    return new Sources.Clock(2 * DAY, LIVE, IDLE, QUIET, wall::get);
+  }
+
+  @Test
+  void liveInputAdvancesWithWallClockOnceIdle() {
+    AtomicLong wall = new AtomicLong(NOW);
+    var clock = clock(wall);
+    var out = new Collected();
+    clock.onEvent(new Event(), NOW - 1000, out);
+    clock.onPeriodicEmit(out);
+    assertEquals(NOW - 1000 - LIVE, out.marks.get(0));
+    wall.addAndGet(IDLE);
+    clock.onPeriodicEmit(out);
+    assertEquals(NOW + IDLE - IDLE - LIVE, out.marks.get(1));
+  }
+
+  @Test
+  void historyWaitsForAQuietPeriodBeforeReachingTheWallClock() {
+    AtomicLong wall = new AtomicLong(NOW);
+    var clock = clock(wall);
+    var out = new Collected();
+    long recorded = NOW - 40 * DAY;
+    clock.onEvent(new Event(), recorded, out);
+    wall.addAndGet(QUIET - 1);
+    clock.onPeriodicEmit(out);
+    assertEquals(recorded - 2 * DAY, out.marks.get(0));
+    wall.addAndGet(1);
+    clock.onPeriodicEmit(out);
+    assertEquals(wall.get() - IDLE - LIVE, out.marks.get(1));
+  }
+
+  @Test
+  void restartWithoutInputReachesTheWallClockAfterAQuietPeriod() {
+    AtomicLong wall = new AtomicLong(NOW);
+    var clock = clock(wall);
+    var out = new Collected();
+    clock.onPeriodicEmit(out);
+    assertTrue(out.marks.isEmpty());
+    wall.addAndGet(QUIET);
+    clock.onPeriodicEmit(out);
+    assertEquals(List.of(NOW + QUIET - IDLE - LIVE), out.marks);
+  }
+}
