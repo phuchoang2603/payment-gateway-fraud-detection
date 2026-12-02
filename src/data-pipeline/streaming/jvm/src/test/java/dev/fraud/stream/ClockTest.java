@@ -29,6 +29,12 @@ class ClockTest {
     public void markActive() {}
   }
 
+  static Event live() {
+    Event event = new Event();
+    event.origin = new Reject();
+    return event;
+  }
+
   static Sources.Clock clock(AtomicLong wall) {
     return new Sources.Clock(2 * DAY, LIVE, IDLE, QUIET, wall::get);
   }
@@ -38,7 +44,7 @@ class ClockTest {
     AtomicLong wall = new AtomicLong(NOW);
     var clock = clock(wall);
     var out = new Collected();
-    clock.onEvent(new Event(), NOW - 1000, out);
+    clock.onEvent(live(), NOW - 1000, out);
     clock.onPeriodicEmit(out);
     assertEquals(NOW - 1000 - LIVE, out.marks.get(0));
     wall.addAndGet(IDLE);
@@ -47,18 +53,27 @@ class ClockTest {
   }
 
   @Test
-  void historyWaitsForAQuietPeriodBeforeReachingTheWallClock() {
+  void historyHoldsTheClockUntilItsReadGoesQuiet() {
     AtomicLong wall = new AtomicLong(NOW);
     var clock = clock(wall);
     var out = new Collected();
-    long recorded = NOW - 40 * DAY;
-    clock.onEvent(new Event(), recorded, out);
+    clock.onEvent(new Event(), NOW - 40 * DAY, out);
     wall.addAndGet(QUIET - 1);
     clock.onPeriodicEmit(out);
-    assertEquals(recorded - 2 * DAY, out.marks.get(0));
+    assertTrue(out.marks.isEmpty());
     wall.addAndGet(1);
     clock.onPeriodicEmit(out);
-    assertEquals(wall.get() - IDLE - LIVE, out.marks.get(1));
+    assertEquals(List.of(wall.get() - IDLE - LIVE), out.marks);
+  }
+
+  @Test
+  void anOldLiveBacklogLagsByTheCatchUpBound() {
+    AtomicLong wall = new AtomicLong(NOW);
+    var clock = clock(wall);
+    var out = new Collected();
+    clock.onEvent(live(), NOW - 5 * DAY, out);
+    clock.onPeriodicEmit(out);
+    assertEquals(List.of(NOW - 5 * DAY - 2 * DAY), out.marks);
   }
 
   @Test

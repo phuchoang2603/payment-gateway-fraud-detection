@@ -29,12 +29,12 @@ See proposal.md - Why. Current state that shapes the approach:
 ### Event time everywhere, from the existing logical branch
 The processing-time branch in `Aggregate`, `Deduplicate` and `StreamJob` is deleted, so the logical (event-time) branch becomes the job. The clock-topic source and `ObserveSource` go too, because time comes from record event times.
 
-Live input uses a watermark generator over attempt and outcome times. While the latest event is older than the catch-up bound, or before any event after a restart, the generator waits a ten-minute quiet period before following processing time; a history read never pauses that long, and a finished backfill or a quiet live topic still reaches the present. When the source has been idle for a configured interval, it advances to processing time minus that interval, so windows still expire without traffic. Recorded input ends with the final watermark.
+The watermark generator advances only on live Kafka events. Recorded Silver history never moves it, so the whole history phase stays buffered in keyed state and each operator applies it in `(available_at, event_id)` order once the clock moves; the result does not depend on read order. The clock moves when the first live event arrives or after a ten-minute quiet period with no input, and follows processing time on idleness once live. An earlier version let history advance the clock with a two-day lag; on dev three replays of the same Silver snapshot then differed, because read timing made some events late.
 
 *Alternative:* keep processing time live and event time for history. Rejected: replay could never equal live, which is today's documented gap.
 
 ### History through a HybridSource, not separate replays
-- **Phase 1:** a bounded `IcebergSource` reads `silver.payment_events` for event types the job uses, from the history start to the pinned snapshot. It assigns splits in event-time order through the source's watermark column, so watermarks stay tight.
+- **Phase 1:** a bounded `IcebergSource` reads `silver.payment_events` for event types the job uses, from the history start to the pinned snapshot. Read order does not matter, because history is buffered until the history phase ends.
 - **Phase 2:** a `KafkaSource` starts at fixed per-partition offsets.
 
 A small adapter maps Silver rows into the job's internal event, beside the existing protobuf decoder. Overlap at the switch is absorbed by event-identity deduplication.
@@ -82,12 +82,12 @@ Journal messages move to a `features.v3` package. The `features.v2` package and 
 - [The Iceberg sink or source misbehaves on Flink 2.3 with Polaris and RustFS] → Spike first (task 1). The Java AWS SDK path for web identity works for Spark on this cluster. Fallback: keep a minimal Python offline appender, recorded as a deviation.
 - [30-day exact distinct state is too large for dev TaskManagers] → Measure state size during the dev backfill. Size the TaskManager from `kubectl top`. Switching to approximate counts would need a new contract version.
 - [Idle-time watermark advance makes a later live event too late where a recorded replay would accept it] → The bound is the idle interval. The recorded-day comparison reports any difference with its cause.
-- [Split ordering by watermark column fails on Silver's layout] → Silver is partitioned by day. A bounded out-of-orderness of one day is the fallback, within the 24-hour horizon handling.
+- [Buffering the whole history window in state] → History is held in RocksDB until the history phase ends; size the TaskManager disk for the history window. The dev backfill holds about 60 thousand attempts.
 - [Retraining is required] → No model depends on the old features. `ml-training` retrains on `payment_risk_v2` after the backfill.
 
 ## Spike results
 
-A local Testcontainers run (RustFS 1.0.6, the Iceberg REST fixture and Kafka, Flink MiniCluster) passed with `iceberg-flink-runtime-2.3` 1.12.0. It showed 1000 rows appended exactly once across an injected failure and restart, a bounded `IcebergSource` with a watermark column, and a `HybridSource` switching to Kafka at a fixed offset. The job needs the shaded Hadoop client (`hadoop-client-api`/`-runtime`), and Flink's `flink-connector-files` and table runtime from the distribution, plus the JDK `--add-opens` flags the Flink image already sets. Polaris OAuth and RustFS web identity remain to be confirmed on dev (task 1.3).
+A local Testcontainers run (RustFS 1.0.6, the Iceberg REST fixture and Kafka, Flink MiniCluster) passed with `iceberg-flink-runtime-2.3` 1.12.0. It showed 1000 rows appended exactly once across an injected failure and restart, a bounded `IcebergSource`, and a `HybridSource` switching to Kafka at a fixed offset. The job needs the shaded Hadoop client (`hadoop-client-api`/`-runtime`), and Flink's `flink-connector-files` and table runtime from the distribution, plus the JDK `--add-opens` flags the Flink image already sets. Polaris OAuth and RustFS web identity remain to be confirmed on dev (task 1.3).
 
 ## Migration Plan
 

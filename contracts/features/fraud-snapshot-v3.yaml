@@ -28,7 +28,7 @@
     "outcome": "decided, declined and risk-declined quantities count an attempt in window w at s only when its outcome event has available_at < s",
     "horizon": "an attempt start with attempt_time < available_at - 24h is too late: it is counted and logged and contributes nothing",
     "expiry": "an attempt leaves window w at s = attempt_time + w + 1us; the job emits that snapshot when its clock passes it, without new input",
-    "idle": "with no input for the idle interval, the clock advances to processing time minus that interval; while its latest event is older than the catch-up bound, or before any event, it waits a longer quiet period first, so a history read never jumps ahead",
+    "idle": "recorded history does not advance the clock; with no input for the idle interval, the clock advances to processing time minus that interval, and while its latest live event is older than the catch-up bound, or before any live event, it waits a longer quiet period first, so recorded history is applied in order whatever order it was read in",
     "coverage": "per view and window: complete when s - w >= history_start, otherwise unknown; unknown values are null",
     "history_start": "the start of the recorded history the job processed before live input",
     "dedupe": "identical redelivery of an event_id contributes once; conflicting content under one event_id or attempt is rejected",
