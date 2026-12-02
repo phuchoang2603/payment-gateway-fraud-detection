@@ -70,7 +70,7 @@ def feature_store(tmp_path, redis_address, monkeypatch):
     from feast import FeatureStore
     from feast.repo_config import RepoConfig
 
-    from fraud_feast.repo import definitions
+    from fraud_feast.apply import sync
 
     configuration = RepoConfig(
         project=f"ci_{uuid4().hex}",
@@ -86,5 +86,5 @@ def feature_store(tmp_path, redis_address, monkeypatch):
         materialization={"pull_latest_features": True},
     )
     store = FeatureStore(config=configuration)
-    store.apply(definitions())
+    sync(store)
     return store
