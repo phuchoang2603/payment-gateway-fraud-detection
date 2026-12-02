@@ -141,6 +141,11 @@ spec:
                   value: {{ $policy | quote }}
                 - name: KFP_URL
                   value: {{ .Values.drift.kfpUrl | quote }}
+                - name: ML_NAMESPACE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: ml-training-config
+                      key: ML_NAMESPACE
                 - name: TRAIN_DAYS
                   value: {{ $windows.trainDays | quote }}
                 - name: VALIDATION_DAYS
