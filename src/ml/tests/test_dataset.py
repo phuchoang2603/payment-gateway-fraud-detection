@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fraud_feast.contract import VIEW_FIELDS
+from pyspark.sql import functions as F
 
 from risk_model import dataset
 from risk_model.data import JOURNAL_TABLES
@@ -158,6 +159,42 @@ def test_build_fails_without_writing_when_a_source_table_moves(prepared, monkeyp
     with pytest.raises(RuntimeError, match="changed during the build"):
         build(spark, store, FIRST.date(), LAST, CUTOFF)
     assert not spark.catalog.tableExists("lake.ml.payment_risk_v2_examples")
+
+
+LATER = datetime.combine(LAST, datetime.min.time(), UTC)
+
+
+@pytest.mark.parametrize(
+    ("change", "fails"),
+    [
+        ("append_after", False),
+        ("append_inside", True),
+        ("rewrite", True),
+    ],
+)
+def test_the_journal_may_only_grow_after_the_window_during_a_build(
+    prepared, monkeypatch, change, fails
+):
+    """Journal appends past the window end leave the build alone; earlier appends or rewrites fail it."""
+    spark, store = prepared
+    table = f"lake.{JOURNAL_TABLES[0]}"
+
+    def journal_changes(session, *_):
+        if change == "rewrite":
+            session.sql(f"DELETE FROM {table} WHERE revision = 1")
+        else:
+            at = LATER if change == "append_after" else LATER - timedelta(hours=1)
+            session.table(table).limit(1).withColumn("event_timestamp", F.lit(at)).writeTo(
+                table
+            ).append()
+        return entities(session)
+
+    monkeypatch.setattr(dataset, "entity_rows", journal_changes)
+    if fails:
+        with pytest.raises(RuntimeError, match=f"changed during the build: {table}$"):
+            build(spark, store, FIRST.date(), LAST, CUTOFF)
+    else:
+        assert build(spark, store, FIRST.date(), LAST, CUTOFF).rows > 0
 
 
 def test_identical_rebuild_adds_nothing_and_old_version_stays_readable(prepared):

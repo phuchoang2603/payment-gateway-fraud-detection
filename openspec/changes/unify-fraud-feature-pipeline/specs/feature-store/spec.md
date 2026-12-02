@@ -37,6 +37,19 @@ Simulation-truth rows of the label table with `label_available_at <= cutoff` SHA
 - **WHEN** a simulation-truth label's `label_available_at` is after the cutoff
 - **THEN** that attempt has no entity row
 
+### Requirement: Training set source fence
+A training-set build SHALL record the snapshot of every source table before staging and SHALL write nothing when a source changed before the merge in a way that can change its rows. The feature journal MAY grow during a build by appends whose `event_timestamp` is at or after the window end; any other journal commit and any label-table change SHALL fail the build. A day without entity rows SHALL be skipped.
+
+#### Scenario: Live journal appends during a build
+
+- **WHEN** the streaming job appends journal rows timestamped after the window end while the build stages
+- **THEN** the build merges its rows
+
+#### Scenario: Journal rewritten during a build
+
+- **WHEN** a backfill truncates or rewrites the journal, or appends rows inside the window, while the build stages
+- **THEN** the build fails naming the journal table and writes nothing
+
 ### Requirement: Stream feature views and TTL
 The project SHALL define two stored views, customer and payment method, each holding every `fraud-snapshot-v3` quantity of its scope, with offline history from the job's Iceberg journal and online values from its Kafka journal. Each view SHALL declare a TTL of 30 days plus 12 hours, the longest window plus the documented delivery margin, recorded in the feature-store documentation. A row older than `t − ttl` SHALL be unknown at `t`.
 

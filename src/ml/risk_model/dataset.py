@@ -51,6 +51,51 @@ def fence(spark):
     return {table: current(spark, table) for table in sources()}
 
 
+def appended_after(spark, table, start, end, day):
+    """Returns whether every commit from snapshot `start` to `end` only appended rows at or after `day`.
+
+    The feature journal grows on every Flink checkpoint. Such rows cannot change a point-in-time
+    join for attempts before `day`, but a rewrite or an append inside the window can.
+    """
+    if start is None:
+        return False
+    snapshots = {
+        row.snapshot_id: row
+        for row in spark.sql(
+            f"SELECT snapshot_id, parent_id, operation FROM {table}.snapshots"
+        ).collect()
+    }
+    snapshot = snapshots.get(end)
+    while snapshot is not None and snapshot.snapshot_id != start:
+        if snapshot.operation != "append":
+            return False
+        snapshot = snapshots.get(snapshot.parent_id)
+    if snapshot is None:
+        return False
+    return (
+        spark.read.format("iceberg")
+        .option("start-snapshot-id", start)
+        .option("end-snapshot-id", end)
+        .load(table)
+        .where(F.col("event_timestamp") < F.lit(datetime.combine(day, time.min, UTC)))
+        .isEmpty()
+    )
+
+
+def moved_sources(spark, before, day):
+    """Returns the source tables that changed since `before` in a way that can change the build."""
+    after = fence(spark)
+    journal = {f"lake.{name}" for name in JOURNAL_TABLES}
+    return sorted(
+        table
+        for table in before
+        if before[table] != after[table]
+        and not (
+            table in journal and appended_after(spark, table, before[table], after[table], day)
+        )
+    )
+
+
 def feature_names(store):
     """Returns the `<view>__<feature>` names of the feature service, in order."""
     return [
@@ -215,8 +260,8 @@ def stage(spark, store, first, last, cutoff, sample_buckets=SAMPLE_BUCKETS):
 def merge_examples(spark, store, first, last, cutoff, before, sample_buckets=SAMPLE_BUCKETS):
     """Merges the staged rows into the examples table as a new version, then drops the staging table.
 
-    `before` is the fence from `prepare`. Raises if nothing was staged or a source table moved since
-    then, in which case nothing is written. Returns a Build.
+    `before` is the fence from `prepare`. Raises if nothing was staged or a source table changed
+    since then in a way that can change the rows, in which case nothing is written. Returns a Build.
     """
     features = feature_names(store)
     frame = spark.table(f"lake.{STAGE}").withColumn(
@@ -228,9 +273,8 @@ def merge_examples(spark, store, first, last, cutoff, before, sample_buckets=SAM
     ).first()
     if not counts.rows:
         raise ValueError(f"no training rows for {first}..{last} at cutoff {cutoff}")
-    after = fence(spark)
-    if after != before:
-        moved = sorted(name for name in before if before[name] != after[name])
+    moved = moved_sources(spark, before, last)
+    if moved:
         raise RuntimeError(f"source tables changed during the build: {', '.join(moved)}")
     ensure_table(spark, frame)
     previous = current(spark, f"lake.{TABLE}")
