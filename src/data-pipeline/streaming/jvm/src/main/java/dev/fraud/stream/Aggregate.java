@@ -90,7 +90,11 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
         state.entity = view.equals("customer") ? contribution.customer : contribution.method;
       }
     }
-    for (Entry entry : entries.values()) changes(entry.attemptTime, processed, limit, instants);
+    Map<String, Entry> live = new java.util.HashMap<>();
+    for (Map.Entry<String, Entry> item : entries.entries())
+      live.put(item.getKey(), item.getValue());
+    Set<String> dirty = new HashSet<>(), gone = new HashSet<>();
+    for (Entry entry : live.values()) changes(entry.attemptTime, processed, limit, instants);
     for (long window : Wire.WINDOWS) {
       long boundary = historyStart + window;
       if (boundary > processed && boundary <= limit && state.integration != null)
@@ -99,16 +103,21 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     while (!instants.isEmpty()) {
       long instant = instants.pollFirst();
       for (Contribution contribution : arrivals.getOrDefault(instant, List.of())) {
-        if (apply(state, contribution))
+        if (apply(state, contribution, live, dirty))
           changes(contribution.attemptTime, instant - 1, limit, instants);
       }
-      emit(state, instant, out);
-      evict(state, instant);
+      emit(state, instant, live, out);
+      evict(state, instant, live, gone);
       state.processed = instant;
     }
+    for (String key : gone) {
+      entries.remove(key);
+      dirty.remove(key);
+    }
+    for (String key : dirty) entries.put(key, live.get(key));
     state.processed = Math.max(state.processed, limit);
     if (state.integration != null) meta.update(state);
-    schedule(state, later, context);
+    schedule(state, later, live, context);
   }
 
   private static void changes(long attemptTime, long after, long limit, Set<Long> instants) {
@@ -118,8 +127,9 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     for (long instant : candidates) if (instant > after && instant <= limit) instants.add(instant);
   }
 
-  private boolean apply(Meta state, Contribution contribution) throws Exception {
-    Entry entry = entries.get(contribution.attemptKey);
+  private boolean apply(
+      Meta state, Contribution contribution, Map<String, Entry> live, Set<String> dirty) {
+    Entry entry = live.get(contribution.attemptKey);
     if (contribution.kind == Kind.START) {
       if (entry != null) return false;
       if (state.size >= maxEntries) throw new IllegalStateException("entity state limit exceeded");
@@ -130,7 +140,8 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
       entry.device = contribution.device;
       entry.attemptTime = contribution.attemptTime;
       entry.amount = contribution.amount;
-      entries.put(contribution.attemptKey, entry);
+      live.put(contribution.attemptKey, entry);
+      dirty.add(contribution.attemptKey);
       state.size++;
       state.started = true;
       return true;
@@ -138,24 +149,28 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     if (entry == null || entry.outcome != null) return false;
     entry.outcome = contribution.kind;
     entry.risk = contribution.risk;
-    entries.put(contribution.attemptKey, entry);
+    dirty.add(contribution.attemptKey);
     return false;
   }
 
-  private void evict(Meta state, long instant) throws Exception {
-    List<String> gone = new ArrayList<>();
-    for (Map.Entry<String, Entry> item : entries.entries())
-      if (item.getValue().attemptTime + Wire.RETENTION < instant) gone.add(item.getKey());
-    for (String key : gone) entries.remove(key);
-    state.size -= gone.size();
+  private static void evict(Meta state, long instant, Map<String, Entry> live, Set<String> gone) {
+    var iterator = live.entrySet().iterator();
+    while (iterator.hasNext()) {
+      var item = iterator.next();
+      if (item.getValue().attemptTime + Wire.RETENTION < instant) {
+        gone.add(item.getKey());
+        iterator.remove();
+        state.size--;
+      }
+    }
   }
 
-  private void emit(Meta state, long anchor, Collector<Snapshot> out) throws Exception {
+  private void emit(Meta state, long anchor, Map<String, Entry> live, Collector<Snapshot> out) {
     if (!state.started) return;
     String[] coverage = new String[Wire.WINDOWS.length];
     for (int i = 0; i < coverage.length; i++)
       coverage[i] = anchor - Wire.WINDOWS[i] >= historyStart ? "complete" : "unknown";
-    Double[] values = values(anchor, coverage);
+    Double[] values = values(anchor, coverage, live);
     String covered = String.join(",", coverage);
     if (covered.equals(state.coverage) && Arrays.equals(values, state.values)) return;
     state.coverage = covered;
@@ -172,12 +187,12 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     out.collect(snapshot);
   }
 
-  private Double[] values(long anchor, String[] coverage) throws Exception {
+  private Double[] values(long anchor, String[] coverage, Map<String, Entry> live) {
     int windows = Wire.WINDOWS.length;
     long[] attempts = new long[windows], amounts = new long[windows], decided = new long[windows];
     long[] declined = new long[windows], risk = new long[windows];
     List<Set<String>> merchants = sets(windows), devices = sets(windows), others = sets(windows);
-    for (Entry entry : entries.values()) {
+    for (Entry entry : live.values()) {
       for (int i = 0; i < windows; i++) {
         if (entry.attemptTime < anchor - Wire.WINDOWS[i] || entry.attemptTime >= anchor) continue;
         attempts[i]++;
@@ -226,13 +241,13 @@ public final class Aggregate extends KeyedProcessFunction<String, Contribution, 
     return sets;
   }
 
-  private void schedule(Meta state, List<Contribution> later, OnTimerContext context)
-      throws Exception {
+  private void schedule(
+      Meta state, List<Contribution> later, Map<String, Entry> live, OnTimerContext context) {
     long next = Long.MAX_VALUE;
     for (Contribution contribution : later)
       next = Math.min(next, Math.floorDiv(contribution.availableAt, 1000));
     TreeSet<Long> instants = new TreeSet<>();
-    for (Entry entry : entries.values())
+    for (Entry entry : live.values())
       changes(entry.attemptTime, state.processed, Long.MAX_VALUE, instants);
     if (state.started)
       for (long window : Wire.WINDOWS)
