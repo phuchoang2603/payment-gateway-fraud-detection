@@ -31,7 +31,7 @@ public final class StreamJob {
       LIVE = 5000,
       IDLE = 30000,
       QUIET = 600000,
-      STEP = 6 * 3600 * 1000L;
+      STEP = 3600 * 1000L;
 
   private StreamJob() {}
 
