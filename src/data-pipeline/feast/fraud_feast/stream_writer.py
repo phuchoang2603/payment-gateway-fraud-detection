@@ -61,11 +61,15 @@ def decode(message):
         "revision": update.revision,
     }
     for field in VIEW_FIELDS[scope]:
-        coverage = getattr(update.coverage, COVERAGE_FIELDS[field.rsplit("_", 1)[1]])
+        window = field.rsplit("_", 1)[1]
+        coverage = getattr(update.coverage, COVERAGE_FIELDS[window])
         if coverage not in (COVERAGE_UNKNOWN, COVERAGE_COMPLETE):
             raise ValueError("invalid window coverage")
         present = values.HasField(field)
-        if present != (coverage == COVERAGE_COMPLETE):
+        expected = coverage == COVERAGE_COMPLETE and not (
+            field.startswith("decline_rate_") and not getattr(values, f"decided_count_{window}")
+        )
+        if present != expected:
             raise ValueError("snapshot value conflicts with coverage")
         if present and getattr(values, field) < 0:
             raise ValueError("snapshot value is negative")
