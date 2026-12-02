@@ -36,7 +36,7 @@ class ClockTest {
   }
 
   static Sources.Clock clock(AtomicLong wall) {
-    return new Sources.Clock(2 * DAY, LIVE, IDLE, QUIET, wall::get);
+    return new Sources.Clock(2 * DAY, LIVE, IDLE, QUIET, 0, Long.MAX_VALUE / 4, wall::get);
   }
 
   @Test
@@ -86,5 +86,18 @@ class ClockTest {
     wall.addAndGet(QUIET);
     clock.onPeriodicEmit(out);
     assertEquals(List.of(NOW + QUIET - IDLE - LIVE), out.marks);
+  }
+
+  @Test
+  void releasedHistoryStepsFromItsStartTowardTheTarget() {
+    AtomicLong wall = new AtomicLong(NOW);
+    long start = NOW - 30 * DAY, step = 6 * 3600 * 1000L;
+    var clock = new Sources.Clock(2 * DAY, LIVE, IDLE, QUIET, start, step, wall::get);
+    var out = new Collected();
+    clock.onEvent(new Event(), start + DAY, out);
+    wall.addAndGet(QUIET);
+    clock.onPeriodicEmit(out);
+    clock.onPeriodicEmit(out);
+    assertEquals(List.of(start - 1 + step, start - 1 + 2 * step), out.marks);
   }
 }

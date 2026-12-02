@@ -62,7 +62,13 @@ class DeterminismTest {
                 })
             .returns(Types.POJO(Event.class))
             .assignTimestampsAndWatermarks(
-                Sources.clock(StreamJob.CATCH_UP, StreamJob.LIVE, StreamJob.IDLE, StreamJob.QUIET));
+                Sources.clock(
+                    StreamJob.CATCH_UP,
+                    StreamJob.LIVE,
+                    StreamJob.IDLE,
+                    StreamJob.QUIET,
+                    Math.floorDiv(START - 31 * Wire.DAY, 1000),
+                    StreamJob.STEP));
     List<String> rows = new ArrayList<>();
     for (Snapshot snapshot :
         StreamJob.pipeline(input, START - 31 * Wire.DAY, 1000)

@@ -27,7 +27,11 @@ public final class StreamJob {
       new OutputTag<>("rejects", Types.POJO(Reject.class));
   public static final OutputTag<Notice> NOTICES =
       new OutputTag<>("notices", Types.POJO(Notice.class));
-  static final long CATCH_UP = 2 * 24 * 3600 * 1000L, LIVE = 5000, IDLE = 30000, QUIET = 600000;
+  static final long CATCH_UP = 2 * 24 * 3600 * 1000L,
+      LIVE = 5000,
+      IDLE = 30000,
+      QUIET = 600000,
+      STEP = 6 * 3600 * 1000L;
 
   private StreamJob() {}
 
@@ -142,7 +146,7 @@ public final class StreamJob {
         execution
             .fromSource(
                 Sources.source(history, Sources.live(brokers, "fraud-features-" + run, offsets)),
-                Sources.clock(CATCH_UP, LIVE, IDLE, QUIET),
+                Sources.clock(CATCH_UP, LIVE, IDLE, QUIET, Math.floorDiv(historyStart, 1000), STEP),
                 "Payment events",
                 Types.POJO(Event.class))
             .uid("payment-events");

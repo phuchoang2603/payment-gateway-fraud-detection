@@ -3,8 +3,8 @@
 `plan` pins the published Silver snapshot of payment events and the Kafka positions its Bronze snapshot already holds, so
 the streaming job's history phase reads exactly that Silver and the live phase starts after it. `truncate` empties the
 feature journal tables that the rebuilt history rewrites. `wait-live` returns once the job's committed Kafka position has
-reached those positions on every partition and its aggregation watermark has passed the end of the pinned history, which
-means the history is applied and the job is reading live input.
+reached those positions on every partition, its aggregation watermark has passed the end of the pinned history and a
+checkpoint has committed the journal since, which means the history is applied and the job is reading live input.
 """
 
 import argparse
@@ -78,21 +78,31 @@ def applied_through(watermarks: Sequence[int], history_end: int) -> bool:
     return bool(watermarks) and min(watermarks) >= history_end
 
 
-def aggregation_watermarks(rest: str) -> list[int]:
-    """The current input watermark of every aggregation subtask of the running feature job."""
+def flink(rest: str, path: str):
+    """One JSON response from the feature job's Flink REST endpoint."""
+    with urllib.request.urlopen(f"{rest.rstrip('/')}{path}", timeout=30) as response:
+        return json.load(response)
 
-    def get(path):
-        with urllib.request.urlopen(f"{rest.rstrip('/')}{path}", timeout=30) as response:
-            return json.load(response)
 
-    running = [job["jid"] for job in get("/jobs/overview")["jobs"] if job["state"] == "RUNNING"]
-    if not running:
-        return []
+def running_job(rest: str) -> str | None:
+    """The running feature job's id, if one is running."""
+    running = [job["jid"] for job in flink(rest, "/jobs/overview")["jobs"] if job["state"] == "RUNNING"]
+    return running[0] if running else None
+
+
+def aggregation_watermarks(rest: str, job: str) -> list[int]:
+    """The current input watermark of every aggregation subtask of the job."""
     marks = []
-    for vertex in get(f"/jobs/{running[0]}")["vertices"]:
+    for vertex in flink(rest, f"/jobs/{job}")["vertices"]:
         if "Aggregate" in vertex["name"]:
-            marks += [int(entry["value"]) for entry in get(f"/jobs/{running[0]}/vertices/{vertex['id']}/watermarks")]
+            marks += [int(entry["value"]) for entry in flink(rest, f"/jobs/{job}/vertices/{vertex['id']}/watermarks")]
     return marks
+
+
+def last_checkpoint(rest: str, job: str) -> int:
+    """Epoch milliseconds of the job's latest completed checkpoint, or 0; journal rows commit with checkpoints."""
+    completed = (flink(rest, f"/jobs/{job}/checkpoints").get("latest") or {}).get("completed") or {}
+    return int(completed.get("latest_ack_timestamp") or 0)
 
 
 def wait_live(
@@ -113,18 +123,21 @@ def wait_live(
     try:
         partitions = sorted(consumer.list_topics(topic, timeout=30).topics[topic].partitions)
         deadline = time.monotonic() + timeout_seconds
+        applied_at = None
         while True:
             committed = {
                 entry.partition: entry.offset
                 for entry in consumer.committed([TopicPartition(topic, p) for p in partitions], timeout=30)
                 if entry.offset >= 0
             }
-            if is_live(committed, start, partitions) and applied_through(aggregation_watermarks(rest), history_end):
-                return
+            job = running_job(rest)
+            if job and is_live(committed, start, partitions):
+                if applied_at is None and applied_through(aggregation_watermarks(rest, job), history_end):
+                    applied_at = int(time.time() * 1000)
+                if applied_at is not None and last_checkpoint(rest, job) > applied_at:
+                    return
             if time.monotonic() >= deadline:
-                raise TimeoutError(
-                    f"feature job {run_id} has not reached live input on {topic} within {timeout_seconds}s"
-                )
+                raise TimeoutError(f"feature job {run_id} has not applied its history and reached live input")
             time.sleep(poll_seconds)
     finally:
         consumer.close()

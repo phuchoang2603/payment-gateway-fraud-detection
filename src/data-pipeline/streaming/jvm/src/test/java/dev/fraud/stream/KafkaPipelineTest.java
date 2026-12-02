@@ -113,7 +113,12 @@ class KafkaPipelineTest {
               env.fromSource(
                   source,
                   Sources.clock(
-                      StreamJob.CATCH_UP, StreamJob.LIVE, StreamJob.IDLE, StreamJob.QUIET),
+                      StreamJob.CATCH_UP,
+                      StreamJob.LIVE,
+                      StreamJob.IDLE,
+                      StreamJob.QUIET,
+                      Math.floorDiv(BASE - 31 * Wire.DAY, 1000),
+                      StreamJob.STEP),
                   "events",
                   Types.POJO(Event.class)),
               BASE - 31 * Wire.DAY,
