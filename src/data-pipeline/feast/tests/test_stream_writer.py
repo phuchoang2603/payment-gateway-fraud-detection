@@ -6,7 +6,7 @@ import pytest
 from confluent_kafka import TopicPartition
 
 from fraud_feast import stream_writer
-from fraud_feast.contract import DEFINITION, SHA256
+from fraud_feast.contract import DEFINITION, SHA256, VIEW_FIELDS
 from fraud_feast.contracts.features.v3.features_pb2 import (
     COVERAGE_COMPLETE,
     COVERAGE_UNKNOWN,
@@ -88,6 +88,41 @@ def test_decode_keys_the_row_by_natural_key_at_the_anchor(view, scope, values):
     assert row["attempt_count_30d"] is None
 
 
+def seven_days(decided, rate):
+    """Customer values with complete 7d coverage, `decided` decisions and an optional decline rate."""
+    values = {
+        **CUSTOMER_VALUES,
+        **{
+            field: 1
+            for field in VIEW_FIELDS["customer"]
+            if field.endswith("_7d") and not field.startswith("decline_rate_")
+        },
+        "decided_count_7d": decided,
+        "declined_count_7d": 0,
+        "risk_declined_count_7d": 0,
+    }
+    if rate is not None:
+        values["decline_rate_7d"] = rate
+    return snapshot(ENTITY_VIEW_CUSTOMER, values, unknown=("30d",))
+
+
+def test_a_complete_window_without_decisions_has_no_decline_rate():
+    """The contract leaves the rate null when nothing was decided, even under complete coverage."""
+    _, row = stream_writer.decode(message(seven_days(0, None)))
+    assert row["decided_count_7d"] == 0
+    assert row["decline_rate_7d"] is None
+    _, row = stream_writer.decode(message(seven_days(2, 0.0)))
+    assert row["decline_rate_7d"] == 0.0
+
+
+def missing_decline_rate_with_decisions():
+    return seven_days(2, None)
+
+
+def decline_rate_without_decisions():
+    return seven_days(0, 0.0)
+
+
 def wrong_definition():
     update = snapshot(ENTITY_VIEW_CUSTOMER, CUSTOMER_VALUES)
     update.definition.sha256 = "0" * 64
@@ -135,6 +170,8 @@ def missing_anchor():
         missing_value_under_complete_coverage,
         negative_count,
         missing_anchor,
+        missing_decline_rate_with_decisions,
+        decline_rate_without_decisions,
     ],
 )
 def test_decode_rejects_snapshots_that_break_the_contract(build):
