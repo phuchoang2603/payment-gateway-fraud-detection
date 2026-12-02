@@ -12,12 +12,12 @@ from feast.type_map import feast_value_type_to_pa
 from fraud_feast.training import entity_rows
 from pyspark.sql import functions as F
 
-from risk_model.data import BUCKETS, CHUNK_DAYS, JOURNAL_TABLES, KEY, TABLE
+from risk_model.data import BUCKETS, CHUNK_DAYS, JOURNAL_TABLES, KEY, LABEL_TABLE, TABLE
 
 SERVICE = "payment_risk_v2"
 STAGE = "ml.payment_risk_v2_stage"
 SAMPLE_BUCKETS = 100
-LABEL_TABLES = ("gold.label_attempt", "silver.attempts", "silver.payment_events")
+LABEL_TABLES = (LABEL_TABLE, "silver.attempts", "silver.payment_events")
 PREFIX = "spark.sql.iceberg.snapshot-property."
 
 

@@ -4,9 +4,10 @@ import functools
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 
-from pyiceberg.expressions import And, GreaterThanOrEqual, LessThan
+import pyarrow.compute as pc
+from pyiceberg.expressions import And, EqualTo, GreaterThanOrEqual, LessThan
 
-from risk_model.data import JOURNAL_TABLES
+from risk_model.data import JOURNAL_TABLES, LABEL_SOURCE, LABEL_TABLE
 from risk_model.split import Window
 
 
@@ -99,6 +100,28 @@ def covered_end(catalog, span, not_after):
         not_after,
         lambda day: all(has_rows(table, day) for table in tables),
     )
+
+
+def labelled_end(catalog, not_after):
+    """Returns the day of the latest attempt with a training label available by the end of `not_after`.
+
+    The journal runs past the last attempt by the longest window, through expiry rows alone, so
+    windows planned from journal coverage need this bound to contain attempts. None when no label is.
+    """
+    end = datetime.combine(not_after + timedelta(days=1), time.min, UTC)
+    found = (
+        catalog.load_table(LABEL_TABLE)
+        .scan(
+            row_filter=And(
+                EqualTo("label_source", LABEL_SOURCE),
+                LessThan("label_available_at", end.isoformat()),
+            ),
+            selected_fields=("occurred_at",),
+        )
+        .to_arrow()
+    )
+    latest = pc.max(found["occurred_at"]).as_py()
+    return None if latest is None else latest.astimezone(UTC).date()
 
 
 def is_newer(cutoff, registered):
