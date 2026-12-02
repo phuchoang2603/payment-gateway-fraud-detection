@@ -200,10 +200,11 @@ def test_explicit_windows_skip_planning_and_always_run(monkeypatch, files):
         )
 
 
-def planned(monkeypatch, covered, registered, **options):
-    """Runs plan_windows for a run created on 2026-11-02 with a fake coverage and registry."""
+def planned(monkeypatch, covered, registered, labelled=date(2026, 11, 1), **options):
+    """Runs plan_windows for a run created on 2026-11-02 with fake labels, coverage and registry."""
     seen = []
     monkeypatch.setattr(steps, "catalog", lambda: "catalog")
+    monkeypatch.setattr(steps, "labelled_end", lambda *a: seen.append(a) or labelled)
     monkeypatch.setattr(steps, "covered_end", lambda *a: seen.append(a) or covered)
     monkeypatch.setattr(
         steps, "RegistryClient", lambda: SimpleNamespace(latest_cutoff=lambda: registered)
@@ -223,7 +224,7 @@ def planned(monkeypatch, covered, registered, **options):
 def test_a_run_with_newer_data_trains_on_the_latest_covered_windows(monkeypatch, files):
     """The windows end on the covered day, the run proceeds, and the decision is recorded."""
     result, seen = planned(monkeypatch, date(2026, 10, 20), "2026-10-20T00:00:00Z")
-    assert seen == [("catalog", 6, date(2026, 11, 1))]
+    assert seen == [("catalog", date(2026, 11, 1)), ("catalog", 6, date(2026, 11, 1))]
     assert result == {
         "train": "2026-10-15..2026-10-18",
         "validation": "2026-10-19..2026-10-19",
@@ -241,6 +242,21 @@ def test_a_run_without_newer_data_stops_unless_forced(monkeypatch, files):
     assert planned(monkeypatch, date(2026, 10, 20), stale)[0]["run"] is False
     assert planned(monkeypatch, date(2026, 10, 20), stale, force=True)[0]["run"] is True
     assert planned(monkeypatch, date(2026, 10, 20), None)[0]["run"] is True
+
+
+def test_coverage_is_searched_only_up_to_the_last_labelled_attempt(monkeypatch, files):
+    """Journal days after the last labelled attempt hold only expiry rows, so the windows end before them."""
+    result, seen = planned(monkeypatch, date(2026, 10, 20), None, labelled=date(2026, 10, 25))
+    assert seen[-1] == ("catalog", 6, date(2026, 10, 25))
+    assert result["test"] == "2026-10-20..2026-10-20"
+    assert files["s3://bucket/runs/r1/windows.json"]["labelled_end"] == "2026-10-25"
+
+
+def test_a_run_without_labels_stops_even_when_forced(monkeypatch, files):
+    """Without any available label there is nothing to train on, and coverage is not searched."""
+    result, seen = planned(monkeypatch, date(2026, 10, 20), None, labelled=None, force=True)
+    assert result["run"] is False
+    assert seen == [("catalog", date(2026, 11, 1))]
 
 
 def test_a_run_with_no_covered_span_stops_even_when_forced(monkeypatch, files):

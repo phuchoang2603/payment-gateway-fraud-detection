@@ -11,6 +11,8 @@ from pyiceberg.expressions import And, GreaterThanOrEqual, LessThan
 
 TABLE = "ml.payment_risk_v2_examples"
 JOURNAL_TABLES = (TABLES["customer"], TABLES["payment_method"])
+LABEL_TABLE = "gold.label_attempt"
+LABEL_SOURCE = "LABEL_SOURCE_SIMULATION_TRUTH"
 KEY = ("integration_id", "payment_id", "attempt_id")
 BUCKETS = 1000
 CHUNK_DAYS = 16

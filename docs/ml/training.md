@@ -20,7 +20,7 @@ Everything measured below ran on dev (RTX 5060 Ti of `dev-server1`) against trai
 | validation | 2026-10-01..2026-10-14 |
 | test | 2026-10-15..2026-10-28 |
 
-These are the windows for a first run on a full replay. A later run rolls them: contiguous test, validation and train windows of 14, 14 and 56 days ending on the start date minus one day, or on the latest earlier day for which every day of the three windows has rows in the stream tables (`risk_model.windows.rolling`, `latest_covered`), so a gap between replayed and live history is never spanned. Passing all four of `train`, `validation`, `test` and `cutoff` overrides the rule. `WindowSplitter` rejects overlapping, gapped or misordered windows, and rows outside every window.
+These are the windows for a first run on a full replay. A later run rolls them: contiguous test, validation and train windows of 14, 14 and 56 days ending on the start date minus one day or the day of the last labelled attempt, whichever is earlier, or on the latest earlier day for which every day of the three windows has rows in the stream tables (`risk_model.windows.rolling`, `labelled_end`, `latest_covered`). The label bound keeps the windows off the journal's last 30 days, which hold only window-expiry rows, and the coverage rule never spans a gap between replayed and live history. Passing all four of `train`, `validation`, `test` and `cutoff` overrides the rule. `WindowSplitter` rejects overlapping, gapped or misordered windows, and rows outside every window.
 
 ## Notebook
 

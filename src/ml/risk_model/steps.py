@@ -21,7 +21,7 @@ from risk_model.objects import read_text, write_text
 from risk_model.registry import RegistryClient
 from risk_model.split import WindowSplitter
 from risk_model.train import HYPERPARAMETERS
-from risk_model.windows import covered_end, is_newer, reference_day, rolling
+from risk_model.windows import covered_end, is_newer, labelled_end, reference_day, rolling
 
 
 def directory(run_id):
@@ -55,8 +55,8 @@ def plan_windows(
     """Chooses the windows and cutoff of a run, and whether it has new data to train on.
 
     All four `fixed_*` values override the rule. Otherwise the windows end on the latest day, at or
-    before the creation time minus `lag_days`, whose whole span the feature journal covers. The run
-    proceeds unless that cutoff is not newer than the newest registered model's, or `force` is set.
+    before both the creation time minus `lag_days` and the last labelled attempt, whose whole span
+    the feature journal covers. The run proceeds unless that cutoff is not newer than the newest registered model's, or `force` is set.
     """
     if fixed_train and fixed_validation and fixed_test and fixed_cutoff:
         WindowSplitter(fixed_train, fixed_validation, fixed_test)
@@ -69,7 +69,9 @@ def plan_windows(
         }
     reference = reference_day(create_time)
     span = train_days + validation_days + test_days
-    covered = covered_end(catalog(), span, reference - timedelta(days=lag_days))
+    lake = catalog()
+    labelled = labelled_end(lake, reference - timedelta(days=lag_days))
+    covered = None if labelled is None else covered_end(lake, span, labelled)
     plan = rolling(
         covered or reference - timedelta(days=lag_days), train_days, validation_days, test_days
     )
@@ -85,6 +87,7 @@ def plan_windows(
         f"{directory(run_id)}/windows.json",
         {
             "reference": str(reference),
+            "labelled_end": None if labelled is None else str(labelled),
             "covered_end": None if covered is None else str(covered),
             "registered_cutoff": registered,
             **chosen,

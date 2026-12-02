@@ -1,6 +1,6 @@
 """Tests for rolling windows, timestamps, the skip guard and data coverage."""
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pyarrow as pa
@@ -16,6 +16,7 @@ from risk_model.windows import (
     has_rows,
     instant,
     is_newer,
+    labelled_end,
     latest_covered,
     partition_days,
     reference_day,
@@ -267,3 +268,30 @@ def test_the_covered_end_needs_every_journal_table_to_have_rows_on_every_day_of_
         load_table=lambda name: Rows(days) if name == customer_name else Rows([])
     )
     assert covered_end(catalog, 1, date(2026, 11, 1)) is None
+
+
+def test_the_labelled_end_is_the_day_of_the_latest_label_available_by_the_cap():
+    """Only simulation-truth labels available before the midnight after the cap count."""
+    scans = []
+    found = pa.array(
+        [datetime(2026, 10, 27, 9, tzinfo=UTC), datetime(2026, 10, 28, 23, 59, tzinfo=UTC)],
+        pa.timestamp("us", tz="UTC"),
+    )
+
+    def scan(**options):
+        scans.append(options)
+        return SimpleNamespace(to_arrow=lambda: pa.table({"occurred_at": found}))
+
+    catalog = SimpleNamespace(load_table=lambda name: SimpleNamespace(scan=scan, name=name))
+    assert labelled_end(catalog, date(2026, 12, 1)) == date(2026, 10, 28)
+    (options,) = scans
+    bounds = repr(options["row_filter"])
+    assert "LABEL_SOURCE_SIMULATION_TRUTH" in bounds and "2026-12-02T00:00:00+00:00" in bounds
+    assert options["selected_fields"] == ("occurred_at",)
+
+
+def test_without_available_labels_there_is_no_labelled_end():
+    """An empty scan has no labelled end."""
+    empty = pa.table({"occurred_at": pa.array([], pa.timestamp("us", tz="UTC"))})
+    table = SimpleNamespace(scan=lambda **_: SimpleNamespace(to_arrow=lambda: empty))
+    assert labelled_end(SimpleNamespace(load_table=lambda _: table), date(2026, 12, 1)) is None
