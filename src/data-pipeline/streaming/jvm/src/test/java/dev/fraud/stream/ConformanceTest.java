@@ -63,7 +63,13 @@ class ConformanceTest {
     DataStream<Event> input =
         env.fromData(Types.POJO(Event.class), events.toArray(Event[]::new))
             .assignTimestampsAndWatermarks(
-                Sources.clock(StreamJob.CATCH_UP, StreamJob.LIVE, StreamJob.IDLE, StreamJob.QUIET));
+                Sources.clock(
+                    StreamJob.CATCH_UP,
+                    StreamJob.LIVE,
+                    StreamJob.IDLE,
+                    StreamJob.QUIET,
+                    Math.floorDiv(historyStart, 1000),
+                    StreamJob.STEP));
     var branches = StreamJob.pipeline(input, historyStart, 1000);
     List<Collected> collected =
         branches
