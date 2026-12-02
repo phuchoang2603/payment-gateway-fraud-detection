@@ -77,13 +77,19 @@ def check_coverage(spark, start, end):
 
 
 def day_rows(store, rows, day):
-    """Returns one day of entity rows joined with the feature service's values, as an Arrow table."""
+    """Returns one day of entity rows joined with the feature service's values, as an Arrow table.
+
+    Returns None for a day without entity rows, which Feast cannot join.
+    """
     start = datetime.combine(day, time.min, UTC)
+    entities = rows.where(
+        (F.col("started_at") >= F.lit(start))
+        & (F.col("started_at") < F.lit(start + timedelta(days=1)))
+    )
+    if entities.isEmpty():
+        return None
     job = store.get_historical_features(
-        entity_df=rows.where(
-            (F.col("started_at") >= F.lit(start))
-            & (F.col("started_at") < F.lit(start + timedelta(days=1)))
-        ),
+        entity_df=entities,
         features=store.get_feature_service(SERVICE),
         full_feature_names=True,
     )
@@ -196,11 +202,12 @@ def stage(spark, store, first, last, cutoff, sample_buckets=SAMPLE_BUCKETS):
         store.config.offline_store.staging_location = staging
         for number in range((last - first).days):
             table = day_rows(store, rows, first + timedelta(days=number))
-            if table.num_rows:
-                spark.createDataFrame(table.select(schema.names).cast(schema)).writeTo(
-                    f"lake.{STAGE}"
-                ).append()
-                staged += table.num_rows
+            if table is None:
+                continue
+            spark.createDataFrame(table.select(schema.names).cast(schema)).writeTo(
+                f"lake.{STAGE}"
+            ).append()
+            staged += table.num_rows
             del table
     return staged
 

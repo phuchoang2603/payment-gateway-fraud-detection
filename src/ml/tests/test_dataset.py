@@ -217,6 +217,30 @@ def test_retry_after_a_partial_stage_replaces_the_whole_chunk(prepared, monkeypa
     dataset.drop_stage(spark)
 
 
+def test_a_day_without_attempts_is_skipped(prepared, monkeypatch):
+    """A chunk with a day that has no entity rows stages every other day."""
+    spark, store = prepared
+    gap = FIRST + timedelta(days=1)
+
+    def without_gap(session, *_):
+        rows = entities(session)
+        return rows.where((rows.started_at < gap) | (rows.started_at >= gap + timedelta(days=1)))
+
+    monkeypatch.setattr(dataset, "entity_rows", without_gap)
+    dataset.prepare(spark, store, FIRST.date(), LAST)
+    staged = dataset.stage(spark, store, FIRST.date(), LAST, CUTOFF, sample_buckets=1000)
+    days = {
+        day
+        for (day,) in spark.table(f"lake.{dataset.STAGE}")
+        .selectExpr("to_date(started_at)")
+        .distinct()
+        .collect()
+    }
+    dataset.drop_stage(spark)
+    assert staged == without_gap(spark).count()
+    assert gap.date() not in days and len(days) == 3
+
+
 def test_a_finished_build_drops_its_staging_table(prepared):
     """The staging table is gone once the rows are merged, and dropping it again is harmless."""
     spark, store = prepared
