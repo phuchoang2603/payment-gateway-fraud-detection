@@ -1,5 +1,5 @@
 DEFINITION = "fraud-snapshot-v3"
-SHA256 = "a4a1fa2fbc820b0d24c5ec36cdab3b783aac4a530d3d4bf512856487cd7a115c"
+SHA256 = "781b58b4f7ea4f2e1d1dabb95c9717ac62d56c5352caec1e4a5934e2e0af7d2d"
 VIEW_FIELDS = {
     "customer": (
         "attempt_count_5m",

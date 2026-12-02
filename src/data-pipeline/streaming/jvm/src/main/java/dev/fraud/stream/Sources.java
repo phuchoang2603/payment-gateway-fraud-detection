@@ -228,36 +228,42 @@ public final class Sources {
     return history == null ? live : HybridSource.builder(history).addSource(live).build();
   }
 
-  public static WatermarkStrategy<Event> clock(long catchUp, long live, long idle) {
-    return WatermarkStrategy.<Event>forGenerator(context -> new Clock(catchUp, live, idle))
+  public static WatermarkStrategy<Event> clock(long catchUp, long live, long idle, long quiet) {
+    return WatermarkStrategy.<Event>forGenerator(
+            context -> new Clock(catchUp, live, idle, quiet, System::currentTimeMillis))
         .withTimestampAssigner((event, previous) -> Math.floorDiv(event.availableAt, 1000));
   }
 
   static final class Clock implements WatermarkGenerator<Event> {
-    private final long catchUp, live, idle;
+    private final long catchUp, live, idle, quiet;
+    private final java.util.function.LongSupplier wall;
     private long latest = Long.MIN_VALUE, seenAt;
 
-    Clock(long catchUp, long live, long idle) {
+    Clock(long catchUp, long live, long idle, long quiet, java.util.function.LongSupplier wall) {
       this.catchUp = catchUp;
       this.live = live;
       this.idle = idle;
+      this.quiet = quiet;
+      this.wall = wall;
+      seenAt = wall.getAsLong();
     }
 
     @Override
     public void onEvent(Event event, long timestamp, WatermarkOutput output) {
       if (event.reject != null) return;
       latest = Math.max(latest, timestamp);
-      seenAt = System.currentTimeMillis();
+      seenAt = wall.getAsLong();
     }
 
     @Override
     public void onPeriodicEmit(WatermarkOutput output) {
-      if (latest == Long.MIN_VALUE) return;
-      long now = System.currentTimeMillis();
-      boolean caughtUp = latest >= now - catchUp;
-      long watermark = latest - (caughtUp ? live : catchUp);
-      if (caughtUp && now - seenAt >= idle) watermark = Math.max(watermark, now - idle - live);
-      output.emitWatermark(new Watermark(watermark));
+      long now = wall.getAsLong();
+      boolean caughtUp = latest != Long.MIN_VALUE && latest >= now - catchUp;
+      long watermark =
+          latest == Long.MIN_VALUE ? Long.MIN_VALUE : latest - (caughtUp ? live : catchUp);
+      if (now - seenAt >= (caughtUp ? idle : quiet))
+        watermark = Math.max(watermark, now - idle - live);
+      if (watermark != Long.MIN_VALUE) output.emitWatermark(new Watermark(watermark));
     }
   }
 }
