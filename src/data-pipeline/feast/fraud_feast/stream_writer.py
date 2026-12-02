@@ -116,6 +116,7 @@ def main():
             "auto.offset.reset": "earliest",
             "isolation.level": "read_committed",
             "allow.auto.create.topics": False,
+            "queued.max.messages.kbytes": 8192,
         }
     )
     stopped = threading.Event()
