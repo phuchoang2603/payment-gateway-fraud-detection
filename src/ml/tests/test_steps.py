@@ -576,7 +576,11 @@ def test_the_gate_runs_the_gpu_job_and_reads_back_its_report(monkeypatch, files)
     """gate starts one TrainJob for the run and returns the verdict, report path, summary and chart."""
     started, _ = launched(monkeypatch, files)
     result = steps.gate(
-        snapshot="7", model_uri="s3://bucket/runs/r1/model/", run_id="abcdef123456", **WINDOWS
+        snapshot="7",
+        model_uri="s3://bucket/runs/r1/model/",
+        run_id="abcdef123456",
+        margin=0.005,
+        **WINDOWS,
     )
     ((name, labels, image, command, args, timeout),) = started
     assert name == "payment-risk-gate-abcdef12" and image == "ml:1" and timeout == 3600
@@ -601,7 +605,11 @@ def test_the_gate_hands_the_production_version_and_its_directory_to_the_job(monk
     """With a production version the job is told its name and where its model.json lives."""
     started, _ = launched(monkeypatch, files, production="v2")
     steps.gate(
-        snapshot="7", model_uri="s3://bucket/runs/r1/model", run_id="abcdef123456", **WINDOWS
+        snapshot="7",
+        model_uri="s3://bucket/runs/r1/model",
+        run_id="abcdef123456",
+        margin=0.005,
+        **WINDOWS,
     )
     ((*_, args, _timeout),) = started
     assert args[args.index("--production") + 1] == "v2"

@@ -67,7 +67,7 @@ def test_the_parser_has_a_command_per_job_with_typed_options():
     assert trial.max_depth == 5 and isinstance(trial.max_depth, int)
     assert trial.eta == 0.1 and getattr(trial, "lambda") == 1.5
     gate = worker.parser().parse_args(
-        ["gate", *WINDOWS, "--model-dir", "s3://b/m", "--run-dir", "s3://b/r"]
+        ["gate", *WINDOWS, "--model-dir", "s3://b/m", "--run-dir", "s3://b/r", "--margin", "0.005"]
     )
     assert gate.function is worker.gate and gate.margin == 0.005
     assert gate.production == "" and gate.production_uri == ""
@@ -240,7 +240,16 @@ def test_the_gate_writes_its_report_and_chart_for_the_model_and_the_baseline(mon
     """Without a production version the gate compares two models and records production as None."""
     _, written = gate_fixtures(monkeypatch)
     worker.main(
-        ["gate", *WINDOWS, "--model-dir", "s3://b/runs/r/model/", "--run-dir", "s3://b/runs/r/"]
+        [
+            "gate",
+            *WINDOWS,
+            "--model-dir",
+            "s3://b/runs/r/model/",
+            "--run-dir",
+            "s3://b/runs/r/",
+            "--margin",
+            "0.005",
+        ]
     )
     report = written["json"]["s3://b/runs/r/gate.json"]
     assert set(report["metrics"]) == {"model", "baseline"} and report["production"] is None
@@ -252,7 +261,16 @@ def test_the_gate_adds_production_when_a_version_is_live(monkeypatch, cpu):
     """A production URI adds its model.json to the comparison under the production name."""
     _, written = gate_fixtures(monkeypatch)
     worker.main(
-        ["gate", *WINDOWS, "--model-dir", "s3://b/runs/r/model", "--run-dir", "s3://b/runs/r"]
+        [
+            "gate",
+            *WINDOWS,
+            "--model-dir",
+            "s3://b/runs/r/model",
+            "--run-dir",
+            "s3://b/runs/r",
+            "--margin",
+            "0.005",
+        ]
         + ["--production", "v1", "--production-uri", "s3://b/runs/old/model/"]
     )
     report = written["json"]["s3://b/runs/r/gate.json"]
@@ -267,7 +285,16 @@ def test_the_gate_refuses_a_model_whose_feature_order_differs_from_the_training_
     gate_fixtures(monkeypatch, order=["b", "a"])
     with pytest.raises(ValueError, match="model's feature order"):
         worker.main(
-            ["gate", *WINDOWS, "--model-dir", "s3://b/runs/r/model", "--run-dir", "s3://b/runs/r"]
+            [
+                "gate",
+                *WINDOWS,
+                "--model-dir",
+                "s3://b/runs/r/model",
+                "--run-dir",
+                "s3://b/runs/r",
+                "--margin",
+                "0.005",
+            ]
         )
 
 
