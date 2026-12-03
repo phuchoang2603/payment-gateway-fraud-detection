@@ -62,8 +62,7 @@ def client(monkeypatch):
         assert fs is registry
         return [ROWS.get(chunk_id) for chunk_id in ids]
 
-    def search(fs, vector, top_k):
-        assert fs is registry
+    def search(vector, top_k):
         assert vector == [1.0]
         assert isinstance(top_k, int) and top_k > 0
         return [("checkout-api#public-routes", 0.2), ("decline-codes#high-amount", 0.1)][:top_k]

@@ -101,7 +101,7 @@ class Knowledge:
         feature_store = await self.store()
         vector = await self.embedder.query(self.client, request.query)
         depth = request.top_k * 3 if request.audience else request.top_k
-        candidates = await asyncio.to_thread(store.search, feature_store, vector, depth)
+        candidates = await asyncio.to_thread(store.search, vector, depth)
         rows = await asyncio.to_thread(store.read, feature_store, [chunk_id for chunk_id, _ in candidates])
         hits = [
             SearchHit(distance=distance, chunk=Chunk(**row))
