@@ -40,11 +40,11 @@ def flags(**values):
 def plan_windows(
     *,
     run_id,
+    train_days: int,
+    validation_days: int,
+    test_days: int,
+    lag_days: int,
     create_time="",
-    train_days: int = 56,
-    validation_days: int = 14,
-    test_days: int = 14,
-    lag_days: int = 1,
     force: bool = False,
     fixed_train="",
     fixed_validation="",
@@ -174,6 +174,18 @@ def split_windows(*, snapshot, train, validation, test, run_id):
     return {"report": uri}
 
 
+def worker_job(run_id, name, args, timeout):
+    """Runs one worker command in a GPU TrainJob of the run and waits for it to finish."""
+    kube.train_job(
+        name,
+        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
+        os.environ["ML_IMAGE"],
+        ["python", "-m", "risk_model.worker"],
+        args,
+        timeout,
+    )
+
+
 def tune_params(
     *,
     snapshot,
@@ -279,14 +291,7 @@ def fit_on_gpu(
             run_dir=root,
         ),
     ]
-    kube.train_job(
-        f"payment-risk-fit-{run_id[:8]}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
-        arguments,
-        timeout_seconds,
-    )
+    worker_job(run_id, f"payment-risk-fit-{run_id[:8]}", arguments, timeout_seconds)
     return {"model_uri": f"{root}/model", "fit": f"{root}/fit.json"}
 
 
@@ -323,14 +328,7 @@ def gate(
             margin=margin,
         ),
     ]
-    kube.train_job(
-        f"payment-risk-gate-{run_id[:8]}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
-        arguments,
-        timeout_seconds,
-    )
+    worker_job(run_id, f"payment-risk-gate-{run_id[:8]}", arguments, timeout_seconds)
     report = read_json(f"{root}/gate.json")
     return {
         "passed": report["passed"],
@@ -349,11 +347,9 @@ def experiments(*, run_id, spec, timeout_seconds: int = 3600):
     token = uuid.uuid4().hex[:8]
     root = f"{directory(run_id)}/experiments-{token}"
     write_text(f"{root}/spec.json", spec, "application/json")
-    kube.train_job(
+    worker_job(
+        run_id,
         f"payment-risk-experiments-{token}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
         ["experiments", *flags(spec=f"{root}/spec.json", run_dir=root)],
         timeout_seconds,
     )
@@ -448,14 +444,11 @@ def promote_challenger(*, run_id, steps_percent: str = "", timeout: int = 3600):
     challenger, champion = registry.challenger(), registry.production()
     if challenger is None or champion is None or challenger == champion:
         raise ValueError("there is no challenger running beside a different champion")
-    cap = int(os.environ.get("EXPERIMENT_MAX_PERCENT", "20"))
-    plan = [
-        int(part)
-        for part in (steps_percent or os.environ.get("EXPERIMENT_STEPS", "5,20")).split(",")
-    ]
+    cap = int(os.environ["EXPERIMENT_MAX_PERCENT"])
+    plan = [int(part) for part in (steps_percent or os.environ["EXPERIMENT_STEPS"]).split(",")]
     if plan != sorted(set(plan)) or plan[0] <= 0 or plan[-1] > cap:
         raise ValueError(f"the steps must rise from above 0 to at most {cap} percent")
-    window = os.environ.get("EXPERIMENT_WINDOW", "10m")
+    window = os.environ["EXPERIMENT_WINDOW"]
     predictor = json.loads(os.environ.get("SERVING_PREDICTOR", "{}"))
 
     def remove():
