@@ -36,9 +36,6 @@ sparkEventLogDir: s3a://platform-dev/runs/payment-gateway/spark-events/
 features:
   enabled: true
   driverMemory: 2g
-  writerResources:
-    requests: {cpu: 50m}
-    limits: {memory: 112Mi}
   resources:
     requests: {cpu: 50m}
     limits: {memory: 256Mi}
