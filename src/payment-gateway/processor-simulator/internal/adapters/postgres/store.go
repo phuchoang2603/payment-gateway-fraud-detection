@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 
 	"github.com/phuchoang2603/payment-gateway-fraud-detection/processor-simulator/db"
 	"github.com/phuchoang2603/payment-gateway-fraud-detection/processor-simulator/internal/adapters/postgres/sqlcgen"
@@ -111,7 +112,11 @@ func Migrate(ctx context.Context, databaseURL string) error {
 	}
 	conn := stdlib.OpenDB(*config)
 	defer closeQuietly(conn)
-	provider, err := goose.NewProvider(goose.DialectPostgres, conn, db.Migrations())
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		return fmt.Errorf("create migration locker: %w", err)
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, conn, db.Migrations(), goose.WithSessionLocker(locker))
 	if err != nil {
 		return fmt.Errorf("create migration provider: %w", err)
 	}

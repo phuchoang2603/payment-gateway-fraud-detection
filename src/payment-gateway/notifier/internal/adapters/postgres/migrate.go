@@ -8,14 +8,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 )
 
-func newProvider(sqlDB *sql.DB) (*goose.Provider, error) {
+func newProvider(sqlDB *sql.DB, opts ...goose.ProviderOption) (*goose.Provider, error) {
 	migrations, err := fsSub()
 	if err != nil {
 		return nil, err
 	}
-	return goose.NewProvider(goose.DialectPostgres, sqlDB, migrations)
+	return goose.NewProvider(goose.DialectPostgres, sqlDB, migrations, opts...)
 }
 
 func Migrate(ctx context.Context, url string) error {
@@ -25,7 +26,11 @@ func Migrate(ctx context.Context, url string) error {
 	}
 	sqlDB := stdlib.OpenDB(*config.ConnConfig)
 	defer func() { _ = sqlDB.Close() }()
-	provider, err := newProvider(sqlDB)
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		return fmt.Errorf("create migration locker: %w", err)
+	}
+	provider, err := newProvider(sqlDB, goose.WithSessionLocker(locker))
 	if err != nil {
 		return err
 	}
