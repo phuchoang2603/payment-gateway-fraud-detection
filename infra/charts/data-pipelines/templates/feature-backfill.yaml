@@ -165,6 +165,12 @@ spec:
                 - '{{ "{{inputs.parameters.offsets}}" }}'
                 - --run-id
                 - '{{ "{{workflow.name}}" }}'
+                - --journal-topic
+                - {{ .Values.features.updateTopic | quote }}
+                - --reject-topic
+                - {{ .Values.features.rejectTopic | quote }}
+                - --source-topic
+                - {{ .Values.features.streaming.sourceTopic | quote }}
         successCondition: status.lifecycleState == STABLE,status.jobStatus.state == RUNNING
         failureCondition: status.lifecycleState == FAILED
     - name: wait-live

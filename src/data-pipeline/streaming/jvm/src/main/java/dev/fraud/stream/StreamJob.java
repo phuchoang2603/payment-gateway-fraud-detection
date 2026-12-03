@@ -21,8 +21,6 @@ import org.apache.iceberg.flink.sink.FlinkSink;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
 public final class StreamJob {
-  public static final String JOURNAL = "fraud.feature-updates.v3",
-      REJECT_TOPIC = "fraud.feature-rejects.v3";
   public static final OutputTag<Reject> REJECTS =
       new OutputTag<>("rejects", Types.POJO(Reject.class));
   public static final OutputTag<Notice> NOTICES =
@@ -77,27 +75,33 @@ public final class StreamJob {
   }
 
   public static class JournalRecords implements KafkaRecordSerializationSchema<Snapshot> {
-    private final String run;
+    private final String run, topic;
 
-    public JournalRecords(String run) {
+    public JournalRecords(String run, String topic) {
       this.run = run;
+      this.topic = topic;
     }
 
     @Override
     public ProducerRecord<byte[], byte[]> serialize(
         Snapshot snapshot, KafkaSinkContext context, Long timestamp) {
       return new ProducerRecord<>(
-          JOURNAL, Wire.key(snapshot), Wire.deterministic(Wire.update(snapshot, run)));
+          topic, Wire.key(snapshot), Wire.deterministic(Wire.update(snapshot, run)));
     }
   }
 
   public static class RejectRecords implements KafkaRecordSerializationSchema<Reject> {
+    private final String topic;
+
+    public RejectRecords(String topic) {
+      this.topic = topic;
+    }
+
     @Override
     public ProducerRecord<byte[], byte[]> serialize(
         Reject reject, KafkaSinkContext context, Long timestamp) {
       Output output = Wire.reject(reject);
-      ProducerRecord<byte[], byte[]> record =
-          new ProducerRecord<>(REJECT_TOPIC, output.key, output.value);
+      ProducerRecord<byte[], byte[]> record = new ProducerRecord<>(topic, output.key, output.value);
       for (int i = 0; i < output.headerNames.length; i++)
         record.headers().add(output.headerNames[i], output.headerValues[i]);
       return record;
@@ -120,6 +124,9 @@ public final class StreamJob {
     ParameterTool params = ParameterTool.fromArgs(args);
     Map<String, String> env = System.getenv();
     String run = params.getRequired("run-id"), brokers = required(env, "KAFKA_BROKERS");
+    String source = params.getRequired("source-topic");
+    String journal = params.getRequired("journal-topic");
+    String rejectTopic = params.getRequired("reject-topic");
     long historyStart = day(params.getRequired("history-start"));
     String snapshot = params.get("history-snapshot", "");
     Map<Integer, Long> offsets = new HashMap<>();
@@ -145,7 +152,8 @@ public final class StreamJob {
     DataStream<Event> events =
         execution
             .fromSource(
-                Sources.source(history, Sources.live(brokers, "fraud-features-" + run, offsets)),
+                Sources.source(
+                    history, Sources.live(brokers, source, "fraud-features-" + run, offsets)),
                 Sources.clock(CATCH_UP, LIVE, IDLE, QUIET, Math.floorDiv(historyStart, 1000), STEP),
                 "Payment events",
                 Types.POJO(Event.class))
@@ -157,7 +165,7 @@ public final class StreamJob {
             Integer.parseInt(env.getOrDefault("MAX_ENTITY_ENTRIES", "50000")));
     branches
         .snapshots()
-        .sinkTo(sink(brokers, "fraud-features-" + run + "-", new JournalRecords(run)))
+        .sinkTo(sink(brokers, "fraud-features-" + run + "-", new JournalRecords(run, journal)))
         .uid("kafka-journal")
         .name("Kafka feature journal");
     for (String view : Journal.TABLES.keySet())
@@ -172,7 +180,7 @@ public final class StreamJob {
           .append();
     branches
         .rejects()
-        .sinkTo(sink(brokers, "fraud-rejects-" + run + "-", new RejectRecords()))
+        .sinkTo(sink(brokers, "fraud-rejects-" + run + "-", new RejectRecords(rejectTopic)))
         .uid("feature-rejects")
         .name("Feature rejects");
     execution.execute("fraud-features-" + run);

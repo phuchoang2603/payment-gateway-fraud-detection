@@ -123,6 +123,12 @@ spec:
       - {{ .kafkaStartOffsets | quote }}
       - --run-id
       - {{ .runId | quote }}
+      - --journal-topic
+      - {{ $.Values.features.updateTopic | quote }}
+      - --reject-topic
+      - {{ $.Values.features.rejectTopic | quote }}
+      - --source-topic
+      - {{ $.Values.features.streaming.sourceTopic | quote }}
     {{- end }}
     parallelism: 1
     upgradeMode: last-state

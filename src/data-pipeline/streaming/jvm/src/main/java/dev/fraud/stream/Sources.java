@@ -29,8 +29,6 @@ import org.apache.kafka.common.TopicPartition;
 import payments.v1.Events;
 
 public final class Sources {
-  public static final String TOPIC = "payments.events.v1";
-
   private Sources() {}
 
   public static class KafkaEvents implements KafkaRecordDeserializationSchema<Event> {
@@ -203,7 +201,8 @@ public final class Sources {
         .build();
   }
 
-  public static KafkaSource<Event> live(String brokers, String group, Map<Integer, Long> offsets) {
+  public static KafkaSource<Event> live(
+      String brokers, String topic, String group, Map<Integer, Long> offsets) {
     var start =
         offsets.isEmpty()
             ? OffsetsInitializer.earliest()
@@ -211,12 +210,12 @@ public final class Sources {
                 offsets.entrySet().stream()
                     .collect(
                         java.util.stream.Collectors.toMap(
-                            entry -> new TopicPartition(TOPIC, entry.getKey()),
+                            entry -> new TopicPartition(topic, entry.getKey()),
                             Map.Entry::getValue)));
     return KafkaSource.<Event>builder()
         .setBootstrapServers(brokers)
         .setGroupId(group)
-        .setTopics(TOPIC)
+        .setTopics(topic)
         .setDeserializer(new KafkaEvents())
         .setStartingOffsets(start)
         .setProperty("isolation.level", "read_committed")

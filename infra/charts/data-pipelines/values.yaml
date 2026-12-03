@@ -252,6 +252,7 @@ features:
   reportRoot: s3://platform-dev/runs/payment-gateway/feast
   schedule: 47 6 * * *
   updateTopic: fraud.feature-updates.v3
+  rejectTopic: fraud.feature-rejects.v3
   history:
     start: ""
     snapshot: ""
