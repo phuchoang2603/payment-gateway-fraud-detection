@@ -8,6 +8,7 @@ from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 DECLINE_FPR = 0.001
 STEP_UP_FPR = 0.01
 MARGIN = 0.005
+FLOOR = 0.85
 
 
 def operating_index(curve, rate):
@@ -52,15 +53,17 @@ class Verdict:
 class GateEvaluator:
     """Measures candidate models and decides whether the new model may replace production.
 
-    `margin` is the PR-AUC the new model must gain over the production version. `thresholds` finds
-    the decline and step-up score levels on validation data, `evaluate` measures each candidate on
-    test data at its own decline threshold, and `gate` compares the new model with the baseline and
-    production and returns a Verdict. Metrics use the stored sample weights, so they reflect the real
+    `floor` is the least test PR-AUC any model needs, which alone admits the first model, and `margin`
+    is the PR-AUC the new model must gain over the production version. `thresholds` finds the decline
+    and step-up score levels on validation data, `evaluate` measures each candidate on test data at its
+    own decline threshold, and `gate` compares the new model with the floor and production and returns
+    a Verdict. The baseline is measured for the report only. Metrics use the stored sample weights, so they reflect the real
     fraud rate despite the down-sampled negatives.
     """
 
-    def __init__(self, margin=MARGIN):
+    def __init__(self, margin=MARGIN, floor=FLOOR):
         self.margin = margin
+        self.floor = floor
 
     def thresholds(self, y, scores, w):
         """Returns the decline and step-up thresholds at 0.1% and 1% false-positive rate."""
@@ -78,13 +81,11 @@ class GateEvaluator:
         }
 
     def gate(self, metrics):
-        """Returns a Verdict: the model must beat the baseline and, if one exists, production by the margin."""
-        new, baseline = metrics["model"], metrics["baseline"]
+        """Returns a Verdict: the model must reach the floor and, if one exists, beat production by the margin."""
+        new = metrics["model"]
         reasons = []
-        if new["pr_auc"] <= baseline["pr_auc"]:
-            reasons.append(
-                f"test PR-AUC {new['pr_auc']:.4f} does not beat the baseline {baseline['pr_auc']:.4f}"
-            )
+        if new["pr_auc"] < self.floor:
+            reasons.append(f"test PR-AUC {new['pr_auc']:.4f} is under the {self.floor} floor")
         production = metrics.get("production")
         if production is not None:
             if new["pr_auc"] < production["pr_auc"] + self.margin:

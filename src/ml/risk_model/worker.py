@@ -127,6 +127,7 @@ def gate_report(models, tuning, holdout, margin):
         "metrics": metrics,
         "thresholds": thresholds["model"],
         "margin": margin,
+        "floor": evaluator.floor,
         "rows": {"validation": len(tuning.y), "test": len(holdout.y)},
     }
     return report, curves

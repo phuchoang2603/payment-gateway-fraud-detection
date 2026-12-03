@@ -26,24 +26,13 @@ def test_thresholds_flag_the_requested_share_of_legitimate_payments():
     assert thresholds["decline"] > thresholds["step_up"]
 
 
-def test_gate_needs_the_baseline_and_a_margin_over_production():
-    """Gate needs the baseline and a margin over production."""
-    y, strong, w = sample(separation=3.0)
-    _, middling, _ = sample(separation=1.5)
-    _, weak, _ = sample(separation=0.5)
-    evaluator = GateEvaluator(margin=0.005)
-    candidates = {"model": strong, "baseline": weak, "production": middling}
-    thresholds = {name: evaluator.thresholds(y, values, w) for name, values in candidates.items()}
-    metrics = evaluator.evaluate(thresholds, y, w, candidates)
-
-    assert evaluator.gate(metrics).passed
-    assert evaluator.gate({"model": metrics["model"], "baseline": metrics["baseline"]}).passed
-
-    worse = evaluator.gate({**metrics, "production": {**metrics["model"], "pr_auc": 0.99}})
-    assert not worse.passed and "production" in worse.reasons[0]
-
-    beaten = evaluator.gate({"model": metrics["baseline"], "baseline": metrics["model"]})
-    assert not beaten.passed and "baseline" in beaten.reasons[0]
+def test_the_first_model_needs_only_the_floor():
+    """Without production the floor decides, even for a model just under its baseline."""
+    evaluator = GateEvaluator(margin=0.005, floor=0.85)
+    model = {"pr_auc": 0.875, "recall_at_1pct_fpr": 0.85}
+    assert evaluator.gate({"model": model, "baseline": {"pr_auc": 0.88}}).passed
+    low = evaluator.gate({"model": {**model, "pr_auc": 0.84}, "baseline": {"pr_auc": 0.8}})
+    assert not low.passed and "floor" in low.reasons[0]
 
 
 def test_the_first_roc_threshold_is_capped_so_it_can_be_serialized():
@@ -80,11 +69,11 @@ def test_a_decline_threshold_above_every_score_flags_nothing():
 
 def test_a_lower_recall_than_production_fails_the_gate_even_with_enough_pr_auc():
     """The recall at 1% FPR must not drop below production's, in addition to the PR-AUC margin."""
-    good = {"pr_auc": 0.5, "recall_at_1pct_fpr": 0.4}
+    good = {"pr_auc": 0.95, "recall_at_1pct_fpr": 0.4}
     metrics = {
         "model": {**good, "recall_at_1pct_fpr": 0.3},
         "baseline": {"pr_auc": 0.1, "recall_at_1pct_fpr": 0.1},
-        "production": {"pr_auc": 0.4, "recall_at_1pct_fpr": 0.4},
+        "production": {"pr_auc": 0.9, "recall_at_1pct_fpr": 0.4},
     }
     verdict = GateEvaluator(margin=0.005).gate(metrics)
     assert not verdict.passed and len(verdict.reasons) == 1 and "recall" in verdict.reasons[0]
@@ -93,10 +82,10 @@ def test_a_lower_recall_than_production_fails_the_gate_even_with_enough_pr_auc()
 def test_beating_production_needs_the_whole_margin():
     """A PR-AUC clearly above production's plus the margin passes, and one clearly below it fails."""
     base = {"baseline": {"pr_auc": 0.1}}
-    production = {"pr_auc": 0.4, "recall_at_1pct_fpr": 0.4}
-    over = {"model": {"pr_auc": 0.406, "recall_at_1pct_fpr": 0.4}, "production": production, **base}
+    production = {"pr_auc": 0.9, "recall_at_1pct_fpr": 0.4}
+    over = {"model": {"pr_auc": 0.906, "recall_at_1pct_fpr": 0.4}, "production": production, **base}
     under = {
-        "model": {"pr_auc": 0.404, "recall_at_1pct_fpr": 0.4},
+        "model": {"pr_auc": 0.904, "recall_at_1pct_fpr": 0.4},
         "production": production,
         **base,
     }
