@@ -8,6 +8,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from fraud_rag_common import store
 from fraud_rag_common.gateway import Embedder
+from psycopg.errors import UndefinedTable
 from s3fs import S3FileSystem
 
 from fraud_rag_pipeline import corpus, offline, validation
@@ -85,8 +86,7 @@ def already_stored(version: str, expected: int) -> bool:
         return False
     try:
         return store.online_entities() == expected
-    except Exception as error:
-        print(f"online store not readable yet: {error}")
+    except UndefinedTable:
         return False
 
 
