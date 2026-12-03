@@ -2,11 +2,6 @@
 
 package feast
 
-const (
-	contractID     = "fraud-snapshot-v3"
-	contractSHA256 = "0dd908e031f3ccc015cf9b278ff215859a887fa863def3c6c1f0560a8a04bd8d"
-)
-
 var contractViewFields = map[string][]string{
 	"customer":       {"attempt_count_5m", "attempt_count_1h", "attempt_count_24h", "distinct_device_count_24h", "attempt_count_7d", "amount_sum_minor_7d", "decided_count_7d", "declined_count_7d", "risk_declined_count_7d", "decline_rate_7d", "distinct_merchant_count_7d", "distinct_device_count_7d", "distinct_payment_method_count_7d", "attempt_count_30d", "amount_sum_minor_30d", "decided_count_30d", "declined_count_30d", "risk_declined_count_30d", "decline_rate_30d", "distinct_merchant_count_30d", "distinct_device_count_30d", "distinct_payment_method_count_30d"},
 	"payment_method": {"attempt_count_5m", "attempt_count_1h", "attempt_count_24h", "attempt_count_7d", "amount_sum_minor_7d", "decided_count_7d", "declined_count_7d", "risk_declined_count_7d", "decline_rate_7d", "distinct_merchant_count_7d", "distinct_customer_count_7d", "attempt_count_30d", "amount_sum_minor_30d", "decided_count_30d", "declined_count_30d", "risk_declined_count_30d", "decline_rate_30d", "distinct_merchant_count_30d", "distinct_customer_count_30d"},
