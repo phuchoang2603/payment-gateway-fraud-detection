@@ -63,7 +63,6 @@ def plan():
     selected = []
     planned = {}
     common = [
-        ".dockerignore",
         ".github/service-images.json",
         WORKFLOW,
         ".github/workflows/build-image.yml",
