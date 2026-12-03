@@ -75,7 +75,9 @@ class Embedder:
         return self.documents([QUERY_INSTRUCTION + text for text in texts])
 
     async def query(self, client: httpx.AsyncClient, text: str) -> list[float]:
-        async with asyncio.timeout(QUERY_BUDGET):
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + QUERY_BUDGET
+        async with asyncio.timeout_at(deadline):
             for attempt in range(QUERY_ATTEMPTS):
                 response = await client.post(
                     self.endpoint,
@@ -84,6 +86,9 @@ class Embedder:
                 )
                 if response.status_code not in RETRYABLE or attempt == QUERY_ATTEMPTS - 1:
                     break
-                await asyncio.sleep(retry_delay(response, attempt))
+                delay = retry_delay(response, attempt)
+                if loop.time() + delay >= deadline:
+                    break
+                await asyncio.sleep(delay)
         response.raise_for_status()
         return self._vectors(response.json())[0]
