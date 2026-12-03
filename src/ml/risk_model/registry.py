@@ -114,18 +114,7 @@ class RegistryClient:
 
     def mark_challenger(self, version, run_id):
         """Makes a version the live challenger and archives the challenger it replaces."""
-        for other in self.versions():
-            properties = dict(other.custom_properties or {})
-            if other.name == version:
-                other.state = ModelVersionState.LIVE
-                properties.update(stage="challenger", deployed_by_run=run_id)
-            elif properties.get("stage") == "challenger":
-                other.state = ModelVersionState.ARCHIVED
-                properties["stage"] = "archived"
-            else:
-                continue
-            other.custom_properties = properties
-            self.client.update(other)
+        self._take_stage(version, "challenger", run_id)
 
     def retire(self, version):
         """Archives a version that is no longer served, such as an aborted challenger."""
@@ -136,12 +125,16 @@ class RegistryClient:
 
     def promote(self, version, run_id):
         """Makes a version the live production one and archives the version it replaces."""
+        self._take_stage(version, "production", run_id)
+
+    def _take_stage(self, version, stage, run_id):
+        """Gives a version a live stage and archives the version that held it."""
         for other in self.versions():
             properties = dict(other.custom_properties or {})
             if other.name == version:
                 other.state = ModelVersionState.LIVE
-                properties.update(stage="production", deployed_by_run=run_id)
-            elif properties.get("stage") == "production":
+                properties.update(stage=stage, deployed_by_run=run_id)
+            elif properties.get("stage") == stage:
                 other.state = ModelVersionState.ARCHIVED
                 properties["stage"] = "archived"
             else:
