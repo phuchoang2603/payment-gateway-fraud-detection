@@ -49,7 +49,7 @@ spec:
             value: {{ "{{workflow.parameters.since}}" | quote }}
           - name: RUN_REPORT
             value: {{ $report | quote }}
-          {{- include "data-pipelines.env" $ | nindent 10 }}
+          {{- include "data-pipelines.lakeEnv" $ | nindent 10 }}
           {{- include "data-pipelines.feastEnv" $ | nindent 10 }}
         resources:
           {{- toYaml .Values.features.materializeResources | nindent 10 }}
@@ -69,7 +69,7 @@ spec:
         env:
           - name: RUN_REPORT
             value: {{ $report | quote }}
-          {{- include "data-pipelines.env" $ | nindent 10 }}
+          {{- include "data-pipelines.lakeEnv" $ | nindent 10 }}
           {{- include "data-pipelines.feastEnv" $ | nindent 10 }}
         volumeMounts:
           {{- include "data-pipelines.identityMount" $ | nindent 10 }}
