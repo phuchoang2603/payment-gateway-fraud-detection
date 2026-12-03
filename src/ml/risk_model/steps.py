@@ -15,7 +15,6 @@ from fraud_feast.lake import read_json, write_json
 
 from risk_model import drift, kube, triton
 from risk_model.data import CHUNK_DAYS, DatasetReader
-from risk_model.evaluate import MARGIN
 from risk_model.lake import catalog
 from risk_model.objects import read_text, write_text
 from risk_model.registry import RegistryClient
@@ -299,7 +298,7 @@ def gate(
     test,
     model_uri,
     run_id,
-    margin: float = MARGIN,
+    margin: float,
     timeout_seconds: int = 3600,
 ):
     """Measures the new model against its baseline and production on the test window and decides.
