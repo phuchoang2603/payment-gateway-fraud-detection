@@ -42,9 +42,6 @@ VIEW_FIELDS = {
 }
 
 
-CUSTOMER_VIEWS = ("customer",)
-
-
 class ViewFeatures(BaseModel):
     status: Literal["available", "missing", "expired", "future", "error"]
     event_timestamp: AwareDatetime | None = None
@@ -113,29 +110,30 @@ def evaluate(view, names, fields, scored_at):
         return invalid
 
 
-async def features(client, url, request: RiskRequest, scored_at: datetime):
-    entities = request.model_dump(mode="json") | {"scored_at": scored_at.isoformat()}
-    content, _ = await read(
-        client,
-        "feature store",
-        "POST",
-        url.rstrip("/") + "/get-online-features",
-        5,
-        json={
-            "feature_service": "payment_risk_v2",
-            "full_feature_names": True,
-            "entities": {key: [value] for key, value in entities.items()},
-        },
-    )
+async def online_fields(client, url, body: dict) -> dict:
+    content, _ = await read(client, "feature store", "POST", url.rstrip("/") + "/get-online-features", 5, json=body)
     try:
         response = json.loads(content)
         names, results = response["metadata"]["feature_names"], response["results"]
         if len(names) != len(results) or len(names) != len(set(names)):
             raise ValueError("invalid field list")
-        fields = dict(zip(names, results, strict=True))
-        views = {view: evaluate(view, names, fields, scored_at) for view, names in VIEW_FIELDS.items()}
+        return dict(zip(names, results, strict=True))
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError("feature store returned a malformed response") from error
+
+
+async def features(client, url, request: RiskRequest, scored_at: datetime):
+    entities = request.model_dump(mode="json") | {"scored_at": scored_at.isoformat()}
+    fields = await online_fields(
+        client,
+        url,
+        {
+            "feature_service": "payment_risk_v2",
+            "full_feature_names": True,
+            "entities": {key: [value] for key, value in entities.items()},
+        },
+    )
+    views = {view: evaluate(view, names, fields, scored_at) for view, names in VIEW_FIELDS.items()}
     for scope in ("customer", "payment_method"):
         if views[scope]["status"] != "available" and views["request_features"]["status"] == "available":
             views["request_features"]["values"][scope + "_amount_to_30d_avg"] = None
@@ -143,26 +141,14 @@ async def features(client, url, request: RiskRequest, scored_at: datetime):
 
 
 async def customer_features(client, url, integration_id: str, customer_id: str, scored_at: datetime):
-    refs = [f"{view}:{name}" for view in CUSTOMER_VIEWS for name in VIEW_FIELDS[view]]
-    content, _ = await read(
+    fields = await online_fields(
         client,
-        "feature store",
-        "POST",
-        url.rstrip("/") + "/get-online-features",
-        5,
-        json={
-            "features": refs,
+        url,
+        {
+            "features": [f"customer:{name}" for name in VIEW_FIELDS["customer"]],
             "full_feature_names": True,
             "entities": {"integration_id": [integration_id], "customer_id": [customer_id]},
         },
     )
-    try:
-        response = json.loads(content)
-        names, results = response["metadata"]["feature_names"], response["results"]
-        if len(names) != len(results) or len(names) != len(set(names)):
-            raise ValueError("invalid field list")
-        fields = dict(zip(names, results, strict=True))
-        views = {view: evaluate(view, VIEW_FIELDS[view], fields, scored_at) for view in CUSTOMER_VIEWS}
-    except (KeyError, TypeError, ValueError) as error:
-        raise ValueError("feature store returned a malformed response") from error
+    views = {"customer": evaluate("customer", VIEW_FIELDS["customer"], fields, scored_at)}
     return CustomerFeatures(integration_id=integration_id, customer_id=customer_id, scored_at=scored_at, views=views)
