@@ -46,6 +46,7 @@ def catalog() -> Catalog:
             "s3.force-virtual-addressing": "false" if path_style() else "true",
         },
     )
+    # NOTE: Polaris runs with STS off and rejects PyIceberg's vended-credentials header, which has no public switch.
     lakehouse._session.headers.pop("X-Iceberg-Access-Delegation", None)
     return lakehouse
 
