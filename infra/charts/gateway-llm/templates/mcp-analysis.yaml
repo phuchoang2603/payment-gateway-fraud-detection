@@ -30,7 +30,7 @@ spec:
                   {{- include "gateway-llm.podSecurity" (dict "uid" 65532) | nindent 18 }}
                 containers:
                   - name: mcp-check
-                    image: {{ printf "%s:%s" $server.image (index .Values.global.imageTags $server.image) | quote }}
+                    image: {{ printf "%s:%s" $server.image (required (printf "image tag missing for %s" $server.image) (index .Values.global.imageTags $server.image)) | quote }}
                     command: [python, /app/mcp_analysis.py]
                     env:
                       - name: MCP_URL
