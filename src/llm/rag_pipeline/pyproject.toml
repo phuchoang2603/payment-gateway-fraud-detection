@@ -3,7 +3,7 @@ name = "fraud-rag-pipeline"
 version = "0.1.0"
 description = "RAG knowledge pipeline: corpus, chunk, embed, validate, write, verify and OpenMetadata publishing"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fraud-rag-common", "pyiceberg[pyarrow,s3fs]==0.12.0", "pyyaml==6.0.4"]
+dependencies = ["fraud-rag-common", "psycopg==3.3.9", "pyiceberg[pyarrow,s3fs]==0.12.0", "pyyaml==6.0.4"]
 
 [dependency-groups]
 dev = ["pytest==9.2.0", "ruff==0.17.6"]

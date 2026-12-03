@@ -537,6 +537,7 @@ version = "0.1.0"
 source = { virtual = "rag_pipeline" }
 dependencies = [
     { name = "fraud-rag-common" },
+    { name = "psycopg" },
     { name = "pyiceberg", extra = ["pyarrow", "s3fs"] },
     { name = "pyyaml" },
 ]
@@ -550,6 +551,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fraud-rag-common", editable = "common" },
+    { name = "psycopg", specifier = "==3.3.9" },
     { name = "pyiceberg", extras = ["pyarrow", "s3fs"], specifier = "==0.12.0" },
     { name = "pyyaml", specifier = "==6.0.4" },
 ]
