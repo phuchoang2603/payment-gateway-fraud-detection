@@ -162,7 +162,7 @@ mcp_app = mcp.streamable_http_app(
 async def lifespan(_: FastAPI):
     """Share one HTTP client and cancel registry warmup when the application stops."""
     knowledge.embedder = Embedder.from_env()
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(timeout=30.0, transport=httpx.AsyncHTTPTransport(retries=3)) as client:
         knowledge.client = client
         async with mcp.session_manager.run():
             warming = asyncio.create_task(knowledge.warm())
