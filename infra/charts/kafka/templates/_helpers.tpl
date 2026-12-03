@@ -31,3 +31,19 @@ seccompProfile:
 {{- $tag := required (printf "image tag missing for %s" $repository) (index .global.imageTags $repository) -}}
 {{- printf "%s:%s" $repository $tag -}}
 {{- end -}}
+
+{{- define "kafka.clientPeers" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Values.kafka.clientNamespace | default .Release.Namespace }}
+{{- if .Values.kafka.dataNamespace }}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ .Values.kafka.dataNamespace }}
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: {{ .Values.kafka.dataClients | toJson }}
+{{- end }}
+{{- end -}}
