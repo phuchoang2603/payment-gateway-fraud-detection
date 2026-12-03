@@ -93,9 +93,6 @@ bronze:
   kafka:
     bootstrapServers: payment-gateway-kafka-kafka-bootstrap.gateway.svc:9092
     partitions: 3
-    executorMemory: 6g
-    executorMemoryOverhead: 1g
-    ephemeralStorage: 10Gi
 analytics:
   enabled: false
   profile: dev
