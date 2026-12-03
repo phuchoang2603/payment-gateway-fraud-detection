@@ -2,7 +2,6 @@
 
 import json
 import os
-import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -17,14 +16,12 @@ TOKEN_FILE = "/var/run/secrets/kubeflow/pipelines/token"
 class Pipelines:
     """A small client for the Kubeflow Pipelines v2 REST API.
 
-    `base` is the API server address, `KFP_URL` when omitted, and `sleep` is injectable so tests do not wait.
-    `token_file` holds the projected ServiceAccount token that authenticates each request; it is read per request
-    because the kubelet rotates it.
+    `base` is the API server address, `KFP_URL` when omitted. `token_file` holds the projected ServiceAccount
+    token that authenticates each request; it is read per request because the kubelet rotates it.
     """
 
-    def __init__(self, base=None, sleep=time.sleep, token_file=TOKEN_FILE):
+    def __init__(self, base=None, token_file=TOKEN_FILE):
         self.base = (base or os.environ["KFP_URL"]).rstrip("/") + "/apis/v2beta1"
-        self.sleep = sleep
         self.token_file = token_file
 
     def call(self, method, path, body=None):
@@ -46,24 +43,6 @@ class Pipelines:
         """Returns the current projected ServiceAccount token the API server accepts for this caller."""
         with open(self.token_file, encoding="utf-8") as handle:
             return handle.read().strip()
-
-    def version(self, name, timeout, interval=15):
-        """Waits for a pipeline version to appear and returns its pipeline and version IDs."""
-        deadline = time.monotonic() + timeout
-        while True:
-            pipelines = self.call("GET", f"/pipelines?namespace={namespace()}&page_size=100").get(
-                "pipelines", []
-            )
-            pipeline = next((p for p in pipelines if p["display_name"] == PIPELINE), None)
-            if pipeline is not None:
-                path = f"/pipelines/{pipeline['pipeline_id']}/versions?page_size=100"
-                versions = self.call("GET", path).get("pipeline_versions", [])
-                found = next((v for v in versions if v["display_name"] == name), None)
-                if found is not None:
-                    return pipeline["pipeline_id"], found["pipeline_version_id"]
-            if time.monotonic() >= deadline:
-                raise TimeoutError(f"pipeline version {name} did not appear in the API")
-            self.sleep(interval)
 
     def experiment(self):
         """Returns the ID of the experiment the runs belong to, creating it if needed."""
