@@ -4,7 +4,5 @@ config:
   AWS_REGION: auto
   S3_PATH_STYLE: 'true'
   RUN_ROOT: s3://talos-proxmox-prod-platform/runs/payment-gateway/ml
-drift:
-  enabled: true
 experiment:
   enabled: true

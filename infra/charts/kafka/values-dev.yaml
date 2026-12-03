@@ -1,3 +1,0 @@
-kafka:
-  storage:
-    storageClass: local-path
