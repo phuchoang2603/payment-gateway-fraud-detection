@@ -1,3 +1,9 @@
+{{- $databaseCallers := list -}}
+{{- range $name, $svc := include "payment-gateway.services" . | fromYaml -}}
+{{- if $svc.database -}}
+{{- $databaseCallers = append $databaseCallers $name -}}
+{{- end -}}
+{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -37,7 +43,7 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: [payments, fraud-service, notifier, vault-simulator, processor-simulator]
+                values: [{{ join ", " $databaseCallers }}]
       ports:
         - port: 5432
           protocol: TCP
