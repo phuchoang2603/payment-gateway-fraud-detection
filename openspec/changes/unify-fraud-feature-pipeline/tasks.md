@@ -7,7 +7,7 @@
   - a `HybridSource` switch to Kafka at fixed per-partition offsets.
 
   Record the results in the change. Stop and revise design.md if any part fails.
-- [ ] 1.3 On dev, confirm the job's `flink` identity can commit through Polaris (OAuth client credentials) and read and write `lakehouse/` on RustFS with web identity.
+- [x] 1.3 On dev, confirm the job's `flink` identity can commit through Polaris (OAuth client credentials) and read and write `lakehouse/` on RustFS with web identity.
 
 ## 2. Contract, codegen and protobuf
 
@@ -76,12 +76,12 @@
 
 ## 8. Dev rollout and verification
 
-- [ ] 8.1 On dev, drop:
+- [x] 8.1 On dev, drop:
   - the v2 journal and reject topics;
   - the old stream and daily Iceberg tables;
   - the history topics;
   - the stale Feast registry entries.
-- [ ] 8.2 Deploy. Run `feature-backfill` with a start 31 days back. Confirm the job is live with complete 30-day coverage for active customers.
+- [x] 8.2 Deploy. Run `feature-backfill` with a start 31 days back. Confirm the job is live with complete 30-day coverage for active customers.
 - [ ] 8.3 Run the recorded-day comparison: process one day of curated events with a fresh job and compare it with the live journal. Record the result and any differences with their causes.
 - [ ] 8.4 Confirm that Go Fraud and risk serving read v3 values. Retrain on `payment_risk_v2`, and confirm `data-pipelines`, `ml-training` and `gateway-llm` are Synced/Healthy.
 - [ ] 8.5 Run the `verify` skill: lint, tests, CI, images, deploy ref and cluster.
