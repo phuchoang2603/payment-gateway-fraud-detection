@@ -4,7 +4,7 @@ import json
 import os
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
 
@@ -57,9 +57,9 @@ class Pipelines:
             )
         )["experiment_id"]
 
-    def runs(self, prefix, days=7):
-        """Returns the runs whose name starts with `prefix` from the last `days`, as dicts with their name, state and start."""
-        since = datetime.now(timezone.utc) - timedelta(days=days)
+    def runs(self, prefix, window):
+        """Returns the runs whose name starts with `prefix` created within `window`, as dicts with their name, state and start."""
+        since = datetime.now(timezone.utc) - window
         filter_ = {
             "predicates": [
                 {"key": "display_name", "operation": "IS_SUBSTRING", "string_value": prefix},
