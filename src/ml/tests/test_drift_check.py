@@ -2,10 +2,24 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from risk_model import drift_check
 from risk_model.drift import Policy
 
 NOW = datetime(2026, 11, 10, 12, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def chart_windows(monkeypatch):
+    """Sets the window sizes the drift CronJob receives from the chart."""
+    for name, value in (
+        ("TRAIN_DAYS", "56"),
+        ("VALIDATION_DAYS", "14"),
+        ("TEST_DAYS", "14"),
+        ("LAG_DAYS", "1"),
+    ):
+        monkeypatch.setenv(name, value)
 
 
 class Runs:
@@ -14,9 +28,9 @@ class Runs:
     def __init__(self, runs=()):
         self.listed, self.started = list(runs), []
 
-    def runs(self, prefix):
+    def runs(self, prefix, window):
         """Returns the prepared runs."""
-        assert prefix == "drift-"
+        assert prefix == "drift-" and window == timedelta(days=7)
         return self.listed
 
     def start(self, name, description, parameters):

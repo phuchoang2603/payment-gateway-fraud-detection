@@ -2,6 +2,7 @@
 
 import io
 import json
+from datetime import timedelta
 
 from risk_model import runs
 from risk_model.cluster import SERVICE_ACCOUNT
@@ -73,13 +74,13 @@ def test_listing_runs_keeps_those_with_the_prefix_and_reads_their_state_and_star
         }
 
     client, _ = pipelines(responses)
-    found = client.runs("drift-")
+    found = client.runs("drift-", timedelta(days=7))
     assert [(run["name"], run["state"]) for run in found] == [
         ("drift-v3-a", "RUNNING"),
         ("drift-age-v3-b", ""),
     ]
     assert found[0]["created"].utcoffset().total_seconds() == 0 and found[0]["created"].hour == 8
-    assert client.runs("nothing-") == []
+    assert client.runs("nothing-", timedelta(days=7)) == []
 
 
 def test_the_experiment_is_created_only_when_missing():

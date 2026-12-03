@@ -10,6 +10,7 @@ QUANTILES = np.linspace(0.1, 0.9, 9)
 FLOOR = 1e-4
 PREFIX = "drift-"
 ACTIVE = frozenset({"PENDING", "RUNNING"})
+WEEK = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,7 @@ def decide(short, long, *, runs, trained, now, policy):
         return False, "active"
     if any(now - run["created"] < policy.cooldown for run in mine):
         return False, "cooldown"
-    if sum(now - run["created"] < timedelta(days=7) for run in mine) >= policy.per_week:
+    if sum(now - run["created"] < WEEK for run in mine) >= policy.per_week:
         return False, "bound"
     if not aged and trained is not None and now - trained < policy.min_age:
         return False, "young"

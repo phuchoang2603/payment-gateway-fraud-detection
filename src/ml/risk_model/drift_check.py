@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from risk_model.drift import PREFIX, decide, load_policy
+from risk_model.drift import PREFIX, WEEK, decide, load_policy
 from risk_model.runs import Pipelines
 
 
@@ -24,12 +24,12 @@ def fetch(base, window):
 
 
 def parameters(trigger):
-    """Returns the pipeline parameters of a started run: the window sizes from the environment and what started it."""
+    """Returns the pipeline parameters of a started run: the window sizes from the chart and what started it."""
     return {
-        "train_days": int(os.environ.get("TRAIN_DAYS", "56")),
-        "validation_days": int(os.environ.get("VALIDATION_DAYS", "14")),
-        "test_days": int(os.environ.get("TEST_DAYS", "14")),
-        "lag_days": int(os.environ.get("LAG_DAYS", "1")),
+        "train_days": int(os.environ["TRAIN_DAYS"]),
+        "validation_days": int(os.environ["VALIDATION_DAYS"]),
+        "test_days": int(os.environ["TEST_DAYS"]),
+        "lag_days": int(os.environ["LAG_DAYS"]),
         "trigger": trigger,
     }
 
@@ -44,7 +44,7 @@ def check(base, pipelines, policy, now):
     start, reason = decide(
         short["assessment"] if serving else None,
         long["assessment"] if serving else None,
-        runs=pipelines.runs(PREFIX),
+        runs=pipelines.runs(PREFIX, WEEK),
         trained=datetime.fromisoformat(long["created"]) if serving else None,
         now=now,
         policy=policy,
