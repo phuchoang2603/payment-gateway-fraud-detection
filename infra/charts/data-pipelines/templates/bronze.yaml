@@ -1,7 +1,7 @@
 {{- if .Values.bronze.enabled }}
 {{- $historical := index .Values.spark.profiles .Values.bronze.historicalProfile }}
 {{- $dev := index .Values.spark.profiles "dev" }}
-{{- $kafka := dict "executors" 1 "shufflePartitions" .Values.bronze.kafka.partitions "advisoryPartitionSize" $dev.advisoryPartitionSize "driver" $dev.driver "executor" (dict "cores" .Values.bronze.kafka.partitions "memory" .Values.bronze.kafka.executorMemory "memoryOverhead" .Values.bronze.kafka.executorMemoryOverhead "ephemeralStorage" .Values.bronze.kafka.ephemeralStorage) }}
+{{- $kafka := dict "executors" 1 "shufflePartitions" .Values.bronze.kafka.partitions "advisoryPartitionSize" $dev.advisoryPartitionSize "driver" $dev.driver "executor" (merge (dict "cores" .Values.bronze.kafka.partitions) $dev.executor) }}
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
