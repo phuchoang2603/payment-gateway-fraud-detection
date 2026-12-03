@@ -6,7 +6,7 @@
 {{- $langfuseOrigin := $langfuse.url }}
 {{- $runtime := $agents.runtime.image }}
 {{- $digest := index (.Values.global.imageDigests | default dict) $runtime }}
-{{- $runtimeImage := ternary (printf "%s@%s" $runtime $digest) (printf "%s:%s" $runtime (index .Values.global.imageTags $runtime)) (not (empty $digest)) }}
+{{- $runtimeImage := ternary (printf "%s@%s" $runtime $digest) (printf "%s:%s" $runtime (required "agent runtime image tag missing" (index .Values.global.imageTags $runtime))) (not (empty $digest)) }}
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
