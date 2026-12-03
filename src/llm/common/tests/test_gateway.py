@@ -1,8 +1,10 @@
+import asyncio
+
 import httpx
 import pytest
 
 from fraud_rag_common import gateway
-from fraud_rag_common.gateway import DIMENSION, QUERY_INSTRUCTION, Embedder
+from fraud_rag_common.gateway import DIMENSION, QUERY_ATTEMPTS, QUERY_INSTRUCTION, Embedder
 
 
 def vector(value=1.0):
@@ -53,6 +55,36 @@ def test_rate_limited_batches_are_retried(monkeypatch, token):
     vectors = embedder_with(lambda request: responses.pop(0), monkeypatch, token).documents(["t1"])
 
     assert len(vectors) == 1 and not responses
+
+
+def query_with(handler, token):
+    async def call():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await Embedder("http://gateway", str(token), "qwen3-embedding").query(client, "why declined")
+
+    return asyncio.run(call())
+
+
+def test_a_query_retries_a_rate_limited_response(token):
+    responses = [
+        httpx.Response(429, headers={"retry-after": "0"}),
+        httpx.Response(200, json={"data": [{"index": 0, "embedding": vector()}]}),
+    ]
+
+    assert query_with(lambda request: responses.pop(0), token)[0] == pytest.approx(1.0)
+    assert not responses
+
+
+def test_a_query_gives_up_after_its_attempts(token):
+    calls = []
+
+    def unavailable(request):
+        calls.append(1)
+        return httpx.Response(503, headers={"retry-after": "0"})
+
+    with pytest.raises(httpx.HTTPStatusError):
+        query_with(unavailable, token)
+    assert len(calls) == QUERY_ATTEMPTS
 
 
 def test_wrong_dimension_is_rejected(monkeypatch, token):

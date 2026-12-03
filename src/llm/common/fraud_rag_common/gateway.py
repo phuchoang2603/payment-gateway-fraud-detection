@@ -1,3 +1,4 @@
+import asyncio
 import math
 import os
 import time
@@ -8,9 +9,16 @@ import httpx
 DIMENSION = 1024
 RETRYABLE = {429, 502, 503, 504}
 ATTEMPTS = 6
+QUERY_ATTEMPTS = 3
+QUERY_BUDGET = 20.0
 QUERY_INSTRUCTION = (
     "Instruct: Given a question about payment-gateway fraud operations, retrieve the passages that answer it\nQuery: "
 )
+
+
+def retry_delay(response: httpx.Response, attempt: int) -> float:
+    retry_after = response.headers.get("retry-after", "")
+    return float(retry_after) if retry_after.isdigit() else min(60.0, 2.0 ** (attempt + 2))
 
 
 def normalize(vector: list[float]) -> list[float]:
@@ -60,16 +68,22 @@ class Embedder:
             if response.status_code not in RETRYABLE or attempt == ATTEMPTS - 1:
                 response.raise_for_status()
                 return response.json()
-            retry_after = response.headers.get("retry-after", "")
-            time.sleep(float(retry_after) if retry_after.isdigit() else min(60.0, 2.0 ** (attempt + 2)))
+            time.sleep(retry_delay(response, attempt))
         raise RuntimeError("unreachable")
 
     def queries(self, texts: list[str]) -> list[list[float]]:
         return self.documents([QUERY_INSTRUCTION + text for text in texts])
 
     async def query(self, client: httpx.AsyncClient, text: str) -> list[float]:
-        response = await client.post(
-            self.endpoint, headers=self._headers(), json={"model": self.model, "input": [QUERY_INSTRUCTION + text]}
-        )
+        async with asyncio.timeout(QUERY_BUDGET):
+            for attempt in range(QUERY_ATTEMPTS):
+                response = await client.post(
+                    self.endpoint,
+                    headers=self._headers(),
+                    json={"model": self.model, "input": [QUERY_INSTRUCTION + text]},
+                )
+                if response.status_code not in RETRYABLE or attempt == QUERY_ATTEMPTS - 1:
+                    break
+                await asyncio.sleep(retry_delay(response, attempt))
         response.raise_for_status()
         return self._vectors(response.json())[0]
