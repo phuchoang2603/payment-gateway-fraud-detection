@@ -152,7 +152,8 @@ metadata:
   name: rag-knowledge-{{ index .Values.global.imageTags .Values.images.pipeline.repository | sha256sum | trunc 10 }}
   namespace: {{ .Release.Namespace }}
   annotations:
-    argocd.argoproj.io/sync-wave: "-1"
+    # NOTE: the last sync wave, so a running or failed run holds back no other resource of the chart.
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   workflowTemplateRef:
     name: rag-knowledge
