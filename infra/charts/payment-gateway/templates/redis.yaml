@@ -12,7 +12,7 @@ data:
     maxmemory {{ $redis.maxmemory }}
     maxmemory-policy noeviction
     save ""
-    appendonly {{ $redis.appendonly | default "no" }}
+    appendonly no
     appendfsync everysec
 ---
 apiVersion: redis.redis.opstreelabs.in/v1beta2
@@ -45,17 +45,6 @@ spec:
       key: {{ $redis.password.secretKey }}
     resources:
       {{- toYaml $redis.resources | nindent 6 }}
-  {{- with $redis.storageSize }}
-  storage:
-    keepAfterDelete: true
-    volumeClaimTemplate:
-      spec:
-        storageClassName: {{ $.Values.database.storage.storageClass }}
-        accessModes: [ReadWriteOnce]
-        resources:
-          requests:
-            storage: {{ . }}
-  {{- end }}
   redisConfig:
     additionalRedisConfig: {{ $redis.name }}-config
 ---
