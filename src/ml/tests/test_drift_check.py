@@ -74,6 +74,26 @@ def test_an_active_run_stops_the_check(monkeypatch):
     assert outcome["reason"] == "active" and busy.started == []
 
 
+def test_no_serving_version_starts_a_bootstrap_run(monkeypatch):
+    """A drift API with no serving version starts one bootstrap run."""
+    monkeypatch.setattr(drift_check, "fetch", lambda base, window: None)
+    pipelines = Runs()
+    outcome = drift_check.check("http://drift", pipelines, Policy(), NOW)
+    assert outcome["reason"] == "bootstrap" and outcome["version"] is None
+    ((name, _, parameters),) = pipelines.started
+    assert name == "drift-bootstrap-2026111012" and parameters["trigger"] == "bootstrap"
+
+
+def test_a_missing_serving_version_reads_as_none(monkeypatch):
+    """The API's 404 means no version serves."""
+
+    def urlopen(url, timeout):
+        raise drift_check.urllib.error.HTTPError(url, 404, "no serving version", {}, None)
+
+    monkeypatch.setattr(drift_check.urllib.request, "urlopen", urlopen)
+    assert drift_check.fetch("http://drift", "6h") is None
+
+
 def test_the_api_is_read_for_the_requested_window(monkeypatch):
     """fetch asks the API for the window and decodes its answer."""
     import io

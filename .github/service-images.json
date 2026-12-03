@@ -199,8 +199,12 @@
       "paths": [
         "infra/docker/drift.Dockerfile",
         "src/ml/risk_model/__init__.py",
+        "src/ml/risk_model/cluster.py",
         "src/ml/risk_model/drift.py",
-        "src/ml/risk_model/drift_service.py"
+        "src/ml/risk_model/drift_check.py",
+        "src/ml/risk_model/drift_schemas.py",
+        "src/ml/risk_model/drift_service.py",
+        "src/ml/risk_model/runs.py"
       ]
     },
     {

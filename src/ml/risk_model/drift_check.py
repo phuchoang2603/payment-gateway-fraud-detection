@@ -2,6 +2,7 @@
 
 import json
 import os
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -10,11 +11,16 @@ from risk_model.runs import Pipelines
 
 
 def fetch(base, window):
-    """Returns the drift API's answer for one window."""
-    with urllib.request.urlopen(
-        f"{base.rstrip('/')}/v1/drift?window={window}", timeout=30
-    ) as response:
-        return json.load(response)
+    """Returns the drift API's answer for one window, or None when no version serves."""
+    try:
+        with urllib.request.urlopen(
+            f"{base.rstrip('/')}/v1/drift?window={window}", timeout=30
+        ) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
 
 
 def parameters(trigger):
@@ -29,28 +35,36 @@ def parameters(trigger):
 
 
 def check(base, pipelines, policy, now):
-    """Decides once and starts a run if needed; returns what was decided and why."""
+    """Decides once and starts a run if needed; returns what was decided and why.
+
+    Without a serving version the run bootstraps the first model.
+    """
     short, long = fetch(base, "6h"), fetch(base, "24h")
-    trained = datetime.fromisoformat(long["created"])
+    serving = short is not None and long is not None
     start, reason = decide(
-        short["assessment"],
-        long["assessment"],
+        short["assessment"] if serving else None,
+        long["assessment"] if serving else None,
         runs=pipelines.runs(PREFIX),
-        trained=trained,
+        trained=datetime.fromisoformat(long["created"]) if serving else None,
         now=now,
         policy=policy,
     )
     outcome = {
-        "version": long["version"],
+        "version": long["version"] if serving else None,
         "start": start,
         "reason": reason,
-        "states": [short["assessment"]["state"], long["assessment"]["state"]],
-        "over": long["assessment"].get("over", []),
+        "states": [short["assessment"]["state"], long["assessment"]["state"]] if serving else [],
+        "over": long["assessment"].get("over", []) if serving else [],
     }
     if start:
-        name = f"{PREFIX}{'age-' if reason == 'age' else ''}{long['version']}-{now:%Y%m%d%H}"
-        description = f"{reason}: {json.dumps(outcome['over'])} over {long['assessment']['samples']:.0f} requests"
-        outcome["run"] = pipelines.start(name, description, parameters(reason))
+        if serving:
+            label = f"{'age-' if reason == 'age' else ''}{long['version']}"
+            description = f"{reason}: {json.dumps(outcome['over'])} over {long['assessment']['samples']:.0f} requests"
+        else:
+            label, description = "bootstrap", "bootstrap: no version serves"
+        outcome["run"] = pipelines.start(
+            f"{PREFIX}{label}-{now:%Y%m%d%H}", description, parameters(reason)
+        )
     return outcome
 
 

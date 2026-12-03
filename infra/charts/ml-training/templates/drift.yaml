@@ -132,7 +132,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: check
-              image: {{ include "ml-training.image" . | quote }}
+              image: {{ $image | quote }}
               command: [python, -m, risk_model.drift_check]
               env:
                 - name: DRIFT_URL
