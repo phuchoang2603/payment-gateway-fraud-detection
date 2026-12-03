@@ -590,6 +590,4 @@ spec:
       key: password
 - name: FEATURE_KAFKA_BROKERS
   value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
-- name: KAFKA_BROKERS
-  value: {{ .Values.bronze.kafka.bootstrapServers | quote }}
 {{- end -}}
