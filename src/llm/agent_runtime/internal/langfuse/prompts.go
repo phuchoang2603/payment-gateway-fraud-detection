@@ -68,8 +68,8 @@ func VariantLabel(production Prompt, sessionID string) string {
 }
 
 type cached struct {
-	prompt  Prompt
-	fetched time.Time
+	prompt Prompt
+	due    time.Time
 }
 
 // Client reads text prompts from the Langfuse public API. Credentials are not
@@ -94,27 +94,46 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
-// Prompt returns the labelled version, from cache within the TTL. When Langfuse
-// cannot be reached, the last version fetched is served instead.
+// Prompt returns the labelled version. A cached version is served at once, and
+// once it is a TTL old it is refreshed in the background; a version that is not
+// cached yet is fetched before the call returns.
 func (c *Client) Prompt(ctx context.Context, name, label string) (Prompt, error) {
 	key := name + "@" + label
 	c.mu.Lock()
 	entry, ok := c.cache[key]
-	c.mu.Unlock()
-	if ok && c.Now().Sub(entry.fetched) < c.TTL {
-		return entry.prompt, nil
-	}
-	prompt, err := c.fetch(ctx, name, label)
-	if err != nil {
-		if ok {
+	if ok {
+		now := c.Now()
+		if now.Before(entry.due) {
+			c.mu.Unlock()
 			return entry.prompt, nil
 		}
+		// NOTE: starting a refresh moves the due time a TTL ahead, so one refresh per key runs at a time and a failed one is retried a TTL later.
+		c.cache[key] = cached{prompt: entry.prompt, due: now.Add(c.TTL)}
+		c.mu.Unlock()
+		go c.refresh(key, name, label)
+		return entry.prompt, nil
+	}
+	c.mu.Unlock()
+	prompt, err := c.fetch(ctx, name, label)
+	if err != nil {
 		return Prompt{}, err
 	}
 	c.mu.Lock()
-	c.cache[key] = cached{prompt: prompt, fetched: c.Now()}
+	c.cache[key] = cached{prompt: prompt, due: c.Now().Add(c.TTL)}
 	c.mu.Unlock()
 	return prompt, nil
+}
+
+// refresh does not use the call's context, which ends when the model call does.
+// A failed refresh keeps the cached version.
+func (c *Client) refresh(key, name, label string) {
+	prompt, err := c.fetch(context.Background(), name, label)
+	if err != nil {
+		return
+	}
+	c.mu.Lock()
+	c.cache[key] = cached{prompt: prompt, due: c.Now().Add(c.TTL)}
+	c.mu.Unlock()
 }
 
 func (c *Client) fetch(ctx context.Context, name, label string) (Prompt, error) {
