@@ -81,6 +81,28 @@ def test_mcp_reads_and_scores_with_observable_success_and_failure(request_input,
         assert f'risk_view_status_total{{status="{status}",view="customer"}} 3.0' in metrics
 
 
+@pytest.mark.parametrize(("error", "status"), [(httpx.ReadTimeout, "timeout"), (httpx.ConnectError, "error")])
+def test_feature_store_failures_are_counted_by_their_kind(request_input, error, status):
+    def unreachable(request):
+        raise error("private address", request=request)
+
+    with TestClient(create_app(httpx.MockTransport(unreachable))) as client:
+        rpc(
+            client,
+            "initialize",
+            {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "ci", "version": "1"}},
+        )
+        failure = rpc(
+            client,
+            "tools/call",
+            {"name": "get_risk_features", "arguments": {"request": request_input.model_dump(mode="json")}},
+        )
+        metrics = client.get("/metrics/").text
+
+    assert failure["isError"] is True
+    assert f'risk_view_status_total{{status="{status}",view="customer"}} 1.0' in metrics
+
+
 def customer_upstream(request):
     response = feast_response(datetime.now(UTC) - timedelta(minutes=1))
     keep = [i for i, n in enumerate(response["metadata"]["feature_names"]) if n.startswith("customer__")]
