@@ -48,6 +48,11 @@ The training pipeline's deploy step SHALL serve a version that passed the gate, 
 - **WHEN** the deploy pipeline deploys the previous version
 - **THEN** the InferenceService returns to it, and the registry marks it `production`
 
+#### Scenario: Deploy fails before promotion
+
+- **WHEN** the new version does not answer with a score, or its Service cannot be labelled for the waypoint
+- **THEN** the InferenceService returns to the previous version, the registry keeps the previous version as `production`, and the step fails
+
 ### Requirement: Autoscaling and metrics
 The predictor SHALL scale between a minimum and a maximum number of replicas with KEDA, on Triton's mean request queue time read from the platform's metrics store, and every replica SHALL use the shared GPU claim. Triton's metrics SHALL be scraped, and a Grafana dashboard in the platform's Grafana SHALL show the request rate, queue and compute time, replicas, GPU utilization and the fraud service's model calls.
 
@@ -75,6 +80,10 @@ A registered version that passed its gate MAY be served as a challenger next to 
 #### Scenario: Step fails
 - **WHEN** the analysis of a weight step fails
 - **THEN** the weights return to zero, the challenger service is removed and the pipeline fails with the failing metric
+
+#### Scenario: Cutover fails
+- **WHEN** the final weight cannot be set to zero, or the champion's InferenceService cannot be moved to the challenger's version and probed
+- **THEN** the weights are zero, the challenger service is removed and its version archived, the champion's InferenceService is redeployed to the champion's version, and the pipeline fails
 
 #### Scenario: Promotion
 - **WHEN** the promotion pipeline completes its steps

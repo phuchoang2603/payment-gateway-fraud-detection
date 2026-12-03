@@ -19,7 +19,7 @@ from sklearn.metrics import precision_recall_curve
 
 from risk_model.data import DatasetReader, Split
 from risk_model.drift import profile
-from risk_model.evaluate import MARGIN, GateEvaluator, measure, pr_curve_html
+from risk_model.evaluate import GateEvaluator, measure, pr_curve_html
 from risk_model.lake import catalog
 from risk_model.objects import download, upload, write_text
 from risk_model.split import Window, WindowSplitter
@@ -260,7 +260,7 @@ def parser():
     command.add_argument("--run-dir", required=True)
     command.add_argument("--production", default="")
     command.add_argument("--production-uri", default="")
-    command.add_argument("--margin", type=float, default=MARGIN)
+    command.add_argument("--margin", type=float, required=True)
     command = commands.add_parser("experiments")
     command.set_defaults(function=experiments)
     command.add_argument("--spec", required=True)

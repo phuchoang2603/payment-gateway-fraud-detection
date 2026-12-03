@@ -15,7 +15,6 @@ from fraud_feast.lake import read_json, write_json
 
 from risk_model import drift, kube, triton
 from risk_model.data import CHUNK_DAYS, DatasetReader
-from risk_model.evaluate import MARGIN
 from risk_model.lake import catalog
 from risk_model.objects import read_text, write_text
 from risk_model.registry import RegistryClient
@@ -41,11 +40,11 @@ def flags(**values):
 def plan_windows(
     *,
     run_id,
+    train_days: int,
+    validation_days: int,
+    test_days: int,
+    lag_days: int,
     create_time="",
-    train_days: int = 56,
-    validation_days: int = 14,
-    test_days: int = 14,
-    lag_days: int = 1,
     force: bool = False,
     fixed_train="",
     fixed_validation="",
@@ -175,6 +174,18 @@ def split_windows(*, snapshot, train, validation, test, run_id):
     return {"report": uri}
 
 
+def worker_job(run_id, name, args, timeout):
+    """Runs one worker command in a GPU TrainJob of the run and waits for it to finish."""
+    kube.train_job(
+        name,
+        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
+        os.environ["ML_IMAGE"],
+        ["python", "-m", "risk_model.worker"],
+        args,
+        timeout,
+    )
+
+
 def tune_params(
     *,
     snapshot,
@@ -280,14 +291,7 @@ def fit_on_gpu(
             run_dir=root,
         ),
     ]
-    kube.train_job(
-        f"payment-risk-fit-{run_id[:8]}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
-        arguments,
-        timeout_seconds,
-    )
+    worker_job(run_id, f"payment-risk-fit-{run_id[:8]}", arguments, timeout_seconds)
     return {"model_uri": f"{root}/model", "fit": f"{root}/fit.json"}
 
 
@@ -299,7 +303,7 @@ def gate(
     test,
     model_uri,
     run_id,
-    margin: float = MARGIN,
+    margin: float,
     timeout_seconds: int = 3600,
 ):
     """Measures the new model against its baseline and production on the test window and decides.
@@ -324,14 +328,7 @@ def gate(
             margin=margin,
         ),
     ]
-    kube.train_job(
-        f"payment-risk-gate-{run_id[:8]}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
-        arguments,
-        timeout_seconds,
-    )
+    worker_job(run_id, f"payment-risk-gate-{run_id[:8]}", arguments, timeout_seconds)
     report = read_json(f"{root}/gate.json")
     return {
         "passed": report["passed"],
@@ -350,11 +347,9 @@ def experiments(*, run_id, spec, timeout_seconds: int = 3600):
     token = uuid.uuid4().hex[:8]
     root = f"{directory(run_id)}/experiments-{token}"
     write_text(f"{root}/spec.json", spec, "application/json")
-    kube.train_job(
+    worker_job(
+        run_id,
         f"payment-risk-experiments-{token}",
-        {"app.kubernetes.io/name": "payment-risk", "pipeline-run": run_id},
-        os.environ["ML_IMAGE"],
-        ["python", "-m", "risk_model.worker"],
         ["experiments", *flags(spec=f"{root}/spec.json", run_dir=root)],
         timeout_seconds,
     )
@@ -404,8 +399,8 @@ def record_version(*, snapshot, model_uri, report, fit, params, run_id, experime
 def roll_out(*, version, run_id, role: str = "champion"):
     """Serves a passing version as the champion or the challenger, checks it answers with a score, then records it.
 
-    A champion that fails to serve or to score restores the previous production version and raises. A
-    challenger that fails is removed and raises, and leaves the champion alone.
+    A champion that fails to serve, to score or to label its service for the waypoint restores the previous
+    production version and raises. A challenger that fails is removed and raises, and leaves the champion alone.
     """
     registry = RegistryClient()
     registry.require_passing(version)
@@ -423,15 +418,15 @@ def roll_out(*, version, run_id, role: str = "champion"):
         registry.mark_challenger(version, run_id)
         return {"deployed": version, "previous": champion}
     previous = registry.production()
-    kube.inference_service(version, predictor)
     try:
+        kube.inference_service(version, predictor)
         triton.probe(kube.wait_ready(kube.INFERENCE_NAME, version), version)
+        if os.environ.get("SERVING_WAYPOINT"):
+            kube.use_waypoint()
     except Exception:
         if previous and previous != version:
             kube.inference_service(previous, predictor)
         raise
-    if os.environ.get("SERVING_WAYPOINT"):
-        kube.use_waypoint()
     registry.promote(version, run_id)
     return {"deployed": version, "previous": previous or ""}
 
@@ -442,20 +437,18 @@ def promote_challenger(*, run_id, steps_percent: str = "", timeout: int = 3600):
     `steps_percent` lists the weights, at most the experiment's cap, and defaults to the chart's steps. A failed
     or erroring analysis puts the weights back to zero, removes the challenger service, archives its version and
     raises. After the last step the challenger is removed and then the champion service is updated to its
-    version, so the single GPU node never holds three model servers at once.
+    version, so the single GPU node never holds three model servers at once. A cutover that fails removes the
+    challenger and redeploys the champion.
     """
     registry = RegistryClient()
     challenger, champion = registry.challenger(), registry.production()
     if challenger is None or champion is None or challenger == champion:
         raise ValueError("there is no challenger running beside a different champion")
-    cap = int(os.environ.get("EXPERIMENT_MAX_PERCENT", "20"))
-    plan = [
-        int(part)
-        for part in (steps_percent or os.environ.get("EXPERIMENT_STEPS", "5,20")).split(",")
-    ]
+    cap = int(os.environ["EXPERIMENT_MAX_PERCENT"])
+    plan = [int(part) for part in (steps_percent or os.environ["EXPERIMENT_STEPS"]).split(",")]
     if plan != sorted(set(plan)) or plan[0] <= 0 or plan[-1] > cap:
         raise ValueError(f"the steps must rise from above 0 to at most {cap} percent")
-    window = os.environ.get("EXPERIMENT_WINDOW", "10m")
+    window = os.environ["EXPERIMENT_WINDOW"]
     predictor = json.loads(os.environ.get("SERVING_PREDICTOR", "{}"))
 
     def remove():
@@ -480,14 +473,16 @@ def promote_challenger(*, run_id, steps_percent: str = "", timeout: int = 3600):
     except Exception:
         remove()
         raise
-    kube.set_weights(0)
-    kube.delete(kube.INFERENCE, kube.CHALLENGER_NAME)
-    kube.inference_service(challenger, predictor)
     try:
+        kube.set_weights(0)
+        kube.delete(kube.INFERENCE, kube.CHALLENGER_NAME)
+        kube.inference_service(challenger, predictor)
         triton.probe(kube.wait_ready(kube.INFERENCE_NAME, challenger), challenger)
     except Exception:
-        kube.inference_service(champion, predictor)
-        registry.retire(challenger)
+        try:
+            remove()
+        finally:
+            kube.inference_service(champion, predictor)
         raise
     registry.promote(challenger, run_id)
     return {"promoted": challenger, "previous": champion}
