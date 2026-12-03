@@ -28,6 +28,9 @@ FIELDS = (
 )
 
 
+CONNECT_TIMEOUT_SECONDS = 3
+
+
 def connection() -> dict:
     return {
         "host": os.environ["RAG_DB_HOST"],
@@ -36,6 +39,7 @@ def connection() -> dict:
         "user": os.environ["RAG_DB_USER"],
         "password": os.environ["RAG_DB_PASSWORD"],
         "sslmode": "require",
+        "connect_timeout": CONNECT_TIMEOUT_SECONDS,
     }
 
 
