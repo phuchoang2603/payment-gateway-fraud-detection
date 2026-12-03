@@ -59,8 +59,7 @@ def report(name: str, checks: dict) -> None:
         raise SystemExit(f"{name} failed: {', '.join(failed)}")
 
 
-def chunk_rows(documents: list[corpus.Document], version: str) -> list[dict]:
-    settings = corpus.settings()["chunker"]
+def chunk_rows(documents: list[corpus.Document], version: str, settings: dict) -> list[dict]:
     now = datetime.now(UTC)
     return [
         {
@@ -102,7 +101,7 @@ def publish() -> None:
             write_text(storage, f"{prefix}/documents/{document.doc_id}.md", document.text)
         manifest = corpus.manifest(documents, version, settings, model, revision)
         write_text(storage, f"{prefix}/manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
-    skip = already_stored(version, len(chunk_rows(documents, version)))
+    skip = already_stored(version, len(chunk_rows(documents, version, settings)))
     print(json.dumps({"knowledge_version": version, "documents": len(documents), "skip": skip}))
     output("version", version)
     output("skip", "true" if skip else "false")
@@ -127,7 +126,7 @@ def stage_chunks() -> None:
     for document, entry in zip(documents, manifest["documents"]):
         if document.sha256 != entry["sha256"]:
             raise SystemExit(f"{document.doc_id}: stored document does not match its manifest hash")
-    rows = chunk_rows(documents, version)
+    rows = chunk_rows(documents, version, manifest["chunker"])
     schema = pa.schema([field for field in offline.SCHEMA if field.name != "embedding"])
     with storage.open(run_uri("chunks.parquet"), "wb") as stream:
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), stream)
