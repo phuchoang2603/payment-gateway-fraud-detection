@@ -123,7 +123,8 @@
       "dockerfile": "infra/docker/feast.Dockerfile",
       "paths": [
         "infra/docker/feast.Dockerfile",
-        "src/data-pipeline/feast"
+        "src/data-pipeline/feast",
+        "contracts/features/fraud-snapshot-v3.yaml"
       ]
     },
     {
@@ -133,7 +134,8 @@
       "dockerfile": "infra/docker/streaming.Dockerfile",
       "paths": [
         "infra/docker/streaming.Dockerfile",
-        "src/data-pipeline/streaming"
+        "src/data-pipeline/streaming",
+        "contracts"
       ]
     },
     {
@@ -151,7 +153,9 @@
         "contracts/payments/v1",
         "contracts/features/fraud-snapshot-v3.yaml",
         "docs/payment-gateway/architecture.md",
-        "docs/data/products/silver-payments"
+        "docs/data/products/silver-payments",
+        "src/llm/rag_serving/pyproject.toml",
+        "src/llm/risk_serving/pyproject.toml"
       ]
     },
     {
@@ -164,7 +168,9 @@
         "src/llm/pyproject.toml",
         "src/llm/uv.lock",
         "src/llm/common",
-        "src/llm/rag_serving"
+        "src/llm/rag_serving",
+        "src/llm/rag_pipeline/pyproject.toml",
+        "src/llm/risk_serving/pyproject.toml"
       ]
     },
     {
@@ -200,7 +206,8 @@
         "infra/docker/drift.Dockerfile",
         "src/ml/risk_model/__init__.py",
         "src/ml/risk_model/drift.py",
-        "src/ml/risk_model/drift_service.py"
+        "src/ml/risk_model/drift_service.py",
+        "src/ml/risk_model/drift_schemas.py"
       ]
     },
     {
@@ -213,7 +220,10 @@
         "src/llm/pyproject.toml",
         "src/llm/uv.lock",
         "src/llm/risk_serving",
-        "src/llm/common/fraud_rag_common/mcp_analysis.py"
+        "src/llm/common/fraud_rag_common/mcp_analysis.py",
+        "src/llm/common/pyproject.toml",
+        "src/llm/rag_pipeline/pyproject.toml",
+        "src/llm/rag_serving/pyproject.toml"
       ]
     }
   ]

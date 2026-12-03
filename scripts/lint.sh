@@ -31,9 +31,14 @@ lint_python() (
 )
 
 lint_python_scripts() {
-  ruff check --target-version py311 scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
-  ruff format --check scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  ruff check --target-version py311 scripts/check-image-inputs.py scripts/ci-matrix.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  ruff format --check scripts/check-image-inputs.py scripts/ci-matrix.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
   python3 scripts/codegen-features.py --check
+  python3 scripts/codegen-proto.py --check
+}
+
+lint_image_inputs() {
+  python3 scripts/check-image-inputs.py
 }
 
 lint_data_product() {
@@ -98,6 +103,7 @@ lint_helm() {
 }
 
 lint_python_scripts
+lint_image_inputs
 each_project go.mod lint_go
 each_project pyproject.toml lint_python
 lint_contracts

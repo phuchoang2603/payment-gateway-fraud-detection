@@ -4,3 +4,5 @@ src/data-pipeline/streaming/jvm/src/main/java/dev/fraud/stream/Contract.java lin
 src/payment-gateway/fraud/internal/adapters/feast/contract.gen.go linguist-generated=true
 src/data-pipeline/feast/fraud_feast/contract.py linguist-generated=true
 src/llm/risk_serving/fraud_risk_serving/contract.py linguist-generated=true
+**/*_pb2.py linguist-generated=true
+**/*_pb2.pyi linguist-generated=true

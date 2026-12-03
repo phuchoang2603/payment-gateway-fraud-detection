@@ -6,11 +6,11 @@ GitHub Actions validates pull requests and `main`; successful checks gate image 
 
 | Workflow | Validation |
 |---|---|
-| [CI](../../.github/workflows/ci.yml) | `devenv tasks run repo:lint`: shared and repository ast-grep rules, golangci-lint with domain import rules, Ruff, import-linter, contract lint, generated-reference diff, Helm lint/render for all charts and values; JVM operator tests |
+| [CI](../../.github/workflows/ci.yml) | `devenv tasks run repo:lint`: shared and repository ast-grep rules, golangci-lint with domain import rules, Ruff, import-linter, contract lint, generated-reference diff, protobuf binding freshness, Dockerfile COPY coverage by image paths, Helm lint/render for all charts and values; JVM operator tests |
 | [Go CI](../../.github/workflows/go-ci.yml) | Unit tests, Postgres integration tests through testcontainers, changed-code mutation testing on PRs |
 | [Python CI](../../.github/workflows/python-ci.yml) | pytest and coverage per project; knowledge API mutation results for affected knowledge API code |
 
-Every job runs inside devenv through the shared reusable workflow. [`scripts/lint.sh`](../../scripts/lint.sh) holds the static checks and [`scripts/check.sh`](../../scripts/check.sh) the tests; each project runs in its own job and every project runs on every push.
+Every test job runs inside devenv through the shared reusable workflow; the `projects` job in Go CI and Python CI runs [`scripts/ci-matrix.py`](../../scripts/ci-matrix.py) on the runner to derive its project matrix from the tree. [`scripts/lint.sh`](../../scripts/lint.sh) holds the static checks and [`scripts/check.sh`](../../scripts/check.sh) the tests; each project runs in its own job and every project runs on every push.
 
 ## Test techniques
 

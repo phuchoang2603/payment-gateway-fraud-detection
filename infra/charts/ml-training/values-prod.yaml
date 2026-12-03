@@ -5,7 +5,5 @@ config:
   S3_PATH_STYLE: 'true'
   FEAST_REGISTRY: s3://talos-proxmox-prod-platform/runs/payment-gateway/feast/registry.pb
   RUN_ROOT: s3://talos-proxmox-prod-platform/runs/payment-gateway/ml
-drift:
-  enabled: true
 experiment:
   enabled: true

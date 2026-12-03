@@ -1,6 +1,5 @@
 global:
   imageTags:
-    ghcr.io/phuchoang2603/payment-gateway-fraud-detection: dev
     ghcr.io/phuchoang2603/payment-gateway-fraud-detection/connect-debezium: dev
 kafka:
   clusterName: payment-gateway-kafka
