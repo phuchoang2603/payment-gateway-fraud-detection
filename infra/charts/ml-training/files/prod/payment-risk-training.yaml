@@ -1262,8 +1262,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1322,8 +1320,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1378,8 +1374,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1423,8 +1417,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1479,8 +1471,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1539,8 +1529,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1595,8 +1583,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1640,8 +1626,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1696,8 +1680,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1741,8 +1723,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1797,8 +1777,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1857,8 +1835,6 @@ platforms:
               envVar: ICEBERG_OAUTH2_URI
             - configMapKey: FEAST_REGISTRY
               envVar: FEAST_REGISTRY
-            - configMapKey: FEAST_S3_ENDPOINT_URL
-              envVar: FEAST_S3_ENDPOINT_URL
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT

@@ -588,8 +588,6 @@ resource:
 {{- end -}}
 
 {{- define "data-pipelines.feastEnv" -}}
-- name: FEAST_S3_ENDPOINT_URL
-  value: {{ .Values.config.S3_ENDPOINT | quote }}
 {{ include "data-pipelines.checksumEnv" . }}
 - name: AWS_DEFAULT_REGION
   value: {{ .Values.config.AWS_REGION | quote }}
