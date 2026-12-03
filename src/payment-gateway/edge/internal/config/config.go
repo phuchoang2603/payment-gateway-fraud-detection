@@ -11,12 +11,11 @@ import (
 )
 
 const (
-	defaultAddress                 = ":8080"
-	defaultShutdownTimeout         = 10 * time.Second
-	defaultPaymentsTimeout         = 6 * time.Second
-	defaultVaultTimeout            = 2 * time.Second
-	defaultTrustedProxyHeader      = "X-Forwarded-For"
-	defaultSyntheticFingerprintKey = "synthetic-fingerprint-v1"
+	defaultAddress            = ":8080"
+	defaultShutdownTimeout    = 10 * time.Second
+	defaultPaymentsTimeout    = 6 * time.Second
+	defaultVaultTimeout       = 2 * time.Second
+	defaultTrustedProxyHeader = "X-Forwarded-For"
 )
 
 // Environment:
@@ -32,7 +31,7 @@ const (
 //	EDGE_TRUSTED_PROXY_HEADER         header carrying the client address, default X-Forwarded-For
 //	EDGE_TRUSTED_PROXY_HOPS           trusted proxies appending to that header, default 1
 //	EDGE_FINGERPRINT_KEY              secret key for real integrations (required)
-//	EDGE_SYNTHETIC_FINGERPRINT_KEY    non-secret key for synthetic integrations, default synthetic-fingerprint-v1
+//	EDGE_SYNTHETIC_FINGERPRINT_KEY    non-secret key for synthetic integrations (required)
 //	EDGE_CHECKOUT_COOKIE_KEY          secret binding hosted-form CSRF tokens to a session (required)
 //	EDGE_COOKIE_SECURE                set false only for plain-HTTP local runs, default true
 type Config struct {
@@ -58,14 +57,13 @@ func FromEnv() (Config, error) {
 
 func FromLookup(lookup func(string) string) (Config, error) {
 	cfg := Config{
-		Address:                 defaultAddress,
-		ShutdownTimeout:         defaultShutdownTimeout,
-		PaymentsTimeout:         defaultPaymentsTimeout,
-		VaultTimeout:            defaultVaultTimeout,
-		TrustedProxyHeader:      defaultTrustedProxyHeader,
-		TrustedProxyHops:        1,
-		SyntheticFingerprintKey: defaultSyntheticFingerprintKey,
-		CookieSecure:            true,
+		Address:            defaultAddress,
+		ShutdownTimeout:    defaultShutdownTimeout,
+		PaymentsTimeout:    defaultPaymentsTimeout,
+		VaultTimeout:       defaultVaultTimeout,
+		TrustedProxyHeader: defaultTrustedProxyHeader,
+		TrustedProxyHops:   1,
+		CookieSecure:       true,
 	}
 	setString := func(target *string, name string) {
 		if value := lookup(name); value != "" {
@@ -132,7 +130,6 @@ func (c Config) Validate() error {
 		{"EDGE_PAYMENTS_ADDR", c.PaymentsAddr},
 		{"EDGE_VAULT_ADDRESS", c.VaultAddr},
 		{"EDGE_PUBLIC_BASE_URL", c.PublicBaseURL},
-		{"EDGE_TRUSTED_PROXY_HEADER", c.TrustedProxyHeader},
 		{"EDGE_FINGERPRINT_KEY", c.FingerprintKey},
 		{"EDGE_SYNTHETIC_FINGERPRINT_KEY", c.SyntheticFingerprintKey},
 		{"EDGE_CHECKOUT_COOKIE_KEY", c.CheckoutCookieKey},
