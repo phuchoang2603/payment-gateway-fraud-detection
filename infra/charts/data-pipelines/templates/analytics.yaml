@@ -31,5 +31,5 @@ spec:
         successCondition: status.currentState.currentStateSummary == ResourceReleased
         failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
         manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "main" "silver/benchmark" "product" "silver-payments" "stage" "dp2-benchmark" "sizing" $sizing "extraEnv" (list (dict "name" "RUN_ID" "value" "{{workflow.name}}") (dict "name" "RUN_REPORT_ROOT" "value" $.Values.analytics.reportRoot) (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" "29") )) | nindent 10 }}
+          {{- include "data-pipelines.spark-application" (dict "root" $ "main" "silver/benchmark" "product" "silver-payments" "stage" "dp2-benchmark" "sizing" $sizing "reportRoot" $.Values.analytics.reportRoot "extraEnv" (list (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" (toString $.Values.analytics.lookbackDays)))) | nindent 10 }}
 {{- end }}

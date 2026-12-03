@@ -373,10 +373,7 @@ audit-{{ "{{workflow.name}}" }}
     image: {{ include "data-pipelines.image" (dict "image" .root.Values.images.spark "global" .root.Values.global) | quote }}
     command: {{ .command | toJson }}
     env:
-      - name: RUN_ID
-        value: {{ "{{workflow.name}}" | quote }}
-      - name: RUN_REPORT_ROOT
-        value: {{ .reportRoot | quote }}
+      {{- include "data-pipelines.runEnv" . | nindent 6 }}
       {{- if .ranged }}
       - name: DP_START
         value: {{ "{{inputs.parameters.start}}" | quote }}
@@ -433,6 +430,13 @@ audit-{{ "{{workflow.name}}" }}
       requests: {cpu: 50m}
       limits: {memory: 1Gi}
     {{- include "data-pipelines.securityContext" .root | nindent 4 }}
+{{- end -}}
+
+{{- define "data-pipelines.runEnv" -}}
+- name: RUN_ID
+  value: {{ "{{workflow.name}}" | quote }}
+- name: RUN_REPORT_ROOT
+  value: {{ .reportRoot | quote }}
 {{- end -}}
 
 {{- define "data-pipelines.spark-application" -}}
@@ -518,6 +522,7 @@ spec:
               limits:
                 ephemeral-storage: {{ $sizing.driver.ephemeralStorage | quote }}
             env:
+              {{- include "data-pipelines.runEnv" . | nindent 14 }}
               {{- include "data-pipelines.lakeEnv" .root | nindent 14 }}
               - name: SPARK_SHUFFLE_PARTITIONS
                 value: {{ $sizing.shufflePartitions | quote }}
