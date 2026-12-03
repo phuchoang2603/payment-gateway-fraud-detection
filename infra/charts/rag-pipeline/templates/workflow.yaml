@@ -3,6 +3,7 @@
 {{- $metadata := include "rag-pipeline.image" (dict "image" .Values.images.metadata "global" .Values.global) }}
 {{- $pending := "{{tasks.publish-corpus.outputs.parameters.skip}} == false" }}
 {{- $version := "{{tasks.publish-corpus.outputs.parameters.version}}" }}
+{{- $knowledgeRoot := printf "s3://%s/datasets/payment-gateway/knowledge" .Values.storage.bucket }}
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -80,7 +81,7 @@ spec:
           - name: KNOWLEDGE_VERSION
             value: "{{ "{{inputs.parameters.version}}" }}"
           - name: KNOWLEDGE_ROOT
-            value: s3://{{ .Values.storage.bucket }}/datasets/payment-gateway/knowledge
+            value: {{ $knowledgeRoot | quote }}
           - name: RUN_ROOT
             value: s3://{{ .Values.storage.bucket }}/runs/payment-gateway/knowledge/{{ "{{workflow.name}}" }}
           - name: EMBEDDING_REVISION
@@ -135,6 +136,8 @@ spec:
         env:
           - name: KNOWLEDGE_VERSION
             value: "{{ "{{workflow.outputs.parameters.knowledge-version}}" }}"
+          - name: KNOWLEDGE_ROOT
+            value: {{ $knowledgeRoot | quote }}
           - name: WORKFLOW_STATUS
             value: "{{ "{{workflow.status}}" }}"
           - name: RUN_ID
