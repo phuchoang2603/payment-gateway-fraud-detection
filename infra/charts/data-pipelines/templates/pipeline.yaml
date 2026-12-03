@@ -1,7 +1,7 @@
 {{- if .Values.pipeline.enabled }}
 {{- $sizing := index .Values.spark.profiles .Values.pipeline.profile }}
 {{- $report := printf "%s/%s/gold.json" .Values.pipeline.reportRoot "{{workflow.name}}" }}
-{{- $range := list (dict "name" "DP_START" "value" "{{inputs.parameters.start}}") (dict "name" "DP_END" "value" "{{inputs.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" (toString .Values.pipeline.lookbackDays)) (dict "name" "RUN_ID" "value" "{{workflow.name}}") (dict "name" "RUN_REPORT_ROOT" "value" .Values.pipeline.reportRoot) (dict "name" "DP_CODE_VERSION" "value" (include "data-pipelines.codeVersion" .)) }}
+{{- $range := list (dict "name" "DP_START" "value" "{{inputs.parameters.start}}") (dict "name" "DP_END" "value" "{{inputs.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" (toString .Values.pipeline.lookbackDays)) (dict "name" "DP_CODE_VERSION" "value" (include "data-pipelines.codeVersion" .)) }}
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -145,7 +145,7 @@ spec:
         successCondition: status.currentState.currentStateSummary == ResourceReleased
         failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
         manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "silver/curate" "product" "silver-payments" "stage" "silver" "sizing" $sizing "extraEnv" $range) | nindent 10 }}
+          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "silver/curate" "product" "silver-payments" "stage" "silver" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 10 }}
     - name: gold
       inputs:
         parameters:
@@ -158,7 +158,7 @@ spec:
         successCondition: status.currentState.currentStateSummary == ResourceReleased
         failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
         manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "gold/features" "product" "gold-features" "stage" "gold" "sizing" $sizing "extraEnv" $range) | nindent 10 }}
+          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "gold/features" "product" "gold-features" "stage" "gold" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 10 }}
 {{- include "data-pipelines.plan" (dict "root" $ "name" "plan-silver" "layer" "silver") | nindent 4 }}
 {{- include "data-pipelines.plan" (dict "root" $ "name" "plan-gold" "layer" "gold") | nindent 4 }}
 {{- include "data-pipelines.marts-step" (dict "root" $ "name" "plan-marts" "command" (list "python" "-m" "batch.gold.marts" "plan") "reportRoot" .Values.pipeline.reportRoot "ranged" true "decision" true) | nindent 4 }}

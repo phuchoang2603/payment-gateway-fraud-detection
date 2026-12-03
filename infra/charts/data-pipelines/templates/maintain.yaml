@@ -39,7 +39,7 @@ spec:
         successCondition: status.currentState.currentStateSummary == ResourceReleased
         failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
         manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "stem" "maintain-lakehouse" "main" "maintenance" "product" "lakehouse" "stage" "maintenance" "sizing" $sizing "extraEnv" (list (dict "name" "RUN_ID" "value" "{{workflow.name}}") (dict "name" "RUN_REPORT_ROOT" "value" .Values.maintenance.reportRoot) (dict "name" "MAINTENANCE_TASK" "value" "{{workflow.parameters.task}}") (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}"))) | nindent 10 }}
+          {{- include "data-pipelines.spark-application" (dict "root" $ "stem" "maintain-lakehouse" "main" "maintenance" "product" "lakehouse" "stage" "maintenance" "sizing" $sizing "reportRoot" .Values.maintenance.reportRoot "extraEnv" (list (dict "name" "MAINTENANCE_TASK" "value" "{{workflow.parameters.task}}") (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}"))) | nindent 10 }}
 {{- include "data-pipelines.publish" (dict "root" $ "pipelines" "maintain-lakehouse" "dataset" .Values.bronze.datasetVersion) | nindent 4 }}
 ---
 apiVersion: argoproj.io/v1alpha1

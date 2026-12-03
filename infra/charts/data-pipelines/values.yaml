@@ -100,6 +100,7 @@ analytics:
   enabled: false
   profile: dev
   reportRoot: s3://platform-dev/runs/payment-gateway/analytics
+  lookbackDays: 29
   activeDeadlineSeconds: 14400
 maintenance:
   enabled: false
