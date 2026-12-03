@@ -1,13 +1,12 @@
 import os
 import time
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
 PIPELINE_SERVICE = "argo"
 PIPELINE = "rag-knowledge"
 STORAGE_SERVICE = "platform-object-storage"
-KNOWLEDGE_PREFIX = "datasets/payment-gateway/knowledge"
 CHUNKS_TABLE = 'clickhouse.default.lakehouse."knowledge.chunks"'
 
 
@@ -55,13 +54,13 @@ class Catalog:
             {"timestamp": int(time.time() * 1000), "executionStatus": status_for(argo_status), "executionId": run_id},
         )
 
-    def corpus(self, version: str) -> dict:
+    def corpus(self, knowledge_root: str, version: str) -> dict:
         return self._put(
             "v1/containers",
             {
                 "name": f"knowledge-{version}",
                 "service": STORAGE_SERVICE,
-                "prefix": f"{KNOWLEDGE_PREFIX}/{version}/",
+                "prefix": f"{urlsplit(knowledge_root).path.strip('/')}/{version}/",
                 "description": f"RAG knowledge corpus {version}: rendered and synthetic documents with their manifest",
             },
         )
@@ -80,13 +79,13 @@ class Catalog:
         )
 
 
-def publish(catalog: Catalog, argo_status: str, run_id: str, version: str) -> dict:
+def publish(catalog: Catalog, argo_status: str, run_id: str, version: str, knowledge_root: str) -> dict:
     pipeline = catalog.pipeline()
     catalog.status(argo_status, run_id)
     summary = {"pipeline": PIPELINE, "status": status_for(argo_status), "lineage_edges": 0}
     if argo_status == "Succeeded":
         if not version:
             raise ValueError("a successful run must have a knowledge version")
-        catalog.lineage(pipeline, catalog.corpus(version))
+        catalog.lineage(pipeline, catalog.corpus(knowledge_root, version))
         summary["lineage_edges"] = 1
     return summary

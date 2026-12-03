@@ -190,6 +190,7 @@ def publish_catalog() -> None:
         os.environ["WORKFLOW_STATUS"],
         os.environ["RUN_ID"],
         os.environ.get("KNOWLEDGE_VERSION", ""),
+        os.environ["KNOWLEDGE_ROOT"],
     )
     print(json.dumps(summary, sort_keys=True))
 
