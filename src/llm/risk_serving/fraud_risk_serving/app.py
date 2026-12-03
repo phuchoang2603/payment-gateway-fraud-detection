@@ -14,6 +14,7 @@ from prometheus_client import CollectorRegistry, Counter, Histogram, make_asgi_a
 from fraud_risk_serving.drivers import Reference
 from fraud_risk_serving.features import VIEW_FIELDS, CustomerFeatures, RiskRequest, customer_features, features
 from fraud_risk_serving.model import Model
+from fraud_risk_serving.upstream import UpstreamTimeout
 
 
 def rounded(value):
@@ -44,7 +45,7 @@ def create_app(transport=None):
                 try:
                     result = await features(state["client"], feast_url, request, datetime.now(UTC))
                 except ValueError as error:
-                    status = "timeout" if "Timeout" in str(error) else "error"
+                    status = "timeout" if isinstance(error, UpstreamTimeout) else "error"
                     for view in VIEW_FIELDS:
                         statuses.labels(view, status).inc()
                     raise
