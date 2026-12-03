@@ -35,11 +35,15 @@ capabilities:
 {{- toYaml $roles -}}
 {{- end -}}
 
+{{- define "payment-gateway.database-secret" -}}
+{{- printf "%s-%s" .cluster (.role | replace "_" "-") -}}
+{{- end -}}
+
 {{- define "payment-gateway.database-url-env" -}}
 - name: {{ .env }}
   valueFrom:
     secretKeyRef:
-      name: {{ printf "%s-%s" .cluster (.role | replace "_" "-") }}
+      name: {{ include "payment-gateway.database-secret" . }}
       key: url
 {{- end -}}
 
