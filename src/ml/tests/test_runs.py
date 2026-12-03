@@ -1,9 +1,7 @@
-"""Tests for the Kubeflow Pipelines client: finding versions, starting runs and listing automatic ones."""
+"""Tests for the Kubeflow Pipelines client: starting runs, listing automatic ones and its experiment."""
 
 import io
 import json
-
-import pytest
 
 from risk_model import runs
 from risk_model.cluster import SERVICE_ACCOUNT
@@ -12,7 +10,7 @@ from risk_model.runs import PIPELINE, Pipelines
 
 def pipelines(responses):
     """Returns a client whose `call` answers from `responses(method, path, count)`, and its call log."""
-    client = Pipelines(base="http://kfp:8888/", sleep=lambda _: None)
+    client = Pipelines(base="http://kfp:8888/")
     calls = []
 
     def call(method, path, body=None):
@@ -21,29 +19,6 @@ def pipelines(responses):
 
     client.call = call
     return client, calls
-
-
-def test_the_version_is_found_by_name_once_it_appears():
-    """The version is found by name once it appears."""
-
-    def responses(method, path, count):
-        if path.startswith("/pipelines?"):
-            return {"pipelines": [{"display_name": PIPELINE, "pipeline_id": "p1"}]}
-        versions = [{"display_name": "old", "pipeline_version_id": "v0"}]
-        if count >= 5:
-            versions.append({"display_name": "wanted", "pipeline_version_id": "v9"})
-        return {"pipeline_versions": versions}
-
-    client, calls = pipelines(responses)
-    assert client.version("wanted", timeout=60) == ("p1", "v9")
-    assert len(calls) == 6
-
-
-def test_a_version_that_never_appears_times_out():
-    """A version that never appears times out."""
-    client, _ = pipelines(lambda *_: {"pipelines": []})
-    with pytest.raises(TimeoutError, match="did not appear"):
-        client.version("wanted", timeout=0)
 
 
 def test_starting_a_run_uses_the_newest_pipeline_version_and_the_training_account():
@@ -188,8 +163,6 @@ def test_the_namespace_in_every_query_follows_the_configuration(monkeypatch):
 
     client, _ = pipelines(responses)
     client.experiment()
-    with pytest.raises(TimeoutError):
-        client.version("v", timeout=0)
     assert ("GET", "/experiments?namespace=team&page_size=100") in seen
     assert ("POST", "/experiments") in seen
     assert json.dumps(seen).count("namespace=gateway-ml") == 0
