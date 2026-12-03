@@ -178,6 +178,10 @@ def test_explicit_windows_skip_planning_and_always_run(monkeypatch, files):
     monkeypatch.setattr(steps, "catalog", lambda: pytest.fail("the lake must not be read"))
     result = steps.plan_windows(
         run_id="r1",
+        train_days=56,
+        validation_days=14,
+        test_days=14,
+        lag_days=1,
         fixed_train=TRAIN,
         fixed_validation=VALIDATION,
         fixed_test=TEST,
@@ -193,6 +197,10 @@ def test_explicit_windows_skip_planning_and_always_run(monkeypatch, files):
     with pytest.raises(ValueError):
         steps.plan_windows(
             run_id="r1",
+            train_days=56,
+            validation_days=14,
+            test_days=14,
+            lag_days=1,
             fixed_train=TRAIN,
             fixed_validation=TRAIN,
             fixed_test=TEST,
@@ -778,6 +786,9 @@ def promoting(serve, monkeypatch):
     serve.registry.running = "v2"
     serve.weights, serve.analyses, serve.verdict = [], [], ("Successful", "")
     monkeypatch.setenv("SERVING_PREDICTOR", json.dumps({"minReplicas": 1}))
+    monkeypatch.setenv("EXPERIMENT_MAX_PERCENT", "20")
+    monkeypatch.setenv("EXPERIMENT_STEPS", "5,20")
+    monkeypatch.setenv("EXPERIMENT_WINDOW", "10m")
     monkeypatch.setattr(steps.kube, "set_weights", lambda percent: serve.weights.append(percent))
 
     def analyse(name, template, args, timeout):
