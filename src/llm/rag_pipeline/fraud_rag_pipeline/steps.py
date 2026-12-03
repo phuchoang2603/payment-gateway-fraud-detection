@@ -83,9 +83,8 @@ def chunk_rows(documents: list[corpus.Document], version: str) -> list[dict]:
 def already_stored(version: str, expected: int) -> bool:
     if offline.rows(offline.table(offline.catalog()), version).num_rows != expected:
         return False
-    _, view = store.definitions(run_uri("embedded.parquet"))
     try:
-        return store.online_entities(view) == expected
+        return store.online_entities() == expected
     except Exception as error:
         print(f"online store not readable yet: {error}")
         return False
@@ -178,11 +177,10 @@ def verify() -> None:
     version = os.environ["KNOWLEDGE_VERSION"]
     expected = offline.rows(offline.table(offline.catalog()), version).to_pylist()
     feature_store = store.store()
-    _, view = store.definitions(run_uri("embedded.parquet"))
     online = store.read(feature_store, [row["chunk_id"] for row in expected])
     report(
         "verify",
-        validation.store_matches(expected, online, store.online_entities(view), store.uses_index(view)),
+        validation.store_matches(expected, online, store.online_entities(), store.uses_index()),
     )
 
 

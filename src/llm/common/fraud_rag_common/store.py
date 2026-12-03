@@ -5,7 +5,6 @@ from urllib.parse import quote
 import psycopg
 from feast import Entity, FeatureStore, FeatureView, Field, FileSource, ValueType
 from feast.infra.key_encoding_utils import deserialize_entity_key
-from feast.infra.online_stores.helpers import compute_table_id
 from feast.repo_config import RepoConfig
 from feast.types import Array, Bool, Float32, String
 from psycopg import sql
@@ -14,6 +13,8 @@ from fraud_rag_common.gateway import DIMENSION
 
 PROJECT = "knowledge_base"
 VIEW = "knowledge_chunks"
+# NOTE: Feast names the online table <project>_<view> while feature view versioning is off.
+TABLE = f"{PROJECT}_{VIEW}"
 FIELDS = (
     "doc_id",
     "title",
@@ -83,17 +84,13 @@ def definitions(source_path: str) -> tuple[Entity, FeatureView]:
     return chunk, view
 
 
-def table_name(view: FeatureView) -> str:
-    return compute_table_id(PROJECT, view, False)
-
-
-def index_statements(table: str) -> list[sql.Composed]:
+def index_statements() -> list[sql.Composed]:
     return [
         sql.SQL("ALTER TABLE {} ALTER COLUMN vector_value TYPE vector({}) USING vector_value::vector({})").format(
-            sql.Identifier(table), sql.Literal(DIMENSION), sql.Literal(DIMENSION)
+            sql.Identifier(TABLE), sql.Literal(DIMENSION), sql.Literal(DIMENSION)
         ),
         sql.SQL("CREATE INDEX IF NOT EXISTS {} ON {} USING hnsw (vector_value vector_cosine_ops)").format(
-            sql.Identifier(f"{table}_hnsw"), sql.Identifier(table)
+            sql.Identifier(f"{TABLE}_hnsw"), sql.Identifier(TABLE)
         ),
     ]
 
@@ -105,14 +102,14 @@ def refresh(feature_store: FeatureStore, frame, source_path: str) -> None:
         feature_store.apply([chunk], objects_to_delete=[view], partial=False)
     feature_store.apply([chunk, view])
     with psycopg.connect(**connection()) as conn:
-        for statement in index_statements(table_name(view)):
+        for statement in index_statements():
             conn.execute(statement)
     feature_store.write_to_online_store(VIEW, frame)
 
 
-def online_entities(view: FeatureView) -> int:
+def online_entities() -> int:
     with psycopg.connect(**connection()) as conn:
-        query = sql.SQL("SELECT count(DISTINCT entity_key) FROM {}").format(sql.Identifier(table_name(view)))
+        query = sql.SQL("SELECT count(DISTINCT entity_key) FROM {}").format(sql.Identifier(TABLE))
         return conn.execute(query).fetchone()[0]
 
 
@@ -131,13 +128,12 @@ def chunk_id_of(entity_key: bytes) -> str:
     return deserialize_entity_key(bytes(entity_key), entity_key_serialization_version=3).entity_values[0].string_val
 
 
-def uses_index(view: FeatureView) -> bool:
-    table = table_name(view)
+def uses_index() -> bool:
     probe = vector_literal([0.0] * (DIMENSION - 1) + [1.0])
     with psycopg.connect(**connection()) as conn:
         conn.execute("SET enable_seqscan = off")
-        rows = conn.execute(sql.SQL("EXPLAIN ") + nearest_query(table), {"q": probe, "k": 5}).fetchall()
-    return any(f"{table}_hnsw" in row[0] for row in rows)
+        rows = conn.execute(sql.SQL("EXPLAIN ") + nearest_query(TABLE), {"q": probe, "k": 5}).fetchall()
+    return any(f"{TABLE}_hnsw" in row[0] for row in rows)
 
 
 def read(feature_store: FeatureStore, chunk_ids: list[str]) -> list[dict | None]:
@@ -154,8 +150,7 @@ def read(feature_store: FeatureStore, chunk_ids: list[str]) -> list[dict | None]
     return rows
 
 
-def search(feature_store: FeatureStore, vector: list[float], top_k: int) -> list[tuple[str, float]]:
-    _, view = definitions("unused")
+def search(vector: list[float], top_k: int) -> list[tuple[str, float]]:
     with psycopg.connect(**connection()) as conn:
-        rows = conn.execute(nearest_query(table_name(view)), {"q": vector_literal(vector), "k": top_k}).fetchall()
+        rows = conn.execute(nearest_query(TABLE), {"q": vector_literal(vector), "k": top_k}).fetchall()
     return [(chunk_id_of(key), float(distance)) for key, distance in rows if distance is not None]

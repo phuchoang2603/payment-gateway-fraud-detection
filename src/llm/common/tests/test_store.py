@@ -1,11 +1,13 @@
+from feast.infra.online_stores.helpers import compute_table_id
+
 from fraud_rag_common import store
 from fraud_rag_common.gateway import DIMENSION
 
 
-def test_feast_table_name_is_the_one_the_index_step_alters():
+def test_table_constant_matches_the_feast_table_the_index_step_alters():
     _, view = store.definitions("s3://bucket/run/embedded.parquet")
 
-    assert store.table_name(view) == "knowledge_base_knowledge_chunks"
+    assert compute_table_id(store.PROJECT, view, False) == store.TABLE == "knowledge_base_knowledge_chunks"
 
 
 def test_feature_view_exposes_every_field_and_a_cosine_vector():
