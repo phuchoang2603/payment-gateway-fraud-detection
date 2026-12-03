@@ -31,8 +31,8 @@ lint_python() (
 )
 
 lint_python_scripts() {
-  ruff check --target-version py311 scripts/check-image-inputs.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
-  ruff format --check scripts/check-image-inputs.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  ruff check --target-version py311 scripts/check-image-inputs.py scripts/ci-matrix.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
+  ruff format --check scripts/check-image-inputs.py scripts/ci-matrix.py scripts/codegen-proto.py scripts/codegen-features.py scripts/release.py
   python3 scripts/codegen-features.py --check
   python3 scripts/codegen-proto.py --check
 }
