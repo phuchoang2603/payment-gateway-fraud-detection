@@ -31,6 +31,7 @@ TRUTH = "LABEL_SOURCE_SIMULATION_TRUTH"
 CHARGEBACK = "LABEL_SOURCE_CHARGEBACK"
 CHARGEBACK_DAYS = 21
 LABEL_LOOKBACK_DAYS = 45
+READ_TIMEOUT_SECONDS = 600
 BUCKETS = 64
 BUCKET = f"cityHash64(payment_id) % {BUCKETS}"
 LABEL_PASSES = 8
@@ -75,9 +76,7 @@ class ClickHouse:
         self.auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
         self.queries = []
 
-    def execute(self, sql: str, settings: dict | None = None, label: str | None = None) -> str:
-        query_id = f"{label or 'marts'}-{time.time_ns()}"
-        params = {"query_id": query_id, **(settings or {})}
+    def _post(self, sql: str, params: dict, timeout: int, what: str) -> str:
         request = urllib.request.Request(
             f"{self.url}?{urllib.parse.urlencode(params)}",
             data=sql.encode(),
@@ -85,31 +84,31 @@ class ClickHouse:
             headers={"Authorization": self.auth},
         )
         try:
-            with urllib.request.urlopen(
-                request, timeout=int(os.environ.get("MARTS_QUERY_TIMEOUT_SECONDS", "7200"))
-            ) as response:
-                response.read()
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read().decode()
         except urllib.error.HTTPError as error:
             message = error.read().decode(errors="replace").strip()
-            raise RuntimeError(f"ClickHouse rejected {label or 'a query'}: {message}") from None
+            raise RuntimeError(f"ClickHouse rejected {what}: {message}") from None
+
+    def execute(self, sql: str, settings: dict | None = None, label: str | None = None) -> str:
+        query_id = f"{label or 'marts'}-{time.time_ns()}"
+        self._post(
+            sql,
+            {"query_id": query_id, **(settings or {})},
+            int(os.environ.get("MARTS_QUERY_TIMEOUT_SECONDS", "7200")),
+            label or "a query",
+        )
         if label:
             self.queries.append((label, query_id))
         return query_id
 
     def rows(self, sql: str, settings: dict | None = None) -> list[dict]:
-        params = {"default_format": "JSONEachRow", **(settings or {})}
-        request = urllib.request.Request(
-            f"{self.url}?{urllib.parse.urlencode(params)}",
-            data=sql.encode(),
-            method="POST",
-            headers={"Authorization": self.auth},
+        body = self._post(
+            sql,
+            {"default_format": "JSONEachRow", **(settings or {})},
+            READ_TIMEOUT_SECONDS,
+            "a read",
         )
-        try:
-            with urllib.request.urlopen(request, timeout=600) as response:
-                body = response.read().decode()
-        except urllib.error.HTTPError as error:
-            message = error.read().decode(errors="replace").strip()
-            raise RuntimeError(f"ClickHouse rejected a read: {message}") from None
         return [json.loads(line) for line in body.splitlines() if line]
 
     def value(self, sql: str, settings: dict | None = None):
