@@ -23,7 +23,7 @@ publish → chunk → embed → validate → write → verify → checks → (on
 | checks | The shared OpenMetadata checks job runs the ODCS contract's six rules on `knowledge.chunks` and records the results in the catalog. |
 | catalog | Records the run status, the corpus container and the lineage container → `rag-knowledge` → `knowledge.chunks` in OpenMetadata. |
 
-Each new `rag-pipeline` image starts one run, rendered as a `Workflow` named after the image tag (an ordinary resource, not a sync hook, so a failed run never blocks a sync). A run on an unchanged corpus exits early.
+Each new `rag-pipeline` image starts one run, rendered as a `Workflow` named after the image tag. The `Workflow` is the chart's last sync wave, so every other resource is applied and healthy before it starts, and a running or failed run holds none of them back. A run on an unchanged corpus exits early.
 
 ### Stores
 

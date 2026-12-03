@@ -40,7 +40,7 @@ The workflow SHALL be enabled only where the LLM platform is enabled.
 
 #### Scenario: Failed run
 - **WHEN** a `rag-knowledge` run fails
-- **THEN** the application's sync still completes, the next release still syncs, and the failure is visible in Argo Workflows and as a failed run in OpenMetadata
+- **THEN** the other resources of the chart are already applied and healthy, and the failure is visible in Argo Workflows and as a failed run in OpenMetadata
 
 #### Scenario: Embedding through the gateway
 - **WHEN** the embed step runs
