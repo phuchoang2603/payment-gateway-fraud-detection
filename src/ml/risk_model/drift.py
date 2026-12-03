@@ -122,13 +122,15 @@ def assess(reference, counts, policy):
 def decide(short, long, *, runs, trained, now, policy):
     """Returns `(start, reason)`: whether to start a retraining run now, and why or why not.
 
-    `short` and `long` are the assessments of the two windows, `runs` the automatic runs as dicts with
-    `name`, `state` and `created`, and `trained` when the serving version was registered. A reason of `drift` or
-    `age` starts a run; `none`, `active`, `cooldown`, `bound` and `young` do not.
+    `short` and `long` are the assessments of the two windows, both None when no version serves,
+    `runs` the automatic runs as dicts with `name`, `state` and `created`, and `trained` when the
+    serving version was registered. A reason of `bootstrap`, `drift` or `age` starts a run; `none`,
+    `active`, `cooldown`, `bound` and `young` do not.
     """
-    drifting = short["state"] == "drifting" and long["state"] == "drifting"
+    bootstrap = long is None
+    drifting = not bootstrap and short["state"] == "drifting" and long["state"] == "drifting"
     aged = trained is not None and now - trained > policy.age
-    if not drifting and not aged:
+    if not (bootstrap or drifting or aged):
         return False, "none"
     mine = [run for run in runs if run["name"].startswith(PREFIX)]
     if any(run["state"] in ACTIVE for run in mine):
@@ -139,4 +141,6 @@ def decide(short, long, *, runs, trained, now, policy):
         return False, "bound"
     if not aged and trained is not None and now - trained < policy.min_age:
         return False, "young"
+    if bootstrap:
+        return True, "bootstrap"
     return True, "age" if aged and not drifting else "drift"

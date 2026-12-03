@@ -184,3 +184,16 @@ def test_a_policy_loads_from_json_with_durations_in_hours_and_days():
     assert policy.samples == 50 and policy.cooldown == timedelta(hours=6)
     assert policy.age == timedelta(days=30) and policy.psi == 0.2
     assert load_policy("") == Policy()
+
+
+def test_no_serving_version_bootstraps_under_the_same_limits():
+    """Without a serving version a run starts, unless an automatic run is active or recent."""
+    assert decide(None, None, runs=[], trained=None, now=NOW, policy=Policy()) == (
+        True,
+        "bootstrap",
+    )
+    recent = [run("drift-bootstrap-a", "FAILED", 2)]
+    assert decide(None, None, runs=recent, trained=None, now=NOW, policy=Policy()) == (
+        False,
+        "cooldown",
+    )
