@@ -15,7 +15,7 @@ from openmetadata.wap import Catalog, ref_snapshot
 
 CODE_PROPERTY = "dp.code_version"
 SILVER_TABLES = ("silver.payment_events", "silver.attempts", "silver.labels", "silver.rejected_events")
-GOLD_TABLES = ("gold.dim_customer", "gold.feat_customer_daily", "gold.feat_payment_method_daily", "gold.label_attempt")
+GOLD_TABLES = ("gold.dim_customer", "gold.label_attempt")
 SILVER_INPUTS = ("silver.attempts", "silver.labels", "silver.payment_events")
 LAYERS = {
     "silver": {

@@ -228,7 +228,7 @@ Table schemas are the data-product contracts, with generated references under [`
 |---|---|---|
 | Bronze | `payment_events` and `fraud_labels` preserve raw observations; `rejected_records` quarantines unreadable input. | `(integration_id, payment_id)` connects observations; duplicates remain, so neither side is unique. |
 | Silver | `payment_events` holds deduplicated lifecycle events; `attempts` folds them into attempts; `labels` tracks label observations and linkage; `rejected_events` holds contract failures. | Events use `event_id`; attempts use `(integration_id, payment_id, attempt_id)`. Multiple linked labels can refer to one attempt. |
-| Gold, ML | `dim_customer` holds SCD2 profiles; `feat_*_daily` and `feat_stream_*` hold customer/card features; `label_attempt` supplies training targets. | Profiles use `customer_sk`; features use the integration, entity and event timestamp. Joins must respect time. |
+| Gold, ML | `dim_customer` holds SCD2 profiles; `feat_customer_stream` and `feat_payment_method_stream` hold the customer and payment-method features; `label_attempt` supplies training targets. | Profiles use `customer_sk`; features use the integration, entity and event timestamp. Joins must respect time. |
 | Gold, analytics | `marts.fact_payment_attempt` serves attempt detail; `fact_merchant_day` aggregates KPIs; `build_info` records the published input snapshots. | Attempt key; `(integration_id, merchant_id, day)` for daily aggregates. `build_info` has no business-row foreign key. |
 
 DbGate captures below show selected columns introspected from GCP on 2026-11-03. Arrows are explicitly defined logical joins, not database-enforced foreign keys. Quarantine tables stay unconnected because rejected input may lack usable keys.

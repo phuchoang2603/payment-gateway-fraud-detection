@@ -39,12 +39,6 @@ SCOPES = {
     "silver.labels": lambda start, end: (
         f"label_available_at >= {instant(start)} AND label_available_at < {instant(end + timedelta(days=1))}"
     ),
-    "gold.feat_customer_daily": lambda start, end: (
-        f"event_timestamp > {instant(start)} AND event_timestamp <= {instant(end + timedelta(days=1))}"
-    ),
-    "gold.feat_payment_method_daily": lambda start, end: (
-        f"event_timestamp > {instant(start)} AND event_timestamp <= {instant(end + timedelta(days=1))}"
-    ),
     "gold.label_attempt": lambda start, end: (
         f"event_timestamp >= {instant(start - timedelta(days=LABEL_LOOKBACK_DAYS))} "
         f"AND event_timestamp < {instant(end + timedelta(days=1))}"
