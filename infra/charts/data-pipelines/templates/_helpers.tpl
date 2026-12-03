@@ -137,8 +137,6 @@ container:
     secretKeyRef:
       name: {{ .Values.catalog.openmetadataSecret.name }}
       key: OPENMETADATA_TOKEN
-- name: DATA_PRODUCTS_ROOT
-  value: /contracts/data-products
 {{- end -}}
 
 {{- define "data-pipelines.kafkaClientLabels" -}}
@@ -520,7 +518,7 @@ spec:
               limits:
                 ephemeral-storage: {{ $sizing.driver.ephemeralStorage | quote }}
             env:
-              {{- include "data-pipelines.env" .root | nindent 14 }}
+              {{- include "data-pipelines.lakeEnv" .root | nindent 14 }}
               - name: SPARK_SHUFFLE_PARTITIONS
                 value: {{ $sizing.shufflePartitions | quote }}
               {{- if .wap }}
@@ -560,7 +558,7 @@ spec:
               limits:
                 ephemeral-storage: {{ $sizing.executor.ephemeralStorage | quote }}
             env:
-              {{- include "data-pipelines.env" .root | nindent 14 }}
+              {{- include "data-pipelines.storageEnv" .root | nindent 14 }}
             volumeMounts:
               {{- include "data-pipelines.identityMount" .root | nindent 14 }}
             {{- include "data-pipelines.securityContext" .root | nindent 12 }}
