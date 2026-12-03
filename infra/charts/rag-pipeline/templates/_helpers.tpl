@@ -79,8 +79,6 @@ capabilities:
 - name: OPENMETADATA_TOKEN
   valueFrom:
     secretKeyRef: {name: rag-openmetadata, key: OPENMETADATA_TOKEN}
-- name: CLICKHOUSE_DATABASE
-  value: {{ .Values.openmetadata.clickhouseDatabase }}
 - name: DATA_PRODUCTS_ROOT
   value: /contracts/data-products
 {{- end -}}

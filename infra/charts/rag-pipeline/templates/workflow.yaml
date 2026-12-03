@@ -113,6 +113,7 @@ spec:
           - secretRef:
               name: clickhouse-openmetadata
         securityContext:
+          # NOTE: the metadata image runs as 50000 (USER in infra/docker/data-platform-metadata.Dockerfile); the pod-level uid would override it.
           runAsUser: 50000
           {{- include "rag-pipeline.containerSecurity" . | nindent 10 }}
         resources:
