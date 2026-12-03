@@ -7,6 +7,7 @@ import pytest
 from conftest import NOW, feast_response
 
 from fraud_risk_serving.features import VIEW_FIELDS, customer_features, features
+from fraud_risk_serving.upstream import UpstreamTimeout
 
 
 @pytest.mark.parametrize(
@@ -64,16 +65,18 @@ def test_malformed_view_is_an_error_not_an_available_partial_row(request_input):
     assert view == {"status": "error", "values": {}}
 
 
-def test_unreachable_store_returns_no_partial_features(request_input):
-    def timeout(request):
-        raise httpx.ReadTimeout("private address", request=request)
+@pytest.mark.parametrize(("error", "timed_out"), [(httpx.ReadTimeout, True), (httpx.ConnectError, False)])
+def test_unreachable_store_returns_no_partial_features(request_input, error, timed_out):
+    def fail(request):
+        raise error("private address", request=request)
 
     async def call():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as client:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as client:
             return await features(client, "http://feast", request_input, NOW)
 
-    with pytest.raises(ValueError, match="feature store read failed"):
+    with pytest.raises(ValueError, match="feature store read failed") as raised:
         asyncio.run(call())
+    assert isinstance(raised.value, UpstreamTimeout) is timed_out
 
 
 def customer_response(timestamp=NOW):
