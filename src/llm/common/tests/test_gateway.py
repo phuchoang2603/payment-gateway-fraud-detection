@@ -87,6 +87,18 @@ def test_a_query_gives_up_after_its_attempts(token):
     assert len(calls) == QUERY_ATTEMPTS
 
 
+def test_a_retry_after_past_the_budget_fails_at_once(token):
+    calls = []
+
+    def throttled(request):
+        calls.append(1)
+        return httpx.Response(429, headers={"retry-after": "120"})
+
+    with pytest.raises(httpx.HTTPStatusError):
+        query_with(throttled, token)
+    assert len(calls) == 1
+
+
 def test_wrong_dimension_is_rejected(monkeypatch, token):
     handler = lambda request: httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0, 0.0]}]})  # noqa: E731
 
