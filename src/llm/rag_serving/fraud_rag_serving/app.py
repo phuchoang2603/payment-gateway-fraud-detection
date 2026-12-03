@@ -193,7 +193,7 @@ async def healthz() -> dict:
 
 def ping() -> None:
     """Check database connectivity with a bounded connection timeout."""
-    with psycopg.connect(**store.connection(), connect_timeout=3) as conn:
+    with psycopg.connect(**store.connection()) as conn:
         conn.execute("SELECT 1")
 
 

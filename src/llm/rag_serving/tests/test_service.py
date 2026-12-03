@@ -195,12 +195,18 @@ def test_readiness_probes_the_database_and_hides_dependency_errors(client, monke
             if query_fails:
                 raise OSError("private database error")
 
-    def connect(*, host, connect_timeout):
-        assert host == "knowledge-db"
-        assert 0 < connect_timeout <= 3
+    def connect(**options):
+        assert options["host"] == "knowledge-db"
+        assert 0 < options["connect_timeout"] <= 3
         return Connection()
 
-    monkeypatch.setattr(store, "connection", lambda: {"host": "knowledge-db"})
+    for name, value in {
+        "RAG_DB_HOST": "knowledge-db",
+        "RAG_DB_NAME": "rag",
+        "RAG_DB_USER": "rag_reader",
+        "RAG_DB_PASSWORD": "reader-password",
+    }.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setattr(service.psycopg, "connect", connect)
     response = client.get("/readyz")
 
