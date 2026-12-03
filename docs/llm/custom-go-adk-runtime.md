@@ -13,7 +13,7 @@ Before each model call, the [plugin](../../src/llm/agent_runtime/internal/langfu
 3. Places the selected prompt before kagent's system guidance.
 4. Retains the selection by invocation ID until ADK opens its `generate_content` span, then adds the prompt name, version and the agent's A/B tag. The selection is removed when the run ends.
 
-The [prompt client](../../src/llm/agent_runtime/internal/langfuse/prompts.go) caches each name/label for 60 s. If Langfuse is unavailable, it uses the last cached version; without a cached prompt, the model call fails. Prompt edits therefore reach calls after cache expiry without an image release, while an outage can leave an actor using an older version.
+The [prompt client](../../src/llm/agent_runtime/internal/langfuse/prompts.go) caches each name/label for 60 s and refreshes an expired entry in the background, so a model call waits for Langfuse only when no version is cached yet. If Langfuse is unavailable, it uses the last cached version; without a cached prompt, the model call fails. Prompt edits therefore reach calls within about a minute without an image release, while an outage can leave an actor using an older version.
 
 The runtime holds placeholder credentials. Substrate's egress gateway replaces the model, MCP and Langfuse credentials from the Secrets referenced by each agent's `EgressPolicy` and `ModelConfig`. The Harness pins the runtime image by digest. Deployment and sandbox details remain in [Agents](agents.md#sandbox-warm-start-and-autoscaling).
 

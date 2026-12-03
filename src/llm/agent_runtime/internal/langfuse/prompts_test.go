@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,11 +97,39 @@ func TestTheClientReadsTheLabelledVersion(t *testing.T) {
 	}
 }
 
-func TestTheClientCachesForTheTTLAndServesTheLastVersionWhenLangfuseIsDown(t *testing.T) {
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+func waitUntil(t *testing.T, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not reached")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestTheClientServesTheCachedVersionAndRefreshesItInTheBackground(t *testing.T) {
 	server := newLangfuseServer(t)
 	client := NewClient(server.URL)
-	now := time.Unix(0, 0)
-	client.Now = func() time.Time { return now }
+	clock := &fakeClock{now: time.Unix(0, 0)}
+	client.Now = clock.Now
 	get := func() Prompt {
 		t.Helper()
 		prompt, err := client.Prompt(context.Background(), "evidence-agent-system-prompt", Production)
@@ -111,19 +140,32 @@ func TestTheClientCachesForTheTTLAndServesTheLastVersionWhenLangfuseIsDown(t *te
 	}
 
 	get()
-	now = now.Add(59 * time.Second)
+	clock.Advance(59 * time.Second)
 	if get().Version != 1 || server.calls.Load() != 1 {
 		t.Fatalf("refetched within the TTL: %d calls", server.calls.Load())
 	}
-	now = now.Add(time.Second)
-	if get().Version != 2 {
-		t.Fatal("did not refetch after the TTL")
+	clock.Advance(time.Second)
+	if get().Version != 1 {
+		t.Fatal("a stale version was not served while it refreshes")
 	}
+	waitUntil(t, func() bool { return get().Version == 2 })
+
 	server.failed.Store(true)
-	now = now.Add(time.Minute)
-	if get().Version != 2 || server.calls.Load() != 3 {
-		t.Fatalf("expected the cached version after a failed refetch, %d calls", server.calls.Load())
+	clock.Advance(time.Minute)
+	if get().Version != 2 {
+		t.Fatal("the cached version was not served during a failed refresh")
 	}
+	waitUntil(t, func() bool { return server.calls.Load() == 3 })
+	clock.Advance(59 * time.Second)
+	get()
+	if server.calls.Load() != 3 {
+		t.Fatalf("retried a failed refresh within the TTL: %d calls", server.calls.Load())
+	}
+
+	server.failed.Store(false)
+	clock.Advance(time.Second)
+	get()
+	waitUntil(t, func() bool { return get().Version == 4 })
 }
 
 func TestTheClientFailsWithoutACachedVersion(t *testing.T) {
