@@ -296,7 +296,6 @@ FROM (
     countIf(truth_is_fraud) AS truth_fraud,
     countIf(chargeback_available_at IS NOT NULL) AS chargebacks
   FROM {source} AS f
-  WHERE toYYYYMM(started_at) IN ({", ".join(months)})
   GROUP BY integration_id, merchant_id, day
 )""",
             SPILL,
