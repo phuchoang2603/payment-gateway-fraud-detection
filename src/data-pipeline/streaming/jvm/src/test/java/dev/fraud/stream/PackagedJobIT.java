@@ -210,9 +210,9 @@ class PackagedJobIT {
         admin
             .createTopics(
                 List.of(
-                    new NewTopic(Sources.TOPIC, 1, (short) 1),
-                    new NewTopic(StreamJob.JOURNAL, 1, (short) 1),
-                    new NewTopic(StreamJob.REJECT_TOPIC, 1, (short) 1)))
+                    new NewTopic(Topics.PAYMENTS, 1, (short) 1),
+                    new NewTopic(Topics.JOURNAL, 1, (short) 1),
+                    new NewTopic(Topics.REJECTS, 1, (short) 1)))
             .all()
             .get();
       }
@@ -227,8 +227,8 @@ class PackagedJobIT {
           .getCustomerBuilder()
           .setCustomerId("customer");
       try (KafkaProducer<byte[], byte[]> out = new KafkaProducer<>(producer)) {
-        out.send(new ProducerRecord<>(Sources.TOPIC, Wire.deterministic(live.build()))).get();
-        out.send(new ProducerRecord<>(Sources.TOPIC, new byte[] {(byte) 255})).get();
+        out.send(new ProducerRecord<>(Topics.PAYMENTS, Wire.deterministic(live.build()))).get();
+        out.send(new ProducerRecord<>(Topics.PAYMENTS, new byte[] {(byte) 255})).get();
       }
 
       Path root = Path.of(".").toAbsolutePath();
@@ -252,7 +252,13 @@ class PackagedJobIT {
                   "/opt/flink/bin/jobmanager.sh start; /opt/flink/bin/taskmanager.sh start;"
                       + " /opt/flink/bin/flink run -d -Dstate.backend.type=rocksdb"
                       + " -c dev.fraud.stream.StreamJob /opt/flink/opt/fraud-streaming.jar"
-                      + " --run-id it --history-start "
+                      + " --run-id it --source-topic "
+                      + Topics.PAYMENTS
+                      + " --journal-topic "
+                      + Topics.JOURNAL
+                      + " --reject-topic "
+                      + Topics.REJECTS
+                      + " --history-start "
                       + java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(31)
                       + " --history-snapshot "
                       + snapshot
@@ -277,11 +283,11 @@ class PackagedJobIT {
         Features.SnapshotUpdate both = null;
         int rejects = 0;
         try (KafkaConsumer<byte[], byte[]> in = new KafkaConsumer<>(consumer)) {
-          in.subscribe(List.of(StreamJob.JOURNAL, StreamJob.REJECT_TOPIC));
+          in.subscribe(List.of(Topics.JOURNAL, Topics.REJECTS));
           long until = System.nanoTime() + Duration.ofSeconds(180).toNanos();
           while (System.nanoTime() < until && (both == null || rejects == 0))
             for (var record : in.poll(Duration.ofMillis(500))) {
-              if (record.topic().equals(StreamJob.REJECT_TOPIC)) rejects++;
+              if (record.topic().equals(Topics.REJECTS)) rejects++;
               else {
                 var update = Features.SnapshotUpdate.parseFrom(record.value());
                 if (update.getView() == Features.EntityView.ENTITY_VIEW_CUSTOMER

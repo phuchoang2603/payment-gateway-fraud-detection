@@ -75,9 +75,9 @@ class KafkaPipelineTest {
         admin
             .createTopics(
                 List.of(
-                    new NewTopic(Sources.TOPIC, 1, (short) 1),
-                    new NewTopic(StreamJob.JOURNAL, 1, (short) 1),
-                    new NewTopic(StreamJob.REJECT_TOPIC, 1, (short) 1)))
+                    new NewTopic(Topics.PAYMENTS, 1, (short) 1),
+                    new NewTopic(Topics.JOURNAL, 1, (short) 1),
+                    new NewTopic(Topics.REJECTS, 1, (short) 1)))
             .all()
             .get();
       }
@@ -88,12 +88,12 @@ class KafkaPipelineTest {
       producer.put("value.serializer", "org.apache.kafka.common.serialization.ByteArraySerializer");
       try (KafkaProducer<byte[], byte[]> out = new KafkaProducer<>(producer)) {
         byte[] started = Wire.deterministic(start("start", BASE));
-        out.send(new ProducerRecord<>(Sources.TOPIC, started)).get();
-        out.send(new ProducerRecord<>(Sources.TOPIC, started)).get();
-        out.send(new ProducerRecord<>(Sources.TOPIC, malformed)).get();
+        out.send(new ProducerRecord<>(Topics.PAYMENTS, started)).get();
+        out.send(new ProducerRecord<>(Topics.PAYMENTS, started)).get();
+        out.send(new ProducerRecord<>(Topics.PAYMENTS, malformed)).get();
         out.send(
                 new ProducerRecord<>(
-                    Sources.TOPIC, Wire.deterministic(decline("decline", BASE + Wire.MINUTE))))
+                    Topics.PAYMENTS, Wire.deterministic(decline("decline", BASE + Wire.MINUTE))))
             .get();
       }
       var env = StreamExecutionEnvironment.getExecutionEnvironment();
@@ -103,7 +103,7 @@ class KafkaPipelineTest {
           KafkaSource.<Event>builder()
               .setBootstrapServers(brokers)
               .setGroupId("test")
-              .setTopics(Sources.TOPIC)
+              .setTopics(Topics.PAYMENTS)
               .setDeserializer(new Sources.KafkaEvents())
               .setStartingOffsets(OffsetsInitializer.earliest())
               .setBounded(OffsetsInitializer.latest())
@@ -125,10 +125,14 @@ class KafkaPipelineTest {
               1000);
       branches
           .snapshots()
-          .sinkTo(StreamJob.sink(brokers, "test-features-", new StreamJob.JournalRecords("test")));
+          .sinkTo(
+              StreamJob.sink(
+                  brokers, "test-features-", new StreamJob.JournalRecords("test", Topics.JOURNAL)));
       branches
           .rejects()
-          .sinkTo(StreamJob.sink(brokers, "test-rejects-", new StreamJob.RejectRecords()));
+          .sinkTo(
+              StreamJob.sink(
+                  brokers, "test-rejects-", new StreamJob.RejectRecords(Topics.REJECTS)));
       env.execute("kafka-pipeline");
 
       List<Features.SnapshotUpdate> journal = new ArrayList<>();
@@ -143,11 +147,11 @@ class KafkaPipelineTest {
       consumer.put(
           "value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
       try (KafkaConsumer<byte[], byte[]> in = new KafkaConsumer<>(consumer)) {
-        in.subscribe(List.of(StreamJob.JOURNAL, StreamJob.REJECT_TOPIC));
+        in.subscribe(List.of(Topics.JOURNAL, Topics.REJECTS));
         long until = System.nanoTime() + Duration.ofSeconds(20).toNanos();
         while (System.nanoTime() < until && (journal.isEmpty() || rejects.isEmpty()))
           for (var record : in.poll(Duration.ofMillis(200)))
-            if (record.topic().equals(StreamJob.JOURNAL))
+            if (record.topic().equals(Topics.JOURNAL))
               journal.add(Features.SnapshotUpdate.parseFrom(record.value()));
             else rejects.add(record);
       }
