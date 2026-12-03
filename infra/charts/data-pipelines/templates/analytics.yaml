@@ -24,12 +24,5 @@ spec:
       dp-product: silver-payments
   templates:
     - name: run
-      {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
-      resource:
-        action: create
-        setOwnerReference: true
-        successCondition: status.currentState.currentStateSummary == ResourceReleased
-        failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
-        manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "main" "silver/benchmark" "product" "silver-payments" "stage" "dp2-benchmark" "sizing" $sizing "reportRoot" $.Values.analytics.reportRoot "extraEnv" (list (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" (toString $.Values.analytics.lookbackDays)))) | nindent 10 }}
+      {{- include "data-pipelines.spark-step" (dict "root" $ "main" "silver/benchmark" "product" "silver-payments" "stage" "dp2-benchmark" "sizing" $sizing "reportRoot" $.Values.analytics.reportRoot "extraEnv" (list (dict "name" "DP_START" "value" "{{workflow.parameters.start}}") (dict "name" "DP_END" "value" "{{workflow.parameters.end}}") (dict "name" "DP_LOOKBACK_DAYS" "value" (toString $.Values.analytics.lookbackDays)))) | nindent 6 }}
 {{- end }}

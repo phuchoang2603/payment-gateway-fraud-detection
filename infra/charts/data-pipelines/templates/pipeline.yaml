@@ -138,27 +138,13 @@ spec:
         parameters:
           - name: start
           - name: end
-      {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
-      resource:
-        action: create
-        setOwnerReference: true
-        successCondition: status.currentState.currentStateSummary == ResourceReleased
-        failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
-        manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "silver/curate" "product" "silver-payments" "stage" "silver" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 10 }}
+      {{- include "data-pipelines.spark-step" (dict "root" $ "wap" true "main" "silver/curate" "product" "silver-payments" "stage" "silver" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 6 }}
     - name: gold
       inputs:
         parameters:
           - name: start
           - name: end
-      {{- include "data-pipelines.spark.retry" $ | nindent 6 }}
-      resource:
-        action: create
-        setOwnerReference: true
-        successCondition: status.currentState.currentStateSummary == ResourceReleased
-        failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
-        manifest: |
-          {{- include "data-pipelines.spark-application" (dict "root" $ "wap" true "main" "gold/features" "product" "gold-features" "stage" "gold" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 10 }}
+      {{- include "data-pipelines.spark-step" (dict "root" $ "wap" true "main" "gold/features" "product" "gold-features" "stage" "gold" "sizing" $sizing "reportRoot" .Values.pipeline.reportRoot "extraEnv" $range) | nindent 6 }}
 {{- include "data-pipelines.plan" (dict "root" $ "name" "plan-silver" "layer" "silver") | nindent 4 }}
 {{- include "data-pipelines.plan" (dict "root" $ "name" "plan-gold" "layer" "gold") | nindent 4 }}
 {{- include "data-pipelines.marts-step" (dict "root" $ "name" "plan-marts" "command" (list "python" "-m" "batch.gold.marts" "plan") "reportRoot" .Values.pipeline.reportRoot "ranged" true "decision" true) | nindent 4 }}

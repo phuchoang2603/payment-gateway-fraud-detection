@@ -569,6 +569,17 @@ spec:
             {{- include "data-pipelines.securityContext" .root | nindent 12 }}
 {{- end -}}
 
+{{- define "data-pipelines.spark-step" -}}
+{{- include "data-pipelines.spark.retry" .root }}
+resource:
+  action: create
+  setOwnerReference: true
+  successCondition: status.currentState.currentStateSummary == ResourceReleased
+  failureCondition: status.currentState.currentStateSummary == TerminatedWithoutReleaseResources
+  manifest: |
+    {{- include "data-pipelines.spark-application" . | nindent 4 }}
+{{- end -}}
+
 {{- define "data-pipelines.checksumEnv" -}}
 - name: AWS_REQUEST_CHECKSUM_CALCULATION
   value: {{ .Values.storage.checksums.requestCalculation | quote }}
