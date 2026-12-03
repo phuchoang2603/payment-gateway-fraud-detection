@@ -404,8 +404,8 @@ def record_version(*, snapshot, model_uri, report, fit, params, run_id, experime
 def roll_out(*, version, run_id, role: str = "champion"):
     """Serves a passing version as the champion or the challenger, checks it answers with a score, then records it.
 
-    A champion that fails to serve or to score restores the previous production version and raises. A
-    challenger that fails is removed and raises, and leaves the champion alone.
+    A champion that fails to serve, to score or to label its service for the waypoint restores the previous
+    production version and raises. A challenger that fails is removed and raises, and leaves the champion alone.
     """
     registry = RegistryClient()
     registry.require_passing(version)
@@ -423,15 +423,15 @@ def roll_out(*, version, run_id, role: str = "champion"):
         registry.mark_challenger(version, run_id)
         return {"deployed": version, "previous": champion}
     previous = registry.production()
-    kube.inference_service(version, predictor)
     try:
+        kube.inference_service(version, predictor)
         triton.probe(kube.wait_ready(kube.INFERENCE_NAME, version), version)
+        if os.environ.get("SERVING_WAYPOINT"):
+            kube.use_waypoint()
     except Exception:
         if previous and previous != version:
             kube.inference_service(previous, predictor)
         raise
-    if os.environ.get("SERVING_WAYPOINT"):
-        kube.use_waypoint()
     registry.promote(version, run_id)
     return {"deployed": version, "previous": previous or ""}
 
@@ -442,7 +442,8 @@ def promote_challenger(*, run_id, steps_percent: str = "", timeout: int = 3600):
     `steps_percent` lists the weights, at most the experiment's cap, and defaults to the chart's steps. A failed
     or erroring analysis puts the weights back to zero, removes the challenger service, archives its version and
     raises. After the last step the challenger is removed and then the champion service is updated to its
-    version, so the single GPU node never holds three model servers at once.
+    version, so the single GPU node never holds three model servers at once. A cutover that fails removes the
+    challenger and redeploys the champion.
     """
     registry = RegistryClient()
     challenger, champion = registry.challenger(), registry.production()
@@ -480,14 +481,16 @@ def promote_challenger(*, run_id, steps_percent: str = "", timeout: int = 3600):
     except Exception:
         remove()
         raise
-    kube.set_weights(0)
-    kube.delete(kube.INFERENCE, kube.CHALLENGER_NAME)
-    kube.inference_service(challenger, predictor)
     try:
+        kube.set_weights(0)
+        kube.delete(kube.INFERENCE, kube.CHALLENGER_NAME)
+        kube.inference_service(challenger, predictor)
         triton.probe(kube.wait_ready(kube.INFERENCE_NAME, challenger), challenger)
     except Exception:
-        kube.inference_service(champion, predictor)
-        registry.retire(challenger)
+        try:
+            remove()
+        finally:
+            kube.inference_service(champion, predictor)
         raise
     registry.promote(challenger, run_id)
     return {"promoted": challenger, "previous": champion}

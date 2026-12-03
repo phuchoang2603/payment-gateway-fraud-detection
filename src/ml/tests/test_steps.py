@@ -821,7 +821,7 @@ def test_a_champion_update_that_fails_restores_the_champion_and_removes_the_chal
     with pytest.raises(RuntimeError, match="no score"):
         steps.promote_challenger(run_id="abcdef0123", steps_percent="5")
     assert [v for v, _ in promoting.deployed] == ["v2", "v1"]
-    assert promoting.deleted == ["payment-risk-challenger"] and promoting.registry.retired == ["v2"]
+    assert "payment-risk-challenger" in promoting.deleted and promoting.registry.retired == ["v2"]
     assert promoting.registry.promoted == []
 
 
@@ -855,3 +855,37 @@ def test_the_champion_is_labelled_for_the_waypoint_only_when_the_chart_has_one(s
     monkeypatch.setenv("SERVING_WAYPOINT", "ml-waypoint")
     steps.roll_out(version="v3", run_id="r2")
     assert labelled == [True]
+
+
+def test_a_waypoint_label_that_fails_restores_the_previous_model(serve, monkeypatch):
+    """A champion whose Service cannot be labelled for the waypoint is redeployed to production and not promoted."""
+    monkeypatch.setenv("SERVING_WAYPOINT", "ml-waypoint")
+
+    def refuse():
+        raise RuntimeError("no waypoint gateway")
+
+    monkeypatch.setattr(steps.kube, "use_waypoint", refuse)
+    with pytest.raises(RuntimeError, match="no waypoint gateway"):
+        steps.roll_out(version="v2", run_id="r1")
+    assert [v for v, _ in serve.deployed] == ["v2", "v1"] and serve.registry.promoted == []
+
+
+def test_a_cutover_that_fails_restores_the_champion_and_removes_the_challenger(
+    promoting, monkeypatch
+):
+    """If the route cannot send the final weight to zero, the champion is redeployed and the challenger removed."""
+    failures = []
+
+    def refuse_once_at_zero(percent):
+        promoting.weights.append(percent)
+        if percent == 0 and not failures:
+            failures.append(percent)
+            raise RuntimeError("route refused")
+
+    monkeypatch.setattr(steps.kube, "set_weights", refuse_once_at_zero)
+    with pytest.raises(RuntimeError, match="route refused"):
+        steps.promote_challenger(run_id="abcdef0123", steps_percent="5")
+    assert [v for v, _ in promoting.deployed] == ["v1"]
+    assert promoting.weights == [5, 0, 0]
+    assert promoting.deleted == ["payment-risk-challenger"] and promoting.registry.retired == ["v2"]
+    assert promoting.registry.promoted == []
