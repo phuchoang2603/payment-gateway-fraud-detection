@@ -19,7 +19,7 @@ OUTPUTS = Path(os.environ.get("STEP_OUTPUTS", "/tmp/outputs"))
 
 
 def filesystem() -> S3FileSystem:
-    style = "path" if os.environ.get("S3_PATH_STYLE", "true") == "true" else "virtual"
+    style = "path" if offline.path_style() else "virtual"
     return S3FileSystem(
         client_kwargs={"endpoint_url": os.environ["S3_ENDPOINT"], "region_name": os.environ["AWS_REGION"]},
         config_kwargs={"s3": {"addressing_style": style}},

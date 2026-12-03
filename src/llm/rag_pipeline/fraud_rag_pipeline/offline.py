@@ -26,6 +26,10 @@ SCHEMA = pa.schema(
 )
 
 
+def path_style() -> bool:
+    return os.environ["S3_PATH_STYLE"] == "true"
+
+
 def catalog() -> Catalog:
     lakehouse = load_catalog(
         "lakehouse",
@@ -39,7 +43,7 @@ def catalog() -> Catalog:
             "py-io-impl": "pyiceberg.io.fsspec.FsspecFileIO",
             "s3.endpoint": os.environ["S3_ENDPOINT"],
             "s3.region": os.environ["AWS_REGION"],
-            "s3.force-virtual-addressing": "false" if os.environ.get("S3_PATH_STYLE", "true") == "true" else "true",
+            "s3.force-virtual-addressing": "false" if path_style() else "true",
         },
     )
     lakehouse._session.headers.pop("X-Iceberg-Access-Delegation", None)
