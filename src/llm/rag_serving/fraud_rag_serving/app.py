@@ -12,6 +12,7 @@ import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi import Path as PathParam
+from fastapi.responses import JSONResponse
 from fraud_rag_common import store
 from fraud_rag_common.gateway import Embedder
 from mcp.server.mcpserver import MCPServer
@@ -61,6 +62,10 @@ class SearchResponse(BaseModel):
     hits: list[SearchHit]
 
 
+class KnowledgeUnavailable(Exception):
+    """The registry is not readable yet; REST answers 503 and a later request may load it."""
+
+
 class Knowledge:
     """Reuse the online registry after one successful, serialized lazy initialization."""
 
@@ -79,7 +84,7 @@ class Knowledge:
                         feature_store = await asyncio.to_thread(store.store)
                         await asyncio.to_thread(feature_store.get_feature_view, store.VIEW)
                     except Exception as error:
-                        raise HTTPException(status_code=503, detail="knowledge store not loaded yet") from error
+                        raise KnowledgeUnavailable("knowledge store not loaded yet") from error
                     self.feature_store = feature_store
         return self.feature_store
 
@@ -87,7 +92,7 @@ class Knowledge:
         """Attempt registry initialization without making a missing registry fatal to startup."""
         try:
             await self.store()
-        except HTTPException:
+        except KnowledgeUnavailable:
             pass
 
     async def chunk(self, chunk_id: str) -> Chunk | None:
@@ -173,6 +178,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Payment-gateway knowledge API", version="0.1.0", lifespan=lifespan)
+
+
+@app.exception_handler(KnowledgeUnavailable)
+async def knowledge_unavailable(_: Request, error: KnowledgeUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(error)})
 
 
 @app.middleware("http")
