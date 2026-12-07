@@ -1,0 +1,21 @@
+{{- if .Values.enabled }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: feast-registry
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: gateway-data
+  target:
+    name: feast-registry
+  data:
+    - secretKey: uri
+      remoteRef:
+        key: feast-registry-db
+        property: uri
+{{- end }}

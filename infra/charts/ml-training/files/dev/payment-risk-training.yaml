@@ -1260,8 +1260,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1298,6 +1296,14 @@ platforms:
             secretNameParameter:
               runtimeValue:
                 constant: polaris-gateway
+          - keyToEnv:
+            - envVar: FEAST_REGISTRY
+              secretKey: uri
+            optional: false
+            secretName: feast-registry
+            secretNameParameter:
+              runtimeValue:
+                constant: feast-registry
         exec-check-examples:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1315,8 +1321,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1366,8 +1370,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1406,8 +1408,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1457,8 +1457,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1495,6 +1493,14 @@ platforms:
             secretNameParameter:
               runtimeValue:
                 constant: polaris-gateway
+          - keyToEnv:
+            - envVar: FEAST_REGISTRY
+              secretKey: uri
+            optional: false
+            secretName: feast-registry
+            secretNameParameter:
+              runtimeValue:
+                constant: feast-registry
         exec-plan-windows:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1512,8 +1518,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1563,8 +1567,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1603,8 +1605,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1654,8 +1654,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1694,8 +1692,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1745,8 +1741,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT
@@ -1783,6 +1777,14 @@ platforms:
             secretNameParameter:
               runtimeValue:
                 constant: polaris-gateway
+          - keyToEnv:
+            - envVar: FEAST_REGISTRY
+              secretKey: uri
+            optional: false
+            secretName: feast-registry
+            secretNameParameter:
+              runtimeValue:
+                constant: feast-registry
         exec-tune-params:
           configMapAsEnv:
           - configMapName: ml-training-config
@@ -1800,8 +1802,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT

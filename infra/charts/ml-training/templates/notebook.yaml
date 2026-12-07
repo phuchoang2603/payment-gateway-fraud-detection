@@ -55,6 +55,9 @@ spec:
             - name: ICEBERG_CLIENT_SECRET
               valueFrom:
                 secretKeyRef: {name: polaris-gateway, key: client-secret}
+            - name: FEAST_REGISTRY
+              valueFrom:
+                secretKeyRef: {name: feast-registry, key: uri}
           ports:
             - name: notebook-port
               containerPort: 8888
