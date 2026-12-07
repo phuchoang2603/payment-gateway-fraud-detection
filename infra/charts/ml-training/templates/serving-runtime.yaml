@@ -12,6 +12,9 @@ spec:
   resourceClaims:
     - name: gpu
       resourceClaimName: {{ .Values.gpu.claim }}
+  # NOTE: the platform's model-registry storage initializer mounts this volume to download the model from RustFS.
+  volumes:
+    {{- include "ml-training.webIdentityVolume" . | nindent 4 }}
   containers:
     - name: kserve-container
       image: {{ .Values.triton.image | quote }}
