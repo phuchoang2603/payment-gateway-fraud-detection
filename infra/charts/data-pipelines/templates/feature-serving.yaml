@@ -49,7 +49,6 @@ spec:
             capabilities:
               drop: [ALL]
           env:
-            {{- include "data-pipelines.lakeEnv" $ | nindent 12 }}
             {{- include "data-pipelines.feastEnv" $ | nindent 12 }}
           {{- if ne $mode "serve" }}
             - name: FEATURE_UPDATE_TOPIC
@@ -59,7 +58,7 @@ spec:
           ports:
             - name: http
               containerPort: 6566
-          # NOTE: the server loads the ~44 MB Feast registry from S3 before /health answers, which takes several minutes on dev; a 300s startup budget restarts it mid-load.
+          # NOTE: the server loads the whole Feast registry before /health answers, which has taken several minutes on dev; a 300s startup budget restarts it mid-load.
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
@@ -74,7 +73,6 @@ spec:
           volumeMounts:
             - name: runtime
               mountPath: /tmp
-            {{- include "data-pipelines.identityMount" $ | nindent 12 }}
           resources:
             {{- toYaml $.Values.features.resources | nindent 12 }}
       volumes:
@@ -82,7 +80,6 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 256Mi
-        {{- include "data-pipelines.identityVolume" $ | nindent 8 }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -134,27 +131,19 @@ spec:
         - port: 15008
           protocol: TCP
     - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $.Values.features.registryDatabase.name }}
+      ports:
+        - {port: 5432, protocol: TCP}
+        - {port: 15008, protocol: TCP}
+    - to:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: kube-system
       ports:
         - {port: 53, protocol: UDP}
         - {port: 53, protocol: TCP}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: polaris
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: polaris
-      ports:
-        - {port: 8181, protocol: TCP}
-        - {port: 15008, protocol: TCP}
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-      ports:
-        - {port: 443, protocol: TCP}
     {{- if ne $mode "serve" }}
     - to:
         - namespaceSelector:

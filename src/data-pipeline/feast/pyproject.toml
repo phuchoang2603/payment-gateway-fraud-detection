@@ -3,7 +3,7 @@ name = "fraud-feast"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "feast[redis]==0.68.0",
+    "feast[redis,postgres]==0.68.0",
     "confluent-kafka==2.16.2",
     "protobuf==7.36.2",
     "boto3>=1.44,<2",
