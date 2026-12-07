@@ -4,7 +4,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from botocore.exceptions import ClientError
 
 from fraud_feast import lake, verify_online
 
@@ -97,16 +96,3 @@ def test_verify_online_main_records_the_check(monkeypatch, tmp_path):
     monkeypatch.setattr(verify_online, "store", lambda **_: MagicMock())
     verify_online.main()
     assert json.loads(report.read_text()) == {"samples": {}, "sampled": 0, "checked": True}
-
-
-def test_registry_store_raises_other_client_errors():
-    from fraud_feast.registry import PrefixS3RegistryStore
-
-    store = PrefixS3RegistryStore.__new__(PrefixS3RegistryStore)
-    store._bucket, store._key, store._uri = "bucket", "key", MagicMock()
-    store.s3_client = MagicMock()
-    store.s3_client.Object.return_value.get.side_effect = ClientError(
-        {"Error": {"Code": "AccessDenied"}}, "GetObject"
-    )
-    with pytest.raises(ClientError):
-        store.get_registry_proto()

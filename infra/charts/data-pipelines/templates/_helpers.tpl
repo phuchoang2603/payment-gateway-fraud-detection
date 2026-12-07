@@ -580,19 +580,12 @@ resource:
     {{- include "data-pipelines.spark-application" . | nindent 4 }}
 {{- end -}}
 
-{{- define "data-pipelines.checksumEnv" -}}
-- name: AWS_REQUEST_CHECKSUM_CALCULATION
-  value: {{ .Values.storage.checksums.requestCalculation | quote }}
-- name: AWS_RESPONSE_CHECKSUM_VALIDATION
-  value: {{ .Values.storage.checksums.responseValidation | quote }}
-{{- end -}}
-
 {{- define "data-pipelines.feastEnv" -}}
-{{ include "data-pipelines.checksumEnv" . }}
-- name: AWS_DEFAULT_REGION
-  value: {{ .Values.config.AWS_REGION | quote }}
 - name: FEAST_REGISTRY
-  value: {{ .Values.features.registry | quote }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.features.registryDatabase.secretName }}
+      key: uri
 - name: FEAST_REDIS_ADDR
   value: {{ printf "%s:6379" .Values.features.redis.name | quote }}
 - name: FEAST_REDIS_PASSWORD

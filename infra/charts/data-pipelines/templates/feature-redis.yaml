@@ -129,7 +129,7 @@ spec:
         - podSelector:
             matchLabels:
               feast-client: "true"
-        {{- range $redis.clients }}
+        {{- range $.Values.features.clients }}
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: {{ . }}

@@ -1,0 +1,111 @@
+{{- if .Values.features.enabled }}
+{{- $db := .Values.features.registryDatabase }}
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: {{ $db.secretName }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  length: 32
+  allowRepeat: true
+  noUpper: false
+  encoding: hex
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $db.secretName }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  refreshInterval: "0"
+  target:
+    name: {{ $db.secretName }}
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/basic-auth
+      engineVersion: v2
+      metadata:
+        labels:
+          cnpg.io/reload: "true"
+      data:
+        username: {{ $db.database | quote }}
+        password: '{{`{{ .password }}`}}'
+        uri: 'postgresql+psycopg://{{ $db.database }}:{{`{{ .password }}`}}@{{ $db.name }}-rw.{{ .Values.namespace }}.svc.cluster.local:5432/{{ $db.database }}?sslmode=require'
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: {{ $db.secretName }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $db.name }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  instances: 1
+  imageName: {{ $db.imageName }}
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: {{ $db.database }}
+      owner: {{ $db.database }}
+      secret:
+        name: {{ $db.secretName }}
+  postgresql:
+    parameters:
+      shared_buffers: {{ $db.sharedBuffers | quote }}
+  storage:
+    storageClass: {{ $db.storageClass }}
+    size: {{ $db.size }}
+  resources:
+    {{- toYaml $db.resources | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $db.name }}
+  namespace: {{ .Values.namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ $db.name }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $db.name }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: operators
+      ports:
+        - {port: 5432, protocol: TCP}
+        - {port: 8000, protocol: TCP}
+        - {port: 15008, protocol: TCP}
+    - from:
+        - podSelector:
+            matchLabels:
+              feast-client: "true"
+        {{- range $.Values.features.clients }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ . }}
+        {{- end }}
+        {{- range $db.clientNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+      ports:
+        - {port: 5432, protocol: TCP}
+        - {port: 15008, protocol: TCP}
+{{- end }}

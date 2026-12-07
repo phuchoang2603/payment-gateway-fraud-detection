@@ -2,10 +2,11 @@ project: payment_fraud
 provider: local
 entity_key_serialization_version: 3
 registry:
-  registry_type: file
-  registry_store_type: fraud_feast.registry.PrefixS3RegistryStore
+  registry_type: sql
   path: ${FEAST_REGISTRY}
   cache_ttl_seconds: 60
+  sqlalchemy_config_kwargs:
+    pool_pre_ping: true
 online_store:
   type: redis
   connection_string: ${FEAST_REDIS_CONNECTION}

@@ -39,10 +39,6 @@ config:
   AWS_ROLE_ARN: arn:aws:iam::000000000000:role/rustfs
   S3_ENDPOINT: https://minio.home.phuchoang.sbs
   S3_PATH_STYLE: 'true'
-storage:
-  checksums:
-    requestCalculation: WHEN_SUPPORTED
-    responseValidation: WHEN_SUPPORTED
 workflowNodeSelector: {}
 spark:
   nodeSelector: {}
@@ -246,7 +242,19 @@ features:
   materializeResources:
     requests: {cpu: "2", ephemeral-storage: 2Gi}
     limits: {memory: 12Gi, ephemeral-storage: 4Gi}
-  registry: s3://platform-dev/runs/payment-gateway/feast/registry.pb
+  clients: [feature-writer, feast-server, data-pipelines]
+  registryDatabase:
+    name: feast-registry
+    database: feast
+    secretName: feast-registry-db
+    imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+    storageClass: local-path
+    size: 1Gi
+    sharedBuffers: 32MB
+    resources:
+      requests: {cpu: 50m}
+      limits: {memory: 256Mi}
+    clientNamespaces: [gateway-ml]
   reportRoot: s3://platform-dev/runs/payment-gateway/feast
   schedule: 47 6 * * *
   updateTopic: fraud.feature-updates.v3
@@ -278,10 +286,6 @@ features:
     password:
       secretName: payment-gateway-feast-redis
       secretKey: password
-    clients:
-    - feature-writer
-    - feast-server
-    - data-pipelines
   streaming:
     enabled: true
     sourceTopic: payments.events.v1

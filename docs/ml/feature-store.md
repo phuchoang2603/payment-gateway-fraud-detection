@@ -1,6 +1,6 @@
 # Feature store
 
-Feast holds the fraud features in two stores: an online store (Redis) for decision-time lookups by Go Fraud, and an offline store for point-in-time training data. One feature service, `payment_risk_v2`, defines the features for both paths. Code: [`src/data-pipeline/feast`](../../src/data-pipeline/feast); definition: [`contracts/features/fraud-snapshot-v3.yaml`](../../contracts/features/fraud-snapshot-v3.yaml).
+Feast holds the fraud features in two stores: an online store (Redis) for decision-time lookups by Go Fraud, and an offline store for point-in-time training data. One feature service, `payment_risk_v2`, defines the features for both paths. The definitions and materialization progress live in Feast's SQL registry, the `feast-registry` Postgres database in `gateway-data`; ML training reads it from `gateway-ml` through a shared secret. Code: [`src/data-pipeline/feast`](../../src/data-pipeline/feast); definition: [`contracts/features/fraud-snapshot-v3.yaml`](../../contracts/features/fraud-snapshot-v3.yaml).
 
 Every history feature has one engine: the Flink job computes the 5-minute, 1-hour, 24-hour, 7-day and 30-day windows in event time, for live traffic and for backfills from Silver. It writes one journal that feeds both stores.
 
