@@ -21,7 +21,6 @@ config:
   ICEBERG_REST_URI: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog
   ICEBERG_WAREHOUSE: lakehouse
   ICEBERG_OAUTH2_URI: http://iceberg-catalog.polaris.svc.cluster.local:8181/api/catalog/v1/oauth/tokens
-  FEAST_REGISTRY: s3://platform-dev/runs/payment-gateway/feast/registry.pb
   MODEL_REGISTRY_URL: http://model-registry-service.kubeflow.svc.cluster.local:8080
   RUN_ROOT: s3://platform-dev/runs/payment-gateway/ml
 environment: dev

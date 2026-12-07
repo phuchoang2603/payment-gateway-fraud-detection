@@ -91,8 +91,6 @@ platforms:
               envVar: ICEBERG_WAREHOUSE
             - configMapKey: ICEBERG_OAUTH2_URI
               envVar: ICEBERG_OAUTH2_URI
-            - configMapKey: FEAST_REGISTRY
-              envVar: FEAST_REGISTRY
             - configMapKey: MODEL_REGISTRY_URL
               envVar: MODEL_REGISTRY_URL
             - configMapKey: RUN_ROOT

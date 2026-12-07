@@ -10,7 +10,6 @@ CONFIG_KEYS = (
     "ICEBERG_REST_URI",
     "ICEBERG_WAREHOUSE",
     "ICEBERG_OAUTH2_URI",
-    "FEAST_REGISTRY",
     "MODEL_REGISTRY_URL",
     "RUN_ROOT",
     "ML_IMAGE",
@@ -228,8 +227,9 @@ def configure(task, *, nodes, memory="1G", cpu="250m", catalog=True, retries=0):
 
 
 def spark_task(task, *, nodes, cpu, heap, memory):
-    """Configures a step that runs local Spark on `cpu` cores with a driver heap and a spill volume."""
+    """Configures a step that runs local Spark on `cpu` cores with a driver heap, a spill volume and the Feast registry."""
     configure(task, nodes=nodes, cpu=cpu, memory=memory, retries=2)
+    kubernetes.use_secret_as_env(task, "feast-registry", {"uri": "FEAST_REGISTRY"})
     task.set_env_variable("SPARK_MASTER", f"local[{cpu}]")
     task.set_env_variable("PYSPARK_SUBMIT_ARGS", f"--driver-memory {heap} pyspark-shell")
     task.set_env_variable("SPARK_LOCAL_DIR", "/tmp/spark")
