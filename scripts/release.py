@@ -182,18 +182,21 @@ def workflow_runs(repository, sha):
 
 
 def wait_checks():
-    """Wait until every other workflow run for this commit and event has succeeded, so no release skips CI."""
+    """Wait until the newest run of every other workflow for this commit and event has succeeded, so no release skips CI."""
     repository = os.environ["GITHUB_REPOSITORY"]
     sha = os.environ["CHECK_SHA"]
     event = os.environ["GITHUB_EVENT_NAME"]
     own = int(os.environ["GITHUB_RUN_ID"])
     deadline = time.monotonic() + int(os.environ.get("CHECK_TIMEOUT_SECONDS", "3600"))
     while True:
-        runs = [
-            run
-            for run in workflow_runs(repository, sha)
-            if run["id"] != own and run["event"] == event
-        ]
+        latest = {}
+        for run in workflow_runs(repository, sha):
+            if run["event"] != event:
+                continue
+            seen = latest.get(run["workflow_id"])
+            if seen is None or run["run_number"] > seen["run_number"]:
+                latest[run["workflow_id"]] = run
+        runs = [run for run in latest.values() if run["id"] != own]
         failed = [
             run
             for run in runs
