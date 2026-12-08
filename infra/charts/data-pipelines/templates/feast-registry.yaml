@@ -73,6 +73,8 @@ kind: NetworkPolicy
 metadata:
   name: {{ $db.name }}
   namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   podSelector:
     matchLabels:
