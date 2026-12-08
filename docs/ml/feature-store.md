@@ -48,7 +48,7 @@ The steps are being rebuilt under the [`unify-fraud-feature-pipeline`](../../ope
 
 `fraud_feast.training.entity_rows(spark, start, end, cutoff)` joins lifecycle-valid Silver attempts and their attempt_started request context to `label_attempt` rows with `label_source = LABEL_SOURCE_SIMULATION_TRUTH` and `label_available_at <= cutoff`, and their `label` as its target. Retrieval requests `payment_risk_v2` with `full_feature_names=True`. Time-ordered splits need no label-maturity gaps. The dev rebuild starts `feature-backfill` 31 days back, so the 30-day windows are complete for active entities.
 
-The training image installs `fraud_feast[spark]` and runs `python -m fraud_feast.spark_jars <spark-jars-directory>` during its build to use the same pinned, checksum-verified JARs as `data-platform-spark`. Set `SPARK_MASTER=local[*]` for retrieval in one Kubeflow Pipelines step, with local disk for Spark spill. Local Spark is also the default for materialization. No Feast SparkApplications are created.
+The training image installs `fraud_feast[spark]`, and a separate build stage runs `python /runtime/spark_jars.py /jars` from the feast package's `spark_jars.py` to use the same pinned, checksum-verified JARs as `data-platform-spark`. Set `SPARK_MASTER=local[*]` for retrieval in one Kubeflow Pipelines step, with local disk for Spark spill. Local Spark is also the default for materialization. No Feast SparkApplications are created.
 
 ### Materialization
 

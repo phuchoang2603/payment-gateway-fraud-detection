@@ -1,7 +1,3 @@
-global:
-  imageTags:
-    ghcr.io/phuchoang2603/payment-gateway-fraud-detection/ml: dev
-    ghcr.io/phuchoang2603/payment-gateway-fraud-detection/drift: dev
 environment: dev
 notebook:
   enabled: false

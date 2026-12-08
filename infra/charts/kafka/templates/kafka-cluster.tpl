@@ -61,37 +61,13 @@ spec:
         type: internal
         tls: false
         networkPolicyPeers:
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: {{ .Values.kafka.clientNamespace | default .Release.Namespace }}
-          {{- if .Values.kafka.dataNamespace }}
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: {{ .Values.kafka.dataNamespace }}
-            podSelector:
-              matchExpressions:
-                - key: app.kubernetes.io/name
-                  operator: In
-                  values: {{ .Values.kafka.dataClients | toJson }}
-          {{- end }}
+{{- include "kafka.clientPeers" . | nindent 10 }}
       - name: tls
         port: 9093
         type: internal
         tls: true
         networkPolicyPeers:
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: {{ .Values.kafka.clientNamespace | default .Release.Namespace }}
-          {{- if .Values.kafka.dataNamespace }}
-          - namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: {{ .Values.kafka.dataNamespace }}
-            podSelector:
-              matchExpressions:
-                - key: app.kubernetes.io/name
-                  operator: In
-                  values: {{ .Values.kafka.dataClients | toJson }}
-          {{- end }}
+{{- include "kafka.clientPeers" . | nindent 10 }}
     {{- if .Values.monitoring.enabled }}
     metricsConfig:
       type: jmxPrometheusExporter
@@ -160,19 +136,7 @@ spec:
     - Ingress
   ingress:
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.kafka.clientNamespace | default .Release.Namespace }}
-        {{- if .Values.kafka.dataNamespace }}
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: {{ .Values.kafka.dataNamespace }}
-          podSelector:
-            matchExpressions:
-              - key: app.kubernetes.io/name
-                operator: In
-                values: {{ .Values.kafka.dataClients | toJson }}
-        {{- end }}
+{{- include "kafka.clientPeers" . | nindent 8 }}
       ports:
         - protocol: TCP
           port: 9092
