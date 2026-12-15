@@ -71,7 +71,7 @@ class DeterminismTest {
                     StreamJob.STEP));
     List<String> rows = new ArrayList<>();
     for (Snapshot snapshot :
-        StreamJob.pipeline(input, START - 31 * Wire.DAY, 1000)
+        StreamJob.pipeline(input, "test", START - 31 * Wire.DAY, 1000)
             .snapshots()
             .executeAndCollect(100000))
       rows.add(

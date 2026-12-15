@@ -1,10 +1,10 @@
-"""Plan and clear a feature backfill.
+"""Plan and prune a feature backfill.
 
 `plan` pins the published Silver snapshot of payment events and the Kafka positions its Bronze snapshot already holds, so
-the streaming job's history phase reads exactly that Silver and the live phase starts after it. `truncate` empties the
-feature journal tables that the rebuilt history rewrites. `wait-live` returns once the job's committed Kafka position has
-reached those positions on every partition, its aggregation watermark has passed the end of the pinned history and a
-checkpoint has committed the journal since, which means the history is applied and the job is reading live input.
+the streaming job's history phase reads exactly that Silver and the live phase starts after it. `wait-live` returns once
+the job's committed Kafka position has reached those positions on every partition, its aggregation watermark has passed
+the end of the pinned history and a checkpoint has committed the journal since, which means the history is applied and
+the job is reading live input. `prune` then removes the feature journal rows of every other run.
 """
 
 import argparse
@@ -59,10 +59,11 @@ def plan(spark) -> dict[str, str]:
     }
 
 
-def truncate(spark) -> None:
+def prune(spark, run_id: str) -> None:
+    """Deletes the journal rows of every run but `run_id`."""
     for table in JOURNALS:
         if spark.catalog.tableExists(table):
-            spark.sql(f"DELETE FROM {table}")
+            spark.sql(f"DELETE FROM {table} WHERE run_id <> :run", args={"run": run_id})
 
 
 def is_live(committed: Mapping[int, int], start: Mapping[str, int], partitions: Sequence[int]) -> bool:
@@ -146,7 +147,8 @@ def wait_live(
 def main() -> int:
     parser = argparse.ArgumentParser(prog="batch.feature_backfill")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("truncate")
+    pruner = commands.add_parser("prune")
+    pruner.add_argument("--run-id", required=True)
     planner = commands.add_parser("plan")
     planner.add_argument("out_dir", type=Path)
     waiter = commands.add_parser("wait-live")
@@ -179,7 +181,7 @@ def main() -> int:
             (arguments.out_dir / "history_end").write_text(result["history_end"])
             print(json.dumps(result, sort_keys=True))
         else:
-            truncate(spark)
+            prune(spark, arguments.run_id)
     finally:
         spark.stop()
     return 0

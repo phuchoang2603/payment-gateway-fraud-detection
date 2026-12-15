@@ -2,9 +2,7 @@ package dev.fraud.stream;
 
 import static dev.fraud.stream.Records.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Map;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.common.typeinfo.Types;
@@ -36,7 +34,8 @@ public final class StreamJob {
   public record Branches(
       DataStream<Snapshot> snapshots, DataStream<Reject> rejects, DataStream<Notice> notices) {}
 
-  public static Branches pipeline(DataStream<Event> events, long historyStart, int maxEntries) {
+  public static Branches pipeline(
+      DataStream<Event> events, String run, long historyStart, int maxEntries) {
     DataStream<Reject> invalid =
         events
             .filter(event -> event.reject != null)
@@ -48,30 +47,35 @@ public final class StreamJob {
             .filter(event -> event.reject == null)
             .keyBy(event -> event.eventId)
             .process(new Deduplicate())
-            .uid("event-deduplication")
+            .uid(uid(run, "event-deduplication"))
             .name("Deduplicate events");
     var attempts =
         deduplicated
             .keyBy(Event::attemptKey)
             .process(new Attempts())
-            .uid("attempts")
+            .uid(uid(run, "attempts"))
             .name("Join outcomes to attempts");
     var customers =
         attempts
             .keyBy(contribution -> Wire.compound(contribution.integration, contribution.customer))
             .process(new Aggregate("customer", historyStart, maxEntries))
-            .uid("customer-aggregation")
+            .uid(uid(run, "customer-aggregation"))
             .name("Aggregate customer windows");
     var methods =
         attempts
             .keyBy(contribution -> Wire.compound(contribution.integration, contribution.method))
             .process(new Aggregate("method", historyStart, maxEntries))
-            .uid("method-aggregation")
+            .uid(uid(run, "method-aggregation"))
             .name("Aggregate method windows");
     return new Branches(
         customers.union(methods),
         invalid.union(deduplicated.getSideOutput(REJECTS), attempts.getSideOutput(REJECTS)),
         attempts.getSideOutput(NOTICES));
+  }
+
+  /** Names an operator after its run, so state of another run is never restored into it. */
+  static String uid(String run, String stage) {
+    return stage + "-" + run;
   }
 
   public static class JournalRecords implements KafkaRecordSerializationSchema<Snapshot> {
@@ -121,21 +125,14 @@ public final class StreamJob {
   }
 
   public static void main(String[] args) throws Exception {
-    ParameterTool params = ParameterTool.fromArgs(args);
     Map<String, String> env = System.getenv();
-    String run = params.getRequired("run-id"), brokers = required(env, "KAFKA_BROKERS");
+    FeatureRun run = FeatureRun.fromEnv(env);
+    String brokers = required(env, "KAFKA_BROKERS");
+    ParameterTool params = ParameterTool.fromArgs(args);
     String source = params.getRequired("source-topic");
     String journal = params.getRequired("journal-topic");
     String rejectTopic = params.getRequired("reject-topic");
-    long historyStart = day(params.getRequired("history-start"));
-    String snapshot = params.get("history-snapshot", "");
-    Map<Integer, Long> offsets = new HashMap<>();
-    String rawOffsets = params.get("kafka-start-offsets", "");
-    if (!rawOffsets.isEmpty())
-      new ObjectMapper()
-          .readTree(rawOffsets)
-          .properties()
-          .forEach(item -> offsets.put(Integer.parseInt(item.getKey()), item.getValue().asLong()));
+    long historyStart = day(run.historyStart());
 
     Map<String, String> props = Journal.catalog(env);
     CatalogLoader catalog = Journal.loader(props);
@@ -143,47 +140,51 @@ public final class StreamJob {
     var execution = StreamExecutionEnvironment.getExecutionEnvironment();
     execution.enableCheckpointing(10000);
     var history =
-        snapshot.isEmpty()
+        run.snapshot().isEmpty()
             ? null
             : Sources.history(
                 Journal.table(catalog, "silver", "payment_events"),
-                Long.parseLong(snapshot),
+                Long.parseLong(run.snapshot()),
                 historyStart);
     DataStream<Event> events =
         execution
             .fromSource(
                 Sources.source(
-                    history, Sources.live(brokers, source, "fraud-features-" + run, offsets)),
+                    history,
+                    Sources.live(brokers, source, "fraud-features-" + run.id(), run.offsets())),
                 Sources.clock(CATCH_UP, LIVE, IDLE, QUIET, Math.floorDiv(historyStart, 1000), STEP),
                 "Payment events",
                 Types.POJO(Event.class))
-            .uid("payment-events");
+            .uid(uid(run.id(), "payment-events"));
     Branches branches =
         pipeline(
             events,
+            run.id(),
             historyStart,
             Integer.parseInt(env.getOrDefault("MAX_ENTITY_ENTRIES", "50000")));
     branches
         .snapshots()
-        .sinkTo(sink(brokers, "fraud-features-" + run + "-", new JournalRecords(run, journal)))
-        .uid("kafka-journal")
+        .sinkTo(
+            sink(
+                brokers, "fraud-features-" + run.id() + "-", new JournalRecords(run.id(), journal)))
+        .uid(uid(run.id(), "kafka-journal"))
         .name("Kafka feature journal");
     for (String view : Journal.TABLES.keySet())
       FlinkSink.forRowData(
               branches
                   .snapshots()
                   .filter(value -> value.view.equals(view))
-                  .map(new Journal.Rows(run))
+                  .map(new Journal.Rows(run.id()))
                   .returns(TypeInformation.of(RowData.class)))
           .tableLoader(Journal.table(catalog, "gold", Journal.TABLES.get(view)))
-          .uidPrefix("iceberg-journal-" + view)
+          .uidPrefix(uid(run.id(), "iceberg-journal-" + view))
           .append();
     branches
         .rejects()
-        .sinkTo(sink(brokers, "fraud-rejects-" + run + "-", new RejectRecords(rejectTopic)))
-        .uid("feature-rejects")
+        .sinkTo(sink(brokers, "fraud-rejects-" + run.id() + "-", new RejectRecords(rejectTopic)))
+        .uid(uid(run.id(), "feature-rejects"))
         .name("Feature rejects");
-    execution.execute("fraud-features-" + run);
+    execution.execute("fraud-features-" + run.id());
   }
 
   static long day(String value) {

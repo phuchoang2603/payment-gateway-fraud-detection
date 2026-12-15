@@ -237,6 +237,11 @@ class PackagedJobIT {
               .withNetwork(network)
               .withLogConsumer(frame -> System.out.print("[flink] " + frame.getUtf8String()))
               .withEnv("KAFKA_BROKERS", "kafka:19092")
+              .withEnv("FEATURE_RUN_ID", "it")
+              .withEnv(
+                  "FEATURE_HISTORY_START",
+                  java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(31).toString())
+              .withEnv("FEATURE_HISTORY_SNAPSHOT", Long.toString(snapshot))
               .withEnv("ICEBERG_REST_URI", "http://rest:8181")
               .withEnv("S3_ENDPOINT", "http://rustfs:9000")
               .withEnv("S3_PATH_STYLE", "true")
@@ -252,16 +257,12 @@ class PackagedJobIT {
                   "/opt/flink/bin/jobmanager.sh start; /opt/flink/bin/taskmanager.sh start;"
                       + " /opt/flink/bin/flink run -d -Dstate.backend.type=rocksdb"
                       + " -c dev.fraud.stream.StreamJob /opt/flink/opt/fraud-streaming.jar"
-                      + " --run-id it --source-topic "
+                      + " --source-topic "
                       + Topics.PAYMENTS
                       + " --journal-topic "
                       + Topics.JOURNAL
                       + " --reject-topic "
                       + Topics.REJECTS
-                      + " --history-start "
-                      + java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(31)
-                      + " --history-snapshot "
-                      + snapshot
                       + "; tail -F /opt/flink/log/*.log")
               .waitingFor(
                   Wait.forLogMessage(".*Job has been submitted with JobID.*", 1)
