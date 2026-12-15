@@ -6,14 +6,7 @@ Serve analytical queries from native ClickHouse MergeTree marts built from the l
 ## Requirements
 
 ### Requirement: Attempt and merchant-day marts
-ClickHouse SHALL hold two native MergeTree tables in the `marts` database.
-
-- **`marts.fact_payment_attempt`:** one row per lifecycle-valid Silver attempt, with the attempt, customer and payment-method keys, the merchant, the amount and currency, start and client attempt times, the risk decision, the outcome and payment status, the earliest available simulation-truth label and scenario, and the earliest available chargeback time.
-- **`marts.fact_merchant_day`:** one row per integration, merchant and UTC start day. It holds attempt, decided, succeeded, risk-declined and processor-declined counts, amounts, distinct customers, chargeback and truth-fraud counts, and their rates. Each rate uses the documented denominator and is null when the denominator is zero.
-
-The marts SHALL keep a rolling retention window of the configured number of days, 90, measured from the current date. Expiry SHALL be enforced by a table `TTL` that drops whole expired days. Each build SHALL insert only attempts inside that window. A one-row `marts.build_info` table SHALL record each build's window start and end, the days it rebuilt, the Silver snapshot IDs, and the build time.
-
-The marts SHALL be built by ClickHouse from the `lakehouse` database with `INSERT … SELECT`. No Spark job and no export SHALL write them. Column names SHALL be stable and documented, so the dashboards and the later analytics tool can depend on them.
+ClickHouse SHALL hold two native MergeTree tables in `marts`, built from the `lakehouse` database with `INSERT … SELECT` and by no Spark job or export. `marts.fact_payment_attempt` SHALL hold one row per lifecycle-valid Silver attempt with its decision, outcome, earliest simulation-truth label and earliest chargeback time. `marts.fact_merchant_day` SHALL hold one row per integration, merchant and UTC start day with counts, amounts and rates. Column names SHALL be stable and documented.
 
 #### Scenario: Reconcile the fact with Silver
 
@@ -35,8 +28,12 @@ The marts SHALL be built by ClickHouse from the `lakehouse` database with `INSER
 - **WHEN** a merchant has attempts on a day but none reached a decided outcome
 - **THEN** its approval rate for that day is null, not zero
 
+#### Scenario: Rolling retention
+- **WHEN** a build runs
+- **THEN** the marts keep the configured 90 days from the current date by a table `TTL` that drops whole expired days, each build inserts only attempts inside that window, and the one-row `marts.build_info` records the window, the rebuilt days, the Silver snapshot IDs and the build time
+
 ### Requirement: Staged, idempotent mart builds
-Each run SHALL build its mart days into `__staging` tables, run every mart contract rule against the staging tables, and only after all of them pass replace each rebuilt live partition atomically with `REPLACE PARTITION`. Readers SHALL see each day either before or after a run, never partly built. A failed build or failed check SHALL leave the live tables unchanged. Rebuilding from the same Silver snapshot SHALL produce equal content. Staging tables left by a failed build SHALL be dropped before the next build starts. The fact SHALL be built by staging the rebuilt days' attempts and the per-attempt label summary once, each ordered by a payment-hash bucket, and joining one bucket of each at a time with the attempts as the hash join's build side, so each label is read once per build and a query's memory follows one bucket.
+Each run SHALL build its mart days into `__staging` tables, run every mart contract rule against them, and only after all pass replace each rebuilt live partition atomically with `REPLACE PARTITION`. Readers SHALL see each day either before or after a run. A failed build or check SHALL leave the live tables unchanged, and staging tables it left SHALL be dropped before the next build. Rebuilding from the same Silver snapshot SHALL produce equal content.
 
 #### Scenario: Build fails midway
 
@@ -48,8 +45,12 @@ Each run SHALL build its mart days into `__staging` tables, run every mart contr
 - **WHEN** the mart stage runs twice on unchanged Silver
 - **THEN** both marts have equal content after each run
 
+#### Scenario: Bounded fact build memory
+- **WHEN** the fact is built
+- **THEN** the rebuilt days' attempts and the per-attempt label summary are each staged once, ordered by a payment-hash bucket, and joined one bucket at a time with the attempts as the hash join's build side, so each label is read once and a query's memory follows one bucket
+
 ### Requirement: Day-range mart builds
-The mart stage SHALL read published Silver only, and SHALL rebuild, within the retention window, the run's days and the 45-day label lookback before them, which covers every attempt a label available in the range can belong to and every day whose 21-day chargeback window completes in the range. It SHALL rebuild the months containing them for `fact_merchant_day`, audit those staging partitions, and then replace each live partition atomically. The live marts SHALL then equal a build over every day of the window on the same Silver.
+The mart stage SHALL read published Silver only and, within the retention window, rebuild the run's days and the 45-day label lookback before them. It SHALL rebuild the months containing them for `fact_merchant_day`, audit those staging partitions, and then replace each live partition atomically. The live marts SHALL then equal a build over every day of the window on the same Silver.
 
 #### Scenario: Late chargeback
 
@@ -74,7 +75,7 @@ Each mart SHALL declare a partition key, an `ORDER BY` key and data-skipping ind
 - **THEN** the plan shows the customer bloom-filter index selecting fewer granules than the partition pruning alone
 
 ### Requirement: Warehouse indexing evidence
-The indexing evidence SHALL be `EXPLAIN indexes = 1` plans and `system.query_log` read rows, bytes and selected marks for the fixed queries on the published prod marts, recorded with the `build_info` window they read. An on-demand `warehouse-benchmark` MAY additionally run each fixed query against raw Iceberg, an unsorted MergeTree copy and the indexed mart; when it runs, every variant of a query SHALL return the same result, it SHALL write its report to object storage, drop its scratch copies and never run in the pipeline workflow.
+The indexing evidence SHALL be `EXPLAIN indexes = 1` plans and `system.query_log` read rows, bytes and selected marks for the fixed queries on the published prod marts, recorded with the `build_info` window they read. An on-demand `warehouse-benchmark` MAY also run each query against raw Iceberg, an unsorted copy and the indexed mart, with equal results for every variant, its report written to object storage and its scratch copies dropped. It SHALL NOT run in the pipeline workflow.
 
 #### Scenario: Variants disagree
 
@@ -82,12 +83,7 @@ The indexing evidence SHALL be `EXPLAIN indexes = 1` plans and `system.query_log
 - **THEN** the benchmark fails and names the query and variant
 
 ### Requirement: Least-privilege warehouse users
-ClickHouse SHALL define two new users, each with an externally managed password and a cluster-network restriction:
-
-- **`marts` (writer):** may create, insert into, exchange and drop tables only in `marts` and the benchmark scratch database. It may read `lakehouse.*` and its own query log entries, and drop caches for the benchmark. It has no access management.
-- **`grafana` (reader):** has a read-only profile with execution-time, memory and result-size limits, and `SELECT` on `marts.*` only.
-
-The `openmetadata` user SHALL be able to read `marts.*` for discovery, tests and profiling.
+ClickHouse SHALL define two users, each with an externally managed password and a cluster-network restriction. `marts` (writer) SHALL create, insert into, exchange and drop tables only in `marts` and the benchmark scratch database, read `lakehouse.*` and its own query log entries, and have no access management. `grafana` (reader) SHALL have a read-only profile with execution-time, memory and result-size limits and `SELECT` on `marts.*` only. `openmetadata` SHALL read `marts.*`.
 
 #### Scenario: Dashboard user reads raw Silver
 

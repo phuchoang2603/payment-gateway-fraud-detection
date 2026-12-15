@@ -14,8 +14,7 @@ Each data product SHALL live in its own folder under `contracts/data-products/<p
 - **THEN** the product lint fails
 
 ### Requirement: Historical payments product
-
-The `historical-payments` product SHALL expose two output ports: `payment-events` and `fraud-labels`, each backed by its own ODCS contract with ownership, synthetic classification, field meanings and the supported schema versions, including which fields are absent in schema version 2 (fields declared with `sinceSchemaVersion` 3). The `fraud-labels` port SHALL declare the `payment-events` contract as an input contract. The descriptor SHALL record the storage layout, the manifest as completion marker, access policy and consumption rules.
+The `historical-payments` product SHALL expose two output ports, `payment-events` and `fraud-labels`, each backed by its own ODCS contract with ownership, synthetic classification, field meanings and supported schema versions, including the fields absent in schema version 2. The `fraud-labels` port SHALL declare the `payment-events` contract as an input contract. The descriptor SHALL record the storage layout, the manifest as completion marker, access policy and consumption rules.
 
 #### Scenario: Label leakage guidance
 
@@ -54,7 +53,7 @@ The `bronze-payments` folder SHALL contain one ODPS descriptor and ODCS contract
 - **THEN** both bronze ports resolve to contracts in their own folder and upstream source references remain distinguishable from bronze outputs
 
 ### Requirement: Inspectable catalog contract mapping
-The Git-authoritative bronze contract SHALL map to the canonical table's native contract schema, active raw quality-test references, declared ownership and supported declared terms/semantics/security/SLA fields. Unsupported required mapping SHALL be reported as incomplete governance. Original ODCS identity/version/hash/YAML SHALL remain provenance rather than substitute for native fields. Product dependencies and pipeline executions SHALL carry flow inputs/outputs; the integration SHALL NOT invent native contract fields or guarantees absent from Git.
+The Git-authoritative bronze contract SHALL map to the canonical table's native contract schema, active raw quality-test references, ownership and supported declared terms, semantics, security and SLA fields. Unsupported required mapping SHALL be reported as incomplete governance. ODCS identity, version, hash and YAML SHALL remain provenance rather than replace native fields. The integration SHALL NOT invent native fields or guarantees absent from Git.
 
 #### Scenario: Contract YAML is present but native fields are absent
 
@@ -107,20 +106,16 @@ The `silver-payments` folder SHALL contain one ODPS descriptor and ODCS contract
 - **THEN** all four Silver ports resolve to contracts in their folder and reference the Bronze contracts as inputs
 
 ### Requirement: Gold data products
-`contracts/data-products/gold-features` SHALL describe the Iceberg gold tables. `contracts/data-products/payment-marts` SHALL describe the ClickHouse marts. Each SHALL have an ODPS descriptor, with Silver input ports and one output port per table, and one v1 ODCS contract per table. Each contract SHALL carry:
-
-- the schema, keys and partitioning;
-- point-in-time join semantics;
-- the rate denominators;
-- the `created` and `event_timestamp` meanings;
-- executable ClickHouse-dialect quality rules, each a scalar violation count that must be zero.
-
-Generated references SHALL be regenerated under `docs/data/products/`.
+`contracts/data-products/gold-features` SHALL describe the Iceberg gold tables and `contracts/data-products/payment-marts` the ClickHouse marts. Each SHALL have an ODPS descriptor with Silver input ports and one output port per table, and one v1 ODCS contract per table carrying schema, keys and partitioning, point-in-time join semantics, rate denominators and the `created` and `event_timestamp` meanings. Generated references SHALL be regenerated under `docs/data/products/`.
 
 #### Scenario: Lint the gold contracts
 
 - **WHEN** CI lints the data products
 - **THEN** both gold products and their contracts pass the pinned native linters, and their generated references match
+
+#### Scenario: Executable quality rules
+- **WHEN** a gold or mart contract declares quality rules
+- **THEN** each is a ClickHouse-dialect scalar violation count that must be zero
 
 ### Requirement: Contract-scoped check objects
 Each ODCS contract's ClickHouse server SHALL name the database its rules run in: `lakehouse` for Iceberg tables and `marts` for native marts. The `{object}` placeholder in a rule SHALL resolve to that database and the contract's physical table name. The catalog test SHALL attach to that table's canonical entity. A rule MAY reference other tables only through fully qualified names.

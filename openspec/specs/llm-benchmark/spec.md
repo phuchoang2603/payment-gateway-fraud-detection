@@ -5,7 +5,7 @@ Measure the model server under agent-shaped load and record which optimizations 
 ## Requirements
 
 ### Requirement: Reproducible model-server benchmark
-The repository SHALL provide an on-demand benchmark job using `vllm bench serve` from the pinned vLLM image, applied with `kubectl` outside the application chart. It SHALL run an agent-shaped shared-prefix workload (three prefix groups with 1,500-token system prompts, 100-token questions and fixed 150-token outputs) at closed-loop concurrency 1, 2, 4, 8 and 16. It SHALL report output tokens per second, requests per second, TTFT and inter-token latency at p50 and p90, end-to-end latency, prefix-cache hit share and failures. The job SHALL authenticate with the benchmark client's own gateway key and SHALL NOT write the key to logs or results.
+The repository SHALL provide an on-demand benchmark job using `vllm bench serve` from the pinned vLLM image, applied with `kubectl` outside the application chart. It SHALL run an agent-shaped shared-prefix workload (three prefix groups, 1,500-token system prompts, 100-token questions, 150-token outputs) at concurrency 1 to 16, reporting throughput, TTFT, inter-token and end-to-end latency, prefix-cache hits and failures. It SHALL use its own gateway key and never write it to logs or results.
 
 #### Scenario: Run against the model server
 - **WHEN** a benchmark run is started for a named configuration

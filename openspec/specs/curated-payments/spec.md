@@ -6,7 +6,7 @@ Curate Bronze payment events and fraud labels into deduplicated events, one row 
 ## Requirements
 
 ### Requirement: Day-range curation from pinned Bronze
-DP2 SHALL take a `start` and `end` UTC day, and without them run yesterday and the configured lookback days before it. It SHALL read both Bronze tables at snapshot IDs fixed when the run starts. Each payment SHALL belong to the UTC day of its first event, its `payment_day`. A run SHALL read Bronze events whose `occurred_at` falls between the day before `start` and the day after `end`, curate the payments whose `payment_day` is in the range, and overwrite only those `payment_day` partitions of `silver.payment_events`, `silver.attempts` and `silver.rejected_events`. It SHALL overwrite `silver.labels` by availability day, linking each label to the attempts of the 45 days before. Each Silver commit SHALL record the Bronze snapshot IDs and the range. A run SHALL be a pure function of its Bronze snapshots: re-running a range changes nothing, and daily runs SHALL build the same tables as one run over their days. Historical and Kafka rows SHALL be curated by the same rules.
+DP2 SHALL take a `start` and `end` UTC day, defaulting to yesterday and the configured lookback before it, and read both Bronze tables at snapshot IDs fixed when the run starts. It SHALL curate the payments whose `payment_day`, the UTC day of their first event, is in the range, overwriting only those partitions of the Silver event, attempt and rejected tables and the labels by availability day. Each commit SHALL record the snapshot IDs and range, and re-running a range SHALL change nothing.
 
 #### Scenario: Bronze advances during a run
 
@@ -24,7 +24,7 @@ DP2 SHALL take a `start` and `end` UTC day, and without them run yesterday and t
 - **THEN** the four Silver tables hold the same rows apart from `_run_id`
 
 ### Requirement: Event deduplication and conflicts
-`silver.payment_events` SHALL contain one row per `event_id`. Deliveries of the same `event_id` SHALL collapse when they agree on every business field except `recorded_at`, which republished exports advance. The hash that decides this SHALL include `schema_version` and ignore `recorded_at` and provenance. Of the collapsing copies, the one with the earliest `recorded_at` SHALL be kept. Deliveries of the same `event_id` that differ in any other business field SHALL be conflicts: the run SHALL succeed, every row of that payment SHALL be written to `silver.rejected_events` with its conflict reason, and the payment SHALL be excluded from `silver.payment_events`, `silver.attempts` and `silver.labels`. Deduplication SHALL join the duplicated event IDs back to Bronze as a broadcast join when their estimated size is under `SILVER_DEDUP_BROADCAST_BYTES` (default 256 MB) and as a shuffled join otherwise, with identical output; the run report SHALL record the chosen strategy and the number of duplicated event IDs.
+`silver.payment_events` SHALL contain one row per `event_id`. Deliveries of an `event_id` that agree on every business field except `recorded_at` SHALL collapse to the earliest `recorded_at`; the deciding hash SHALL include `schema_version` and ignore `recorded_at`. Deliveries that differ in any other business field SHALL be conflicts: the run SHALL succeed, write every row of that payment to `silver.rejected_events` with its reason, and exclude the payment from events, attempts and labels.
 
 #### Scenario: Republished export
 
@@ -41,8 +41,12 @@ DP2 SHALL take a `start` and `end` UTC day, and without them run yesterday and t
 - **WHEN** a conflict occurs among rows from the historical source
 - **THEN** the rejected rows are reported and the Silver rejection check for the historical source fails
 
+#### Scenario: Duplicate join strategy
+- **WHEN** duplicated event IDs are joined back to Bronze
+- **THEN** a broadcast join is used when their estimated size is under `SILVER_DEDUP_BROADCAST_BYTES` (default 256 MB) and a shuffled join otherwise, with identical output, and the run report records the strategy and the number of duplicated event IDs
+
 ### Requirement: Attempt histories
-`silver.attempts` SHALL contain one row per integration, payment and attempt, carrying top-level `merchant_id`, `customer_id`, `payment_method_fingerprint` and `amount_minor` from the AttemptStarted context and signals, with the server start time, the client `attempted_at`, the risk decision, the attempt outcome (`succeeded`, `declined`, `unknown` or `pending`) and its time, and the payment status (`open`, `succeeded` or `expired`). Attempts of open payments SHALL be included. An attempt with more than one start or terminal event, events out of aggregate-version order, or a terminal event before its start SHALL be marked lifecycle-invalid, and any lifecycle-invalid attempt SHALL fail the Silver checks.
+`silver.attempts` SHALL contain one row per integration, payment and attempt, with the merchant, customer, method fingerprint, amount, server start time, client `attempted_at`, risk decision, outcome (`succeeded`, `declined`, `unknown` or `pending`) and payment status (`open`, `succeeded` or `expired`), open payments included. An attempt with a repeated start or terminal event, events out of version order, or a terminal before its start SHALL be lifecycle-invalid and fail the Silver checks.
 
 #### Scenario: Retried payment
 
@@ -60,7 +64,7 @@ DP2 SHALL take a `start` and `end` UTC day, and without them run yesterday and t
 - **THEN** the attempt row has outcome `pending`, payment status `open` and is lifecycle-valid
 
 ### Requirement: Label observations and linkage
-`silver.labels` SHALL contain one row per distinct label observation; identical copies SHALL collapse, and distinct reports for the same attempt SHALL remain separate. Each label SHALL be classified as `linked` when its attempt exists (and, for a chargeback, succeeded); `orphan` when it is a historical label whose payment has no events; `pending` when it is a live label whose payment or attempt has not arrived, or whose attempt has started with no outcome while the payment is open; and `violation` otherwise. Any `violation` or `orphan` SHALL fail the Silver checks. Simulation truth, chargebacks and risk decisions SHALL remain separate, and the absence of a chargeback SHALL NOT be recorded as a negative label.
+`silver.labels` SHALL contain one row per distinct label observation; identical copies collapse. Each label SHALL be `linked` when its attempt exists (and succeeded, for a chargeback), `orphan` when a historical label's payment has no events, `pending` when a live label's payment or attempt has not arrived or has no outcome while the payment is open, and `violation` otherwise. Any `violation` or `orphan` SHALL fail the Silver checks. Absence of a chargeback SHALL NOT be a negative label.
 
 #### Scenario: Chargeback on a declined attempt of a finished payment
 
@@ -99,7 +103,7 @@ Each DP2 run SHALL persist a report with its Bronze snapshot IDs, input rows per
 - **THEN** input rows equal distinct events plus identical duplicates plus the rows of conflicting payments
 
 ### Requirement: Silver contract checks
-After each commit, the Silver tables SHALL pass contract-derived ClickHouse SQL checks executed by native OpenMetadata tests: unique keys, zero lifecycle-invalid attempts, zero label violations, non-negative amounts, truth labels with a scenario, chargebacks without one, and availability at or after occurrence. Each rule SHALL read only the payment days, or label availability days, that the audited commit records as its range, so check cost follows the run's range rather than the table's history. A failed check SHALL fail the run.
+After each commit, the Silver tables SHALL pass contract-derived ClickHouse SQL checks run as native OpenMetadata tests: unique keys, no lifecycle-invalid attempts or label violations, non-negative amounts, truth labels with a scenario, chargebacks without one, and availability at or after occurrence. Each rule SHALL read only the days the commit records as its range, and a failed check SHALL fail the run.
 
 #### Scenario: Linkage violation reaches checks
 
@@ -112,7 +116,7 @@ After each commit, the Silver tables SHALL pass contract-derived ClickHouse SQL 
 - **THEN** the Silver rejection check fails
 
 ### Requirement: Lakehouse storage layout and maintenance
-Bronze and Silver Iceberg tables SHALL be partitioned as the design declares and created with hash distribution and a 256 MB target file size; writes whose input is already laid out by day partition SHALL write locally with the fanout writer. Silver events and attempts SHALL be written in `occurred_at` and `started_at` order within each file. A nightly `maintain-lakehouse` task SHALL expire snapshots older than seven days while keeping the last ten, drop `audit-*` branches older than seven days, and bin-pack only the Bronze files ingested in the last three days. An on-demand task SHALL Z-order one month of `silver.attempts` by `customer_id` and `payment_method_fingerprint`. Maintenance SHALL hold both writer mutexes, SHALL NOT change row content, and SHALL NOT change Kafka progress, which lives in the Bronze rows. Its report SHALL give each table's files and bytes before and after and the branches it dropped.
+Bronze and Silver Iceberg tables SHALL be partitioned as the design declares, with hash distribution and a 256 MB target file size, and Silver events and attempts SHALL be written in `occurred_at` and `started_at` order. A nightly `maintain-lakehouse` task SHALL expire snapshots older than seven days keeping the last ten, drop `audit-*` branches older than seven days and bin-pack recent Bronze files, holding both writer mutexes and changing neither row content nor Kafka progress.
 
 #### Scenario: Compaction between Kafka runs
 
@@ -129,10 +133,18 @@ Bronze and Silver Iceberg tables SHALL be partitioned as the design declares and
 - **WHEN** a failed run's audit branch is older than seven days
 - **THEN** nightly maintenance drops it, so its files can expire
 
+#### Scenario: Maintenance report and Z-order
+- **WHEN** maintenance runs
+- **THEN** its report gives each table's files and bytes before and after and the branches dropped, and an on-demand task can Z-order one month of `silver.attempts` by `customer_id` and `payment_method_fingerprint`
+
 ### Requirement: Skewed merchant join benchmark
-The repository SHALL provide an on-demand Spark benchmark that runs one skewed merchant aggregation over a range of payment days (by default the 30 days ending yesterday) of a pinned `silver.attempts` snapshot: attempts joined with per-merchant totals as a sort-merge join, grouped by merchant and day. It SHALL run three variants over one cached read: AQE skew join off, AQE skew join on, and salting into 16 buckets. Each variant's output SHALL be reduced to its row count and an order-independent checksum, and every variant SHALL equal the baseline on both before any duration is reported. The report SHALL give each variant's duration, its Spark stage IDs, and the hot merchant's share with its denominator. The benchmark SHALL NOT run in the pipeline workflows, and the coursework optimization evidence SHALL NOT depend on running it.
+The repository SHALL provide an on-demand Spark benchmark of one skewed merchant aggregation over a range of payment days, by default the 30 days ending yesterday, of a pinned `silver.attempts` snapshot. It SHALL run three variants over one cached read, AQE skew join off, on, and salting into 16 buckets, and every variant SHALL equal the baseline on row count and an order-independent checksum before any duration is reported. It SHALL NOT run in the pipeline workflows.
 
 #### Scenario: Variant output differs
 
 - **WHEN** a variant's row count or checksum differs from the baseline
 - **THEN** the benchmark fails without reporting a duration for that variant
+
+#### Scenario: Benchmark report
+- **WHEN** the benchmark completes
+- **THEN** the report gives each variant's duration and Spark stage IDs and the hot merchant's share with its denominator, and the coursework optimization evidence does not depend on running it

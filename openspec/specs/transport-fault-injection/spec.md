@@ -7,8 +7,7 @@ Apply deterministic delay, duplication and burst holds to already committed paym
 ## Requirements
 
 ### Requirement: Redelivery onto the shared payment topic
-
-The optional redelivery loop SHALL run within the live simulator workload and consume `payments.events.v1` in its own durable consumer group. For a seeded share selected by event identity, it SHALL publish a copy with the original key, value and headers byte-for-byte to the same partition, adding a redelivery marker header. It SHALL skip records that carry the marker. It SHALL commit offsets only after the copies before them are acknowledged. Restart MAY add further copies. It SHALL NOT alter payment storage, authoritative events or label delivery.
+The optional redelivery loop SHALL run within the live simulator workload and consume `payments.events.v1` in its own durable consumer group. For a seeded share selected by event identity it SHALL publish to the same partition a byte-for-byte copy of the original key, value and headers plus a redelivery marker, and SHALL skip marked records. It SHALL commit offsets only after the copies before them are acknowledged, and SHALL NOT alter payment storage, authoritative events or label delivery.
 
 #### Scenario: Selected event is redelivered
 

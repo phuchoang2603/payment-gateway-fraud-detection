@@ -5,13 +5,7 @@ Deploy fraud-service into the existing Talos environments with independent appli
 ## Requirements
 
 ### Requirement: Environment-specific deployment ownership
-
-Dev and prod SHALL use the same application charts with environment-specific endpoint, hostname, storage-class, secret-config and application-enablement values. Prod SHALL enable:
-
-- gateway services, PostgreSQL, Redis and Kafka/CDC;
-- the feature configuration for a later shadow rollout.
-
-The data-pipelines chart SHALL own Flink, Feast Redis, the writer, server, apply hook and workflows under one features.enabled flag, on in dev and off in prod until provisioned. Exactly one Feast Redis ExternalSecret SHALL be rendered. Data-pipeline enablement SHALL follow the environment data-pipeline deployment requirement. Existing shared lakehouse credential and catalog wiring SHALL remain available. Gateway and Kafka SHALL reside in `payment-gateway`; data, Flink and Feast workloads SHALL reside in platform-owned `data`. The platform SHALL own Kubeflow and its `ml` workspace. Application deployment SHALL NOT create or adopt shared namespaces, Profiles or controllers.
+Dev and prod SHALL use the same application charts with environment-specific endpoint, hostname, storage-class, secret-config and enablement values. Prod SHALL enable gateway services, PostgreSQL, Redis, Kafka/CDC and the feature configuration for a later shadow rollout. The data-pipelines chart SHALL own Flink, Feast Redis, the writer, server and workflows under one `features.enabled` flag, on in dev and off in prod until provisioned. It SHALL NOT adopt shared namespaces.
 
 #### Scenario: Render both environments
 
@@ -41,8 +35,7 @@ The deployment SHALL provide internal gRPC access on port 8000 and configured OT
 - **AND** it stops qualifying as a ready decision endpoint
 
 ### Requirement: Shared platform ownership isolation
-
-Synchronizing or deleting this repository's applications SHALL NOT create, adopt, or delete shared observability infrastructure, its operators, or its namespace. The application deployment SHALL NOT require CRDs or data sources from the removed observability stack and SHALL NOT install an application-owned collector or telemetry store. Application-owned namespace-local dashboard ConfigMaps, metric scrape definitions and alert rules SHALL use the current platform's shared discovery and data sources. Shared rollout controllers, CRDs and traffic-router plugins SHALL remain platform-owned.
+Synchronizing or deleting this repository's applications SHALL NOT create, adopt or delete shared observability infrastructure, its operators or its namespace, and SHALL NOT require CRDs from the removed observability stack or install a collector or telemetry store. Application dashboard ConfigMaps, scrape definitions and alert rules SHALL use the platform's shared discovery and data sources. Shared rollout controllers, CRDs and traffic-router plugins SHALL remain platform-owned.
 
 #### Scenario: Remove a payment-gateway application
 
@@ -108,8 +101,7 @@ Same-repository PRs SHALL publish affected application images with `pr-<number>-
 - **THEN** every affected application image is published for that source revision and only the dev release may change
 
 ### Requirement: Complete environment releases
-
-After all affected application images publish successfully, CI SHALL publish one complete release to `deploy/dev` for a trusted PR or `deploy/prod` for main. The release SHALL select child chart sources at the release commit and per-service commit tags. Only services whose build dependencies changed since their deployed image commit SHALL rebuild; unchanged images SHALL retain their existing tags. Chart-only changes SHALL publish without image builds. Publication SHALL validate commit tags and protect the planned deployment baseline and skip superseded source revisions. Per-image manifests and digest/revision overrides SHALL NOT be required. CI SHALL NOT contact Kubernetes or commit image pins to main. Argo CD SHALL reconcile the release branch.
+After all affected images publish, CI SHALL publish one complete release to `deploy/dev` for a trusted PR or `deploy/prod` for main, selecting child chart sources at the release commit and per-service commit tags. Only services whose build dependencies changed SHALL rebuild, and chart-only changes SHALL publish without builds. Publication SHALL validate commit tags, protect the planned baseline and skip superseded revisions. CI SHALL NOT contact Kubernetes or commit image pins to main.
 
 #### Scenario: Publish a complete release
 
@@ -122,8 +114,7 @@ After all affected application images publish successfully, CI SHALL publish one
 - **THEN** it does not replace the environment release
 
 ### Requirement: Environment data-pipeline deployment
-
-Dev and prod SHALL enable the historical generator, DP1 Bronze, `dp-pipeline`, `dp-backfill`, `maintain-lakehouse` and the on-demand benchmark templates in `data`, with the suspended `dp-daily` and nightly maintenance schedules. All templates SHALL use externally supplied credentials, commit-tagged images and explicit resource budgets. Historical source selection SHALL default to v18 in dev and v19 in prod. In prod, workflow step pods and Spark drivers SHALL run on the on-demand `cpu` node pool and Spark executors on the `spot` node pool. The schedules SHALL remain suspended in both environments until explicitly enabled.
+Dev and prod SHALL enable the historical generator, DP1 Bronze, `dp-pipeline`, `dp-backfill`, `maintain-lakehouse` and the on-demand benchmark templates in `data`, with the `dp-daily` and nightly maintenance schedules suspended until enabled. Templates SHALL use external credentials, commit-tagged images and explicit resource budgets. Historical source selection SHALL default to v18 in dev and v19 in prod. In prod, step pods and Spark drivers SHALL run on the `cpu` pool and executors on `spot`.
 
 #### Scenario: Fresh environment rollout
 
@@ -136,7 +127,7 @@ Dev and prod SHALL enable the historical generator, DP1 Bronze, `dp-pipeline`, `
 - **THEN** its driver selects the `cpu` node pool and its executors the `spot` node pool
 
 ### Requirement: Data-platform ownership boundary
-Application deployment SHALL own DP1 workloads in the platform-owned data namespace. The shared platform SHALL own Argo, the native Workflow lifecycle admission policy and binding scoped to `data`, Apache Spark Operator and its CRDs, the Altinity ClickHouse operator 0.27.4 and its CRDs watching `data`, OpenMetadata and its PostgreSQL/OpenSearch backing services. The operator SHALL be reconciled in the platform repository through Argo CD. Application deployment SHALL own its SQL/contracts, native ingestion workflow configuration and the ClickHouse instance and users it queries, but not the operator. The final deployment SHALL have no dedicated Kafka requirement for governance. Removing DP1 SHALL NOT adopt or remove those shared services or destroy source, lake or governance state.
+Application deployment SHALL own DP1 workloads in the platform-owned data namespace, plus its SQL, contracts, ingestion workflow configuration and the ClickHouse instance and users it queries. The platform SHALL own Argo, the Workflow admission policy scoped to `data`, the Spark Operator, the Altinity ClickHouse operator 0.27.4 and OpenMetadata with its backing services. Removing DP1 SHALL NOT adopt or remove those services or destroy source, lake or governance state.
 
 #### Scenario: Remove the data-pipeline application
 
@@ -168,7 +159,7 @@ The application deployment SHALL own the scheduled Kafka-mode workflow and a Kaf
 - **THEN** the next run continues from the offsets recorded in Bronze without replaying or skipping records
 
 ### Requirement: Shared analytical SQL service
-The platform SHALL run one bounded persistent ClickHouse instance for SQL quality, analytics and Langfuse, which the data-pipelines application reaches through its Service, reading the platform Polaris Iceberg REST catalog through a DataLakeCatalog database with OAuth2 and environment S3 access. Deployment SHALL NOT add Trino, a second analytical engine, a replacement catalog or a signing proxy for this path. Existing observability ClickHouse SHALL remain unaffected. Resource budgets SHALL be checked against node allocatable capacity before rollout; a single-node instance SHALL NOT claim HA. Removing the application SHALL NOT delete the lake data, the Polaris catalog or the operator.
+The platform SHALL run one bounded persistent ClickHouse instance for SQL quality, analytics and Langfuse, reached by the data-pipelines application through its Service and reading the platform Polaris Iceberg REST catalog through a DataLakeCatalog database with OAuth2 and environment S3 access. Deployment SHALL NOT add Trino, a second engine, a replacement catalog or a signing proxy. Resource budgets SHALL be checked against node capacity and a single node SHALL NOT claim HA.
 
 #### Scenario: Query accepted lake data
 
@@ -184,7 +175,7 @@ The application SHALL own the thin metadata image and workflow configuration, us
 - **THEN** native workflows and SDK synchronization use the matched version through external secret references without installing a second catalog or retaining a parallel HTTP publisher
 
 ### Requirement: Gateway-owned lakehouse integration
-The gateway repository SHALL own gateway Doppler credential references, Polaris catalog registration and the ClickHouse `lakehouse` DataLakeCatalog database, which SHALL be created as admin after the instance accepts connections and re-created only when its definition changes. The platform SHALL own storage policies, provision production storage identities and publish credentials to gateway Doppler. The lakehouse application SHALL own its Polaris and PostgreSQL servers and durable database resources; the platform SHALL own storage provisioning and the Altinity operator's management credential. The gateway integration SHALL provide the storage Secret referenced by its Polaris Deployment without creating a second storage identity.
+The gateway repository SHALL own its Doppler credential references, Polaris catalog registration and the ClickHouse `lakehouse` DataLakeCatalog database, created once the instance accepts connections and re-created only when its definition changes. The platform SHALL own storage policies and production storage identities and publish credentials to gateway Doppler. The integration SHALL provide the storage Secret its Polaris Deployment references without a second storage identity.
 
 #### Scenario: Reconcile the gateway integration
 - **WHEN** the selected environment is reconciled with gateway credentials available
@@ -199,7 +190,7 @@ Python services SHALL read runtime settings from configuration files and environ
 - **THEN** it uses that file's output and execution settings without CLI flags, while storage credentials remain external environment secrets
 
 ### Requirement: LLM platform application
-The app-of-apps SHALL deploy chart `infra/charts/llm-platform` as application `llm-platform` into the platform-owned `llm` namespace, which is enrolled in the ambient mesh at the `restricted` Pod Security level. It SHALL be enabled in dev and disabled in prod until the user explicitly confirms enabling it. Its credentials SHALL come from `doppler-gateway`. It SHALL consume the platform's KServe, agentgateway, kagent, agentregistry and Agent Substrate controllers and CRDs, and SHALL NOT install, adopt or delete them, their namespaces or GPU worker infrastructure.
+The app-of-apps SHALL deploy chart `infra/charts/llm-platform` as `llm-platform` into the platform-owned `llm` namespace, enrolled in the ambient mesh at the `restricted` Pod Security level, enabled in dev and disabled in prod until the user confirms. Its credentials SHALL come from `doppler-gateway`. It SHALL consume the platform's KServe, agentgateway, kagent, agentregistry and Agent Substrate controllers and CRDs and SHALL NOT install, adopt or delete them or their namespaces.
 
 #### Scenario: Render both environments
 - **WHEN** the dev and prod roots are rendered
@@ -225,8 +216,7 @@ The platform SHALL own the shared ClickHouse instance, its users, their password
 - **THEN** it contains the lakehouse database Job and no ClickHouseInstallation, Service, ServiceAccount, Password generator or ExternalSecret
 
 ### Requirement: Simulator credentials and image delivery
-
-Application credentials SHALL come from the environment's gateway Doppler config through `doppler-gateway`. Object credentials SHALL come from gateway Doppler through `doppler-gateway`, used under `datasets/payment-gateway/`, `runs/payment-gateway/` and `lakehouse/` in the environment platform bucket; in prod the GCS HMAC key is scoped to that bucket. Kubeflow artifacts SHALL retain their separate platform identity. The simulator SHALL NOT access vault or database internals. Historical generation and live simulation SHALL use the same package and image with separate entry points.
+Credentials SHALL come from the environment's gateway Doppler config through `doppler-gateway`, with object access under `datasets/payment-gateway/`, `runs/payment-gateway/` and `lakehouse/` in the platform bucket and, in prod, a bucket-scoped GCS HMAC key. Kubeflow artifacts SHALL keep their separate platform identity. The simulator SHALL NOT access vault or database internals, and historical generation and live simulation SHALL share one package and image with separate entry points.
 
 #### Scenario: Generator permissions
 
@@ -243,7 +233,7 @@ The Kafka application SHALL declare the payment event and fraud label topics wit
 - **THEN** the payment event and label topics are declared with their retention, and no copy workload, S3 sink connector or registry framing is added
 
 ### Requirement: Lakehouse catalog application
-The `lakehouse` application SHALL own the Polaris REST catalog in `data`, with its PostgreSQL store, signing keys, object-storage secret and network policy, the `lakehouse` warehouse registration and the ClickHouse `lakehouse` DataLakeCatalog database. Its wave orders its creation after the secret stores and before the data-pipeline application; Argo CD SHALL NOT be relied on to wait for an earlier wave's health, so its registration and database jobs retry until Polaris and ClickHouse answer. Its catalog endpoint `iceberg-catalog.data.svc.cluster.local:8181`, realm `PLATFORM` and client `platform` SHALL NOT change. Its registration and database jobs SHALL be idempotent and SHALL wait or retry until their dependency answers.
+The `lakehouse` application SHALL own the Polaris REST catalog in `data` with its PostgreSQL store, signing keys, storage secret and network policy, the warehouse registration and the ClickHouse `lakehouse` database. Its sync wave SHALL place it after the secret stores and before the data-pipelines application, and its idempotent jobs SHALL retry until their dependencies answer. Its endpoint `iceberg-catalog.data.svc.cluster.local:8181`, realm `PLATFORM` and client `platform` SHALL NOT change.
 
 #### Scenario: Sync order
 - **WHEN** the root application reconciles dev or prod

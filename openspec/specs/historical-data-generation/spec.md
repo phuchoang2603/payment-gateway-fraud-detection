@@ -5,8 +5,7 @@ Generate reproducible ecommerce payment histories with known fraud scenarios, co
 ## Requirements
 
 ### Requirement: Validated generator configuration
-
-The generator SHALL read one configuration file declaring dataset version, seed, synthetic integration identity, start date and duration (default 90 days), entity counts, purchase behavior including merchant and category skew and the foreign-IP probability, per-scenario rates and parameters, a duplicate-export rate, ordered schema changes, label delays, an optional minimum source size and output root. Run settings (mode, shard, worker count and contract directory) SHALL come from the environment, not the configuration file. Invalid or inconsistent configuration, including a schema change to a version below 3 or unordered schema changes, SHALL fail before any output is written. Credentials SHALL NOT be accepted in the configuration file.
+The generator SHALL read one configuration file declaring dataset version, seed, synthetic integration, start date and duration (default 90 days), entity counts, purchase behavior, scenario rates, a duplicate-export rate, ordered schema changes, label delays, an optional minimum source size and output root. Run settings and credentials SHALL NOT be in the file. Invalid configuration, including a schema change below version 3 or unordered changes, SHALL fail before any output.
 
 #### Scenario: Unknown scenario name
 
@@ -19,8 +18,7 @@ The generator SHALL read one configuration file declaring dataset version, seed,
 - **THEN** the generator exits nonzero before writing output
 
 ### Requirement: Ecommerce behavior and fraud scenarios
-
-Legitimate customers SHALL purchase mostly from familiar merchants, categories, devices and shipping addresses, with amounts drawn from category/customer behavior. The generator SHALL support individually enabled and parameterized `obvious_high_value`, `stolen_card_new_device`, `card_testing`, `account_takeover` and `friendly_fraud` experiments. Baseline realism SHALL include overlapping legitimate/fraud amounts, device changes and network sharing, with temporal/campaign patterns across attempts. `obvious_high_value` SHALL be an explicit stress scenario rather than establishing realism. Scenario names SHALL remain outside payment features.
+Legitimate customers SHALL purchase mostly from familiar merchants, categories, devices and shipping addresses, with amounts drawn from category and customer behavior. The generator SHALL support individually enabled and parameterized `obvious_high_value`, `stolen_card_new_device`, `card_testing`, `account_takeover` and `friendly_fraud` experiments, with overlapping amounts, device changes, network sharing and campaign patterns. Scenario names SHALL stay outside payment features.
 
 #### Scenario: Card testing burst
 
@@ -47,8 +45,7 @@ Every generated payment SHALL be a complete history covering risk declines, proc
 - **THEN** the next attempt starts on the same payment after the decline and the history ends in success or expiry
 
 ### Requirement: Delayed labels and truth separation
-
-The generator SHALL emit simulation-truth labels with their scenario for every attempt in the separate `fraud_labels` dataset. Chargeback reporting probability and delay SHALL be configurable independently of hidden fraud intent. Chargebacks SHALL reference only succeeded attempts; `friendly_fraud` SHALL permit a legitimate succeeded attempt to receive a chargeback without changing its underlying truth intent. Label occurrence SHALL use the generated attempt's business timestamp consistently, reporting delay SHALL begin after success, and availability SHALL remain distinct from occurrence. Scenario/oracle information and future outcomes SHALL NOT become predecision features. Evidence SHALL distinguish oracle truth from reported chargebacks and immature/unreported labels; absence of a chargeback SHALL NOT establish a negative. Consumer joins SHALL respect label availability.
+The generator SHALL emit simulation-truth labels with their scenario for every attempt in the separate `fraud_labels` dataset. Chargeback probability and delay SHALL be configurable independently of hidden fraud intent, chargebacks SHALL reference only succeeded attempts, and reporting delay SHALL begin after success with availability distinct from occurrence. Oracle information and future outcomes SHALL NOT become predecision features, and absence of a chargeback SHALL NOT be a negative.
 
 #### Scenario: Declined fraudulent attempt
 
@@ -61,8 +58,7 @@ The generator SHALL emit simulation-truth labels with their scenario for every a
 - **THEN** observed-label evidence does not present it as a confirmed negative
 
 ### Requirement: Source-informed US training population
-
-The generator SHALL support a US electronics ecommerce population in USD with varied customer purchase frequencies, repeat merchants/categories, plausible baskets and local-hour/weekend/seasonal variation. Account creation timestamps SHALL remain fixed per entity and SHALL NOT follow purchase dates. Internal IANA timezone rules SHALL determine local purchase scheduling while stored timestamps remain UTC. Hidden generation context SHALL NOT become observable model features. Calibration inputs SHALL be versioned, available offline and identified in generation provenance, with source references, reference periods, reuse terms, checksums and explicit assumptions.
+The generator SHALL support a US electronics population in USD with varied purchase frequencies, repeat merchants and categories, plausible baskets and local-hour, weekend and seasonal variation. Account creation timestamps SHALL stay fixed per entity, IANA timezones SHALL schedule local purchases while stored timestamps stay UTC, and hidden context SHALL NOT become model features. Calibration inputs SHALL be versioned, offline and identified in provenance with sources, terms and checksums.
 
 #### Scenario: Repeat customer across dates
 
@@ -89,8 +85,7 @@ Generated device/network/browser/address fields SHALL follow existing collection
 - **THEN** observed values can coincide or be absent without automatically implying fraudulent intent
 
 ### Requirement: Ninety-day development population
-
-The maintained development configuration SHALL publish dataset v18: 90 purchase-start dates from 2026-07-31 through 2026-10-28 for a modest US/USD electronics population with repeat behavior, supported fraud scenarios, a 2% republished-export rate, a hot merchant share of 0.5, and a change to schema version 3 on 2026-09-15. It SHALL remain a development source rather than evidence of scale or real-world model quality. Published v8–v17 datasets SHALL remain untouched and are not readable by the rebuilt pipeline.
+The development configuration SHALL publish dataset v18: 90 purchase-start dates from 2026-07-31 through 2026-10-28 for a modest US/USD electronics population with repeat behavior, supported fraud scenarios, a 2% republished-export rate, a hot merchant share of 0.5 and a change to schema version 3 on 2026-09-15. It SHALL remain a development source, not evidence of scale or model quality. Published v8–v17 datasets SHALL stay untouched and unreadable by the rebuilt pipeline.
 
 #### Scenario: Default development range
 
@@ -107,8 +102,7 @@ The 90-day limit SHALL apply to purchase starts, not lifecycle completion or lab
 - **THEN** its terminal events and scheduled label remain in the published inventory even when their timestamps lie outside the purchase-start range
 
 ### Requirement: Deterministic per-day generation
-
-The same logical configuration and generator digest SHALL produce the same records. Purchases SHALL be keyed by purchase-start day, customer and that customer's purchase number that day; card-testing bursts SHALL be keyed by day and burst. Worker count, the division of a day into parts, day completion order and interruption SHALL NOT change records. Each purchase-start day SHALL be generated independently of other days. Different seeds SHALL produce different histories with the same configured statistical shape.
+The same logical configuration and generator digest SHALL produce the same records. Purchases SHALL be keyed by purchase-start day, customer and that customer's purchase number that day, and card-testing bursts by day and burst. Worker count, the division of a day into parts, completion order and interruption SHALL NOT change records, and each day SHALL be generated independently. Different seeds SHALL produce different histories of the same statistical shape.
 
 #### Scenario: Regenerate a dataset
 
@@ -121,8 +115,7 @@ The same logical configuration and generator digest SHALL produce the same recor
 - **THEN** its records equal those of an uninterrupted run
 
 ### Requirement: Shared entity world
-
-The entity world (entity pools, identities, fingerprints, skew weights, purchase behavior, customer activity and compromise schedules) SHALL be built from the generator configuration and seed alone, by one module shared with the live simulator. Merchant and customer IDs and address, IP-network and payment-method fingerprints SHALL match the shared identity vectors. The manifest SHALL record the complete logical configuration, so a consumer can rebuild the same world without reading generated files. The live simulator SHALL reject a manifest whose recorded world digest differs from the digest of the world it builds from that configuration.
+The entity world (pools, identities, fingerprints, skew weights, purchase behavior, activity and compromise schedules) SHALL be built from the configuration and seed alone by one module shared with the live simulator, with identifiers matching the shared identity vectors. The manifest SHALL record the complete logical configuration, and the live simulator SHALL reject a manifest whose world digest differs from the world it builds.
 
 #### Scenario: Rebuild the world from a manifest
 
@@ -140,8 +133,7 @@ The entity world (entity pools, identities, fingerprints, skew weights, purchase
 - **THEN** it produces exactly the listed values
 
 ### Requirement: Gateway-aligned fraud policy
-
-Each simulated attempt SHALL receive the gateway's policy decision: `HIGH_AMOUNT` for amounts above 200000 minor units, and `NEW_ACCOUNT_GEO_MISMATCH` when the IP country differs from the shipping country, the customer account is younger than seven days and the amount exceeds 20000 minor units. An attempt SHALL be declined when any reason code applies, and every reason code SHALL be recorded with the gateway's policy version. IP countries SHALL follow the configured foreign-IP probability and the compromise scenarios.
+Each simulated attempt SHALL receive the gateway's policy decision: `HIGH_AMOUNT` above 200000 minor units, and `NEW_ACCOUNT_GEO_MISMATCH` when the IP country differs from the shipping country, the account is younger than seven days and the amount exceeds 20000. An attempt SHALL be declined when any reason code applies, and every reason code SHALL be recorded with the gateway's policy version. IP countries SHALL follow the foreign-IP probability and the compromise scenarios.
 
 #### Scenario: Geo mismatch on a new account
 
@@ -149,8 +141,7 @@ Each simulated attempt SHALL receive the gateway's policy decision: `HIGH_AMOUNT
 - **THEN** the attempt is declined with the `NEW_ACCOUNT_GEO_MISMATCH` reason code
 
 ### Requirement: Configured data problems
-
-The configuration SHALL control merchant/category Zipf skew, a hot merchant share (the share of ordinary purchases that go to the first merchant key before the Zipf tail), entity pool sizes, a republished-export rate and dated schema changes. Schema versions SHALL be declared by the historical payment-events contract: a field declared with `sinceSchemaVersion` N SHALL be absent from every event whose `schema_version` is below N. Each event's `schema_version` SHALL be chosen by its occurrence time: 2 before the configured change and the change's version from it. Every event row SHALL carry its `schema_version`. A republished export SHALL repeat the original event's identity, business content and schema version, with a `recorded_at` 1 to 300 seconds later. A version the contract does not declare SHALL be refused before any output is written.
+The configuration SHALL control merchant and category Zipf skew, the hot merchant share, entity pool sizes, a republished-export rate and dated schema changes. A field declared with `sinceSchemaVersion` N in the historical payment-events contract SHALL be absent from every event below version N. Each event SHALL carry a `schema_version` chosen by its occurrence time, and a version the contract does not declare SHALL be refused before any output.
 
 #### Scenario: Schema change boundary
 
@@ -173,8 +164,7 @@ The configuration SHALL control merchant/category Zipf skew, a hot merchant shar
 - **THEN** the first merchant receives roughly that share of ordinary purchases, plus its share of the Zipf tail
 
 ### Requirement: Per-day immutable dataset layout
-
-Output SHALL be written under `historical/<dataset_version>/` as `payment_events/date=<purchase-start date>/part-NNNNN.v<schema_version>.parquet` and `fraud_labels/date=<purchase-start date>/part-NNNNN.parquet`, keeping each payment's full lifecycle and labels in its purchase-start day. The generator SHALL write the logical configuration, the generator digest and their hash before any data file, and SHALL refuse to continue a version whose stored configuration or digest differs. A day MAY consist of several parts with deterministic names; a day SHALL be complete only when its completion marker lists every part with rows, bytes and SHA-256. A rerun SHALL skip complete days and regenerate incomplete ones. Each data file SHALL become visible only when complete. Memory and local scratch SHALL be bounded by the internal part size and worker count, independent of dataset size. Publication SHALL list every data file with rows, bytes and SHA-256, the total physical bytes, the logical configuration, the generator digest and contract identities in `manifest.json`, written last and only if absent. If the configuration declares a minimum source size and the total is smaller, publication SHALL refuse and report both values. A version with a manifest SHALL be immutable. Output SHALL conform to the `historical-payments` contracts; source publication SHALL NOT claim Bronze or Silver quality acceptance.
+Output SHALL be written under `historical/<dataset_version>/` as `payment_events/date=<purchase-start date>/part-NNNNN.v<schema_version>.parquet` and `fraud_labels/date=<purchase-start date>/part-NNNNN.parquet`, keeping each payment's lifecycle and labels in its purchase-start day. A day SHALL be complete only when its marker lists every part with rows, bytes and SHA-256; a rerun SHALL skip complete days, and a data file SHALL become visible only when complete.
 
 #### Scenario: Rerun after interruption
 
@@ -196,9 +186,20 @@ Output SHALL be written under `historical/<dataset_version>/` as `payment_events
 - **WHEN** all days are complete but the total physical bytes are below the configured minimum
 - **THEN** no manifest is written and the run reports observed and required bytes
 
-### Requirement: Generator execution
+#### Scenario: Configuration is fixed first
+- **WHEN** a version starts
+- **THEN** the logical configuration, generator digest and their hash are written before any data file, and a version whose stored configuration or digest differs is refused
 
-Environment datasets SHALL be generated by an on-demand cluster workflow running the simulator image: shard pods generate disjoint sets of purchase-start days in parallel, and a publish pod writes the manifest once every day has a marker. Each pod SHALL take its configuration from `SIMULATOR_CONFIG` and its mode, shard, worker count and contract directory from the environment, with environment-supplied object credentials, explicit resources, a deadline and retries that resume from completed days. The same code SHALL run locally against a directory for tests and development. Local and S3-compatible roots SHALL have equivalent guarantees.
+#### Scenario: Publication
+- **WHEN** every day is complete
+- **THEN** `manifest.json` is written last and only if absent, listing every file with rows, bytes and SHA-256, the total bytes, configuration, digest and contract identities, and a version with a manifest is immutable
+
+#### Scenario: Minimum source size
+- **WHEN** the configuration declares a minimum size and the total is smaller
+- **THEN** publication is refused and reports both values, and publication never claims Bronze or Silver quality acceptance
+
+### Requirement: Generator execution
+Environment datasets SHALL be generated by an on-demand cluster workflow running the simulator image: shard pods generate disjoint purchase-start days in parallel and a publish pod writes the manifest once every day has a marker. Each pod SHALL take its configuration from `SIMULATOR_CONFIG` and its run settings from the environment, with explicit resources, a deadline and retries that resume from completed days. The same code SHALL run locally against a directory.
 
 #### Scenario: Pod replaced during generation
 
@@ -206,8 +207,7 @@ Environment datasets SHALL be generated by an on-demand cluster workflow running
 - **THEN** the retry skips completed days and the published dataset equals an uninterrupted run
 
 ### Requirement: Full-scale source generation
-
-A maintained full-scale configuration SHALL publish dataset v19 to the prod bucket: 365 purchase-start days from 2025-10-29 through 2026-10-28 for about 3 million customers, with the same behavior, scenarios, republished-export rate and hot merchant share, a change to schema version 3 on 2026-04-30, and a declared minimum of 100,000,000,000 physical Parquet bytes across listed event and label files. It SHALL use the same generator, layout and manifest as v18. Publication establishes only the source; Bronze and Silver at full scale and coursework evidence remain later work.
+The full-scale configuration SHALL publish dataset v19 to the prod bucket: 365 purchase-start days from 2025-10-29 through 2026-10-28 for about 3 million customers, with the same behavior, scenarios, export rate and hot merchant share, a change to schema version 3 on 2026-04-30 and a declared minimum of 100,000,000,000 Parquet bytes. It SHALL use the same generator, layout and manifest as v18, and publication SHALL establish only the source.
 
 #### Scenario: Full-scale publication
 
@@ -220,8 +220,7 @@ A maintained full-scale configuration SHALL publish dataset v19 to the prod buck
 - **THEN** no scale or coursework-volume acceptance is claimed
 
 ### Requirement: Dataset end and label availability
-
-Purchase-start days SHALL end on the last full day before the dataset is generated, so the history reaches the present and rolling windows at its end are full when live traffic continues the same world. Lifecycle tails and delayed chargeback labels SHALL keep their real timestamps, even when they fall after the generation date, so a label can become available later than the last purchase-start day. Documentation SHALL state that such labels are not yet available at generation time, and consumers SHALL apply an as-of cutoff to `label_available_at` and `occurred_at` for any training or feature use.
+Purchase-start days SHALL end on the last full day before generation, so rolling windows at the end are full when live traffic continues the same world. Lifecycle tails and delayed chargeback labels SHALL keep their real timestamps, even after the generation date. Documentation SHALL state that such labels are not yet available at generation time, and consumers SHALL apply an as-of cutoff to `label_available_at` and `occurred_at` for training or feature use.
 
 #### Scenario: Recent window
 
