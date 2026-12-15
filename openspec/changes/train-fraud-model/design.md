@@ -3,7 +3,7 @@
 See proposal.md for the motivation. What shapes the design:
 
 - **Feast owns the data path** (`feast-feature-store`, PR #111; plan approved by the user on 2026-11-01).
-  - **`payment_risk_v1`** covers the daily views (`gold.feat_*_daily`, Spark DP3), the stream views (`gold.feat_stream_*`, Flink, replayed by `stream-history`), and the on-demand view `request_features` (python mode).
+  - **`payment_risk_v2`** covers the customer and payment-method stream views, read from the Iceberg feature journal that the event-time Flink job writes, and the on-demand view `request_features` (python mode).
   - **`fraud_feast.training.entity_rows(spark, start, end, cutoff)`** returns simulation-truth `label_attempt` rows with `label_available_at <= cutoff`, joined to each attempt's request fields from `silver.payment_events` (`attempt_started`), at `event_timestamp = started_at`.
   - **Visibility rule:** stream snapshots carry `event_timestamp = write time + 1µs`, so `<= started_at` never sees the attempt's own snapshot. Serving and training both use plain `started_at`.
   - **Offline store:** Spark, over the Polaris `lake` catalog. `spark.master` is overridable; training uses `local[*]`, and so does Feast's materialization (no SparkApplications anywhere).
@@ -51,13 +51,13 @@ The cutoff is 2026-10-29. The windows are pipeline parameters. They are consecut
 
 `risk_model.dataset` builds the training set in three KFP steps on the `ml` image, each with a local `SparkSession` (`local[*]`) that uses the Feast repository's Spark settings, 16 shuffle partitions and a 24 Gi `emptyDir` for spill. They run on spot r-family nodes.
 
-1. **`plan_examples`.** Checks that the stream history covers the window and records the current snapshot IDs of the tables Feast reads (the fence): `label_attempt`, `silver.attempts`, `silver.payment_events`, and the daily and stream tables. It creates an empty Iceberg staging table `lake.ml.payment_risk_v1_stage`, partitioned by day, and returns the window as 16-day chunks.
-2. **`stage_examples`, one per chunk, four at a time (`dsl.ParallelFor`).** For its chunk it takes `rows = fraud_feast.training.entity_rows(spark, start, end, cutoff)`, adds `bucket = pmod(xxhash64(key), 1000)`, and keeps every positive and the negatives with `bucket < 100`. Then, one day at a time, `store.get_historical_features(rows, features=store.get_feature_service("payment_risk_v1"), full_feature_names=True).to_arrow()`. Feast's own `staging_location` (a local directory) makes `to_arrow()` read Spark's Parquet output instead of going through pandas, and applies the on-demand views. The step deletes its chunk's rows from the staging table and appends the new ones, so a retry replaces the chunk.
-3. **`assemble_examples`.** Fails if a fenced table moved since the plan. Otherwise one `MERGE` of the staging table into `lake.ml.payment_risk_v1_examples`: Iceberg v2, merge-on-read, partitioned by day. It matches on attempt key plus `row_hash`, with `INSERT` and `NOT MATCHED BY SOURCE → DELETE`, so each version stores only the changes. Snapshot properties record the fenced IDs, the window, the cutoff, the sample rate and the feature list. It drops the staging table and returns the new snapshot ID.
+1. **`plan_examples`.** Checks that the feature journal covers the window and records the current snapshot IDs of the tables Feast reads (the fence): `label_attempt`, `silver.attempts`, `silver.payment_events`, and the journal tables. It creates an empty Iceberg staging table `lake.ml.payment_risk_v2_stage`, partitioned by day, and returns the window as 16-day chunks.
+2. **`stage_examples`, one per chunk, four at a time (`dsl.ParallelFor`).** For its chunk it takes `rows = fraud_feast.training.entity_rows(spark, start, end, cutoff)`, adds `bucket = pmod(xxhash64(key), 1000)`, and keeps every positive and the negatives with `bucket < 100`. Then, one day at a time, `store.get_historical_features(rows, features=store.get_feature_service("payment_risk_v2"), full_feature_names=True).to_arrow()`. Feast's own `staging_location` (a local directory) makes `to_arrow()` read Spark's Parquet output instead of going through pandas, and applies the on-demand views. The step deletes its chunk's rows from the staging table and appends the new ones, so a retry replaces the chunk.
+3. **`assemble_examples`.** Fails if a fenced table moved since the plan. Otherwise one `MERGE` of the staging table into `lake.ml.payment_risk_v2_examples`: Iceberg v2, merge-on-read, partitioned by day. It matches on attempt key plus `row_hash`, with `INSERT` and `NOT MATCHED BY SOURCE → DELETE`, so each version stores only the changes. Snapshot properties record the fenced IDs, the window, the cutoff, the sample rate and the feature list. It drops the staging table and returns the new snapshot ID.
 
 A given `training_set_snapshot` makes `plan_examples` return no chunks and `assemble_examples` return the snapshot.
 
-The fenced snapshot IDs are written to the KFP run (as run metadata and `Metrics` tags) and onto the Model Registry version. This is the data-versioning record: the daily, stream and label tables, plus the feature service. There's no MLflow on the platform.
+The fenced snapshot IDs are written to the KFP run (as run metadata and `Metrics` tags) and onto the Model Registry version. This is the data-versioning record: the journal, Silver and label tables, plus the feature service. There's no MLflow on the platform.
 
 This is the only Spark in the training code.
 
@@ -115,15 +115,14 @@ KFP v2 with `kfp-kubernetes`, on the `ml` image. It is compiled into `infra/char
 
 ### 6a. Derived request features
 
-These are added to Feast's `request_features` on-demand view (python mode) in `fraud_feast`. The Feast change implements them, and they are part of `payment_risk_v1`. Each is computed only from values the view already receives, so no data contract changes:
+These are added to Feast's `request_features` on-demand view (python mode) in `fraud_feast`. They are part of `payment_risk_v2`. Each is computed only from values the view already receives, so no data contract changes:
 
 | Candidate | Computed from | Null when |
 |---|---|---|
-| amount relative to the 30-day average | the request amount ÷ (`amount_sum_minor_30d` ÷ `attempt_count_30d`), per customer and per payment method | no 30-day history, or the 30-day count is 0 |
+| amount relative to the 30-day average | the request amount ÷ (`amount_sum_minor_30d` ÷ `attempt_count_30d`) of the stream view, per customer and per payment method | no 30-day history, or the 30-day count is 0 |
 | hour of day of the scoring time | the request's scoring time (`started_at` offline, the scoring time online), UTC | never |
-| days since the latest daily row | the scoring time minus the daily row's `event_timestamp` | no daily row within the TTL |
 
-- **Condition on the last candidate:** Feast passes on-demand views feature values, not their row timestamps. It is kept only if PR #111 can expose that timestamp without a contract change; otherwise it is dropped.
+- **Dropped candidate:** days since the latest row needs the row's timestamp, which Feast does not pass to on-demand views.
 - **Choosing the list.** The notebook runs an ablation on validation (each candidate on and off, PR-AUC). Candidates with no gain are removed from the view before the first `payment-risk-training` run, because changing the inputs after a version is registered would need `payment_risk_v2`.
 - **Serving parity.** Go Fraud's online request to Feast carries the same request fields, including the scoring time, so the view computes identical values online.
 
@@ -237,7 +236,7 @@ API checks against released sources (task 0.4). Each deviation from the decision
 
 ## Risks / Trade-offs
 
-- **[The Feast change or the replay slips]** → The training code is written and tested against Feast's test repository now. Runs wait.
+- **[The feature journal lacks coverage]** → A build fails naming the covered range, and runs wait.
 - **[Simulation-truth labels flatter the metrics]** → Documented: simulation truth also labels declined attempts, and a real deployment would see delayed, partial chargebacks.
 - **[Local Spark on one spot node is slow or runs out of disk]** → Negative sampling happens before the join. The spill volume is 24 Gi. The step retries on spot interruption. The run records its wall time.
 - **[A heavy `ml` image (CUDA plus Java plus Spark)]** → One image keeps one dependency set; its size is recorded. Splitting it is a later option.
@@ -252,7 +251,7 @@ API checks against released sources (task 0.4). Each deviation from the decision
 ## Migration Plan
 
 1. Implement and run local non-test checks, then commit locally. Push and open the PR only with the user's agreement.
-2. After the Feast change deploys, `stream-history` covers `[2026-07-29, 2026-10-29)`, and the user approves:
+2. Once the feature journal covers the training windows, and the user approves:
    1. sync `ml-training`;
    2. the notebook explores;
    3. `payment-risk-training` runs with `tune=true`;
@@ -261,4 +260,4 @@ API checks against released sources (task 0.4). Each deviation from the decision
    6. a second run that shows an incremental training-set version.
 3. Record the evidence (figures, screenshots, mermaid) in `docs/ml/{training,pipeline,drift,serving}.md`.
 
-**Rollback:** `payment-risk-rollout` the previous version; disable `ml-training`; revert the PR; drop `ml.payment_risk_v1_examples`.
+**Rollback:** `payment-risk-rollout` the previous version; disable `ml-training`; revert the PR; drop `ml.payment_risk_v2_examples`.

@@ -31,8 +31,8 @@
 
 ## 3. Pipelines and notebook
 
-- [x] 3.1 Add `src/ml/pipelines/payment-risk-training.py` and `payment-risk-rollout.py` (design decision 4), plus a `scripts/` compile helper into `infra/charts/ml-training/files/`. Verify that compilation succeeds locally.
-- [x] 3.2 Add `src/ml/notebooks/payment_risk_exploration.ipynb` (decision 7), committed without outputs. Verify that it imports only `risk_model` and the standard libraries.
+- [x] 3.1 Add `src/ml/pipelines/payment-risk-training.py` and `payment-risk-rollout.py` (design decision 4), plus `src/ml/pipelines/compile_pipelines.py`, which compiles them into `infra/charts/ml-training/files/`. Verify that compilation succeeds locally.
+- [x] 3.2 Add `src/ml/notebooks/payment_risk_exploration.ipynb` (decision 7), committed without outputs. Verify that its imports resolve in the `ml` image: `risk_model`, `fraud_feast`, numpy, pandas, scikit-learn and matplotlib.
 
 ## 4. Chart `ml-training`
 
@@ -67,7 +67,7 @@
 - [x] 5c.1 Spike on dev: Triton 26.10 with the FIL backend loads the model on the RTX 5060 Ti, matches CPU XGBoost within 6e-8 including NaN rows, and shares the GPU with a training pod through one claim.
 - [x] 5c.2 Add `risk_model/triton.py` (repository packaging, v2 client, probe), `risk_model/objects.py`, and package the repository in `record_version`; `roll_out` probes through Triton.
 - [x] 5c.3 Move gate and notebook scoring to GPU jobs: `worker gate` and `worker experiments`, a depth-1 XGBoost baseline, scoring on `device=cuda`.
-- [x] 5c.4 Add the chart's shared `ResourceClaim`, `TrainingRuntime` and Triton `ServingRuntime` for dev and prod.
+- [x] 5c.4 Add the chart's `TrainingRuntime` and Triton `ServingRuntime` for dev and prod, both referencing the platform's `ml-gpu` `ResourceClaim` named by `gpu.claim`.
 - [x] 5c.5 Rewrite the Go adapter for the v2 protocol with binary tensors, a cached feature order and version-checked scores.
 - [x] 5c.6 On dev: roll `v1` out on Triton, check the fraud service's evidence, and run the gate, the model comparison and a 14-fold feature ablation through GPU jobs on the 54-day replay; the numbers are in `docs/ml/training.md`.
 
@@ -75,7 +75,7 @@
 
 - [x] 5d.1 Enable Triton's metrics on port 8002 with named container ports, and scrape them with a `VMPodScrape`.
 - [x] 5d.2 Set `autoScaling` and `maxReplicas` in the chart's predictor values (KEDA, Triton queue time), and have `kube.inference_service` set the KEDA autoscaler class on a new and an existing service.
-- [x] 5d.3 Add the ML serving dashboard to the platform's Grafana, and allow the `observability` namespace in the Argo CD project because the sidecar only watches fixed namespaces.
+- [x] 5d.3 Add the ML serving dashboard as a ConfigMap in `gateway-ml`, which the platform Grafana sidecar picks up from every namespace.
 - [x] 5d.4 On dev: scale a second predictor replica under load on the shared GPU, and load the dashboard's panels.
 
 ## 5e. Drift and drift-triggered retraining (decided 2026-11-03: Go-side bins, a new FastAPI image, drift is the only trigger, live simulator overlay)
@@ -92,7 +92,7 @@
 
 ## 5f. Model A/B experiment (decided 2026-11-03: enforced, no shadow, KEDA and Standard mode stay; a waypoint HTTPRoute splits, Argo Rollouts analysis gates; the InferenceGraph and Knative were tried and dropped)
 
-- [x] 5f.0 Platform: a `MutatingAdmissionPolicy` for the waypoint pod's seccomp profile in `ml` (talos-proxmox #116 and #117, merged; running on dev, applied to prod only after its Manual Provision run).
+- [x] 5f.0 Platform: waypoint pods get `RuntimeDefault` seccomp from the platform's Istio values (talos-proxmox b4b01a5), which replaced the earlier `MutatingAdmissionPolicy` (#116 and #117).
 - [x] 5f.1 Rework the Go client to keep a layout per model version (feature order, bin edges and `decline_threshold` from that version's config), fetch an unseen version's config with a few retries, score each answer under its own version, and add `model_version` and `declined` to `fraud.model.calls`; `record_version` packages `decline_threshold` into `config.pbtxt`.
 - [x] 5f.2 Add `role=challenger` to `roll_out` (second InferenceService, `challenger` registry stage, deletion) and the `experiment` run parameter.
 - [x] 5f.3 Chart: the waypoint `Gateway`, the `HTTPRoute` at weights 100/0 with Argo CD ignoring the weights, the `istio.io/use-waypoint` label on the champion's Service (KServe does not copy labels from the InferenceService but keeps ones set on the Service, so `roll_out` sets it when the chart has a waypoint), a scrape of both services, the `AnalysisTemplate`, and the Role for `analysisruns`.

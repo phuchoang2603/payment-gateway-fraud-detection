@@ -1,72 +1,74 @@
 ## MODIFIED Requirements
 
 ### Requirement: Independent bounded dependency semantics
-
-Historical-feature retrieval SHALL have a bounded deadline and explicit per-view statuses. Retrieval itself SHALL NOT change a decision; only the model policy in the requirement "Model scoring and its missing-feature policy" may use the retrieved values. It SHALL be enabled only where the online feature store runs.
-
-- **Clock.** Scoring SHALL capture the server decision time before retrieval, send it as scored_at, evaluate TTL and future timestamps against it, and persist the same value as EvaluatedAt. Client attempted_at SHALL NOT control freshness.
-- **Request.** Retrieval SHALL request the configured model feature service in one call, keyed by the integration, customer and payment-method natural keys and raw request-context fields in the same entities map. Feast SHALL compute model request features in request_features; rules SHALL retain their own logic.
-- **Statuses.** It SHALL record a status for each view:
-  - `missing` when the entity has no row;
-  - `expired` when the scoring time minus the view's event timestamp exceeds the view's TTL;
-  - `future` when the event timestamp is after the scoring time;
-  - `timeout` or `error` for dependency failures and malformed responses;
-  - `available` otherwise.
-- **Unknown values.** Values of a view that is not available SHALL be recorded as unknown, never as zero. Null values in an available view SHALL remain unknown.
-- **Evidence.** Evidence SHALL record the feature service name, each view's status, event timestamp, read time and values, including nullable booleans from request_features. Request features SHALL be available at the scoring time, independently of stored-view TTLs.
-
-Retrieval failure SHALL be recorded without changing the existing valid rules decision. A required dependency or assessment execution failure SHALL block authorization with an operational error, not fabricate a fraud decline or silently approve. Model enforcement is governed by the missing-feature policy in the requirement "Model scoring and its missing-feature policy".
+Historical-feature retrieval SHALL have a bounded deadline and a status for each view, and SHALL be enabled only where the online feature store runs. Retrieval itself SHALL NOT change a decision; only the model policy in "Model scoring and its missing-feature policy" may use the retrieved values. Scoring SHALL capture the server decision time before retrieval, send it as `scored_at` and persist it as EvaluatedAt, and client `attempted_at` SHALL NOT control freshness.
 
 #### Scenario: Feast unavailable during shadow rollout
-
 - **WHEN** Feast times out while the rules evaluator remains healthy
 - **THEN** the rules result remains valid and evidence records historical features as unavailable
 
 #### Scenario: Assessment execution fails
-
 - **WHEN** the assessment cannot complete durably
 - **THEN** it records an operational error and returns no successful fraud decision
 
 #### Scenario: Dormant customer beyond the TTL
-
-- **WHEN** the customer's latest daily row is older than the daily view's TTL at the scoring time
+- **WHEN** the customer's latest row is older than the `customer` view's TTL at the scoring time
 - **THEN** evidence records that view as expired with unknown values, and the rules decision is unchanged
 
 #### Scenario: Stream snapshot already counts the scored attempt
-
-- **WHEN** the stored stream snapshot's event timestamp is after the scored attempt's start
+- **WHEN** a view's event timestamp is after the scored attempt's start
 - **THEN** evidence records that view as future and uses none of its values
 
 #### Scenario: Store-and-forward attempt
-
 - **WHEN** client attempted_at is minutes before the server decision time
 - **THEN** request features, TTL and future classification use the server time persisted as EvaluatedAt
+
+#### Scenario: Retrieval request
+- **WHEN** features are retrieved
+- **THEN** one call to the configured model feature service is keyed by the integration, customer and payment-method natural keys with raw request-context fields in the same entities map, Feast computes the model request features, and rules keep their own logic
+
+#### Scenario: View statuses
+- **WHEN** a view is read
+- **THEN** it is `missing` without a row, `expired` when the scoring time minus its event timestamp exceeds its TTL, `future` when its timestamp is after the scoring time, `timeout` or `error` for failures and malformed responses, and `available` otherwise
+
+#### Scenario: Unknown values and evidence
+- **WHEN** a view is not available or holds a null
+- **THEN** its values are unknown, never zero, and evidence records the feature service name and each view's status, event timestamp, read time and values, with request features available at the scoring time regardless of stored-view TTLs
+
+#### Scenario: Dependency failure
+- **WHEN** a required dependency or the assessment fails
+- **THEN** authorization is blocked with an operational error, never a fabricated decline or a silent approval
 
 ## ADDED Requirements
 
 ### Requirement: Model scoring and its missing-feature policy
+After the feature read, the service SHALL send one feature row to the registered model on Triton within a bounded deadline, and record the model name and version, the call's status, the score, the threshold, whether the score applied and whether it changed the outcome. The call is always enforced. A score SHALL apply only when its status is `available` and the `customer`, `payment_method` and `request_features` views are all `available`; otherwise the rules decision SHALL stand.
 
-When a model endpoint is configured, the service SHALL, after the feature read, send one feature row to the registered model on Triton within a bounded deadline, and SHALL record the model name, the version the model server reports, the call's status, the score, the read time, the threshold, and whether the score applied under the policy and whether it changed the outcome. The model call is always enforced; there is no mode that only records it. The deadline for the feature read plus the model call SHALL NOT exceed the assessment deadline.
+#### Scenario: Row and status
+- **WHEN** a row is sent
+- **THEN** its values follow the feature order the served model was packaged with, read from the model server, a value is NaN when its view is not `available` or holds no number for it, a score from another model version than the order was read for is discarded and the order read again, and the call's status is `available` for an HTTP 200 two-class probability tensor whose fraud class is between 0 and 1 and a numeric version, `timeout` when the deadline passes and `error` otherwise
 
-- **Row.** Its values SHALL follow the feature order the served model was packaged with, read from the model server. A value SHALL be NaN when its view is not `available` or holds no number for it. A score from a model version other than the one the order was read for SHALL be discarded and the order read again.
-- **Statuses.** `available` when the model server answers HTTP 200 with a two-class probability tensor whose fraud class is between 0 and 1 and a numeric model version; `timeout` when the deadline passes; `error` for any other failure or malformed answer.
-- **Missing-feature policy.** The score SHALL apply only when the status is `available` and all of `customer_daily`, `payment_method_daily`, `customer_stream`, `payment_method_stream` and `request_features` are `available`. Otherwise the rules decision SHALL stand and the evidence SHALL record that the score did not apply.
-- **Decision.** When the score applies, a score at or above the threshold on an attempt the rules approve SHALL decline it with the additional reason `MODEL_RISK_HIGH`. An applied score SHALL NOT approve an attempt the rules decline. A decision the score applied to SHALL carry policy version `rules-v1+model`, and the response SHALL carry the model version, the feature service as the feature-set version, and the score. A decision the score did not apply to SHALL carry policy version `rules-v1` and none of those fields.
-- **Replay.** A replayed assessment SHALL return the recorded result without calling the model, and evidence recorded before this requirement SHALL keep its recorded hash.
+#### Scenario: Decision policy
+- **WHEN** the score applies
+- **THEN** a score at or above the threshold on an attempt the rules approve declines it with reason `MODEL_RISK_HIGH` and policy version `rules-v1+model`, the response carries the model version, the feature service as the feature-set version and the score, an applied score never approves an attempt the rules decline, and a decision the score did not apply to carries policy version `rules-v1` and none of those fields
+
+#### Scenario: Replay and deadline
+- **WHEN** an assessment is replayed
+- **THEN** it returns the recorded result without calling the model, the feature read and model call fit the assessment deadline, and evidence recorded before this requirement keeps its recorded hash
 
 #### Scenario: Enforced decline
 
-- **WHEN** all five views are available, the rules approve and the score is at or above the threshold
+- **WHEN** all three views are available, the rules approve and the score is at or above the threshold
 - **THEN** the attempt is declined with reason `MODEL_RISK_HIGH`, policy version `rules-v1+model`, and the model version and score in the response
 
 #### Scenario: Enforced score below the threshold
 
-- **WHEN** all five views are available and the score is below the threshold
+- **WHEN** all three views are available and the score is below the threshold
 - **THEN** the rules approve, the policy version is `rules-v1+model`, and the score is in the response and the evidence
 
 #### Scenario: Incomplete features
 
-- **WHEN** a stream view is expired
+- **WHEN** the `customer` view is expired
 - **THEN** the rules decision stands, the policy version is `rules-v1`, and the evidence records that the score did not apply
 
 #### Scenario: Rules decline
@@ -80,7 +82,7 @@ When a model endpoint is configured, the service SHALL, after the feature read, 
 - **THEN** the rules decision stands and the evidence records status `timeout` or `error` and no score
 
 ### Requirement: Score under the version that answered
-The fraud service SHALL read each served model version's feature order and decline threshold from that version's own model configuration, SHALL score an answer under the threshold and layout of the version that produced it, and SHALL discard a score from a version whose configuration it does not yet hold, reading the configuration again on the next call. The version and threshold used SHALL be recorded in the assessment evidence, and the model-call counter SHALL carry the model version and whether the score declined. A replayed assessment SHALL return its recorded result.
+The fraud service SHALL read each served model version's feature order and decline threshold from that version's own configuration and score an answer under the version that produced it, discarding a score from a version whose configuration it does not hold and reading it on the next call. The version and threshold used SHALL be recorded in the assessment evidence, and the model-call counter SHALL carry the model version and whether the score declined.
 
 #### Scenario: Two versions answer
 - **WHEN** an experiment serves two versions and consecutive assessments are answered by different ones
