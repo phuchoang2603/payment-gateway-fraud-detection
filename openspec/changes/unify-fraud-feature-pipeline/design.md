@@ -87,7 +87,7 @@ Journal messages move to a `features.v3` package. The `features.v2` package and 
 
 ## Spike results
 
-A local Testcontainers run (RustFS 1.0.6, the Iceberg REST fixture and Kafka, Flink MiniCluster) passed with `iceberg-flink-runtime-2.3` 1.12.0. It showed 1000 rows appended exactly once across an injected failure and restart, a bounded `IcebergSource`, and a `HybridSource` switching to Kafka at a fixed offset. The job needs the shaded Hadoop client (`hadoop-client-api`/`-runtime`), and Flink's `flink-connector-files` and table runtime from the distribution, plus the JDK `--add-opens` flags the Flink image already sets. Polaris OAuth and RustFS web identity remain to be confirmed on dev (task 1.3).
+A local Testcontainers run (RustFS 1.0.6, the Iceberg REST fixture and Kafka, Flink MiniCluster) passed with `iceberg-flink-runtime-2.3` 1.12.0. It showed 1000 rows appended exactly once across an injected failure and restart, a bounded `IcebergSource`, and a `HybridSource` switching to Kafka at a fixed offset. The job needs the shaded Hadoop client (`hadoop-client-api`/`-runtime`), and Flink's `flink-connector-files` and table runtime from the distribution, plus the JDK `--add-opens` flags the Flink image already sets. On dev, `fraud-streaming` runs as the `flink` service account with the Iceberg sinks `lakehouse.gold.feat_customer_stream` and `lakehouse.gold.feat_payment_method_stream`; its JobManager log on 2026-12-15 shows checkpoints 521 to 523 completing, and `feature-backfill-b2lwj` finished `Succeeded` at 13:07 UTC, so the Polaris OAuth client and the RustFS web identity work for it (task 1.3).
 
 ## Migration Plan
 
