@@ -77,7 +77,7 @@ Each agent's system prompt SHALL be the Langfuse prompt `<agent>-system-prompt`,
 - **THEN** Langfuse keeps its versions unchanged
 
 ### Requirement: Prompt A/B tests
-An agent's prompt MAY run an A/B test, declared in its `production` version's config as the other label and the share of conversations it receives. The runtime SHALL assign each conversation to one side by a hash of the prompt name and the conversation's actor, so a conversation keeps its side for every model call, and each agent in a conversation SHALL be split on its own. Each model call SHALL be linked to the version it used, and the trace SHALL be tagged with each tested agent's side. Variants differ by prompt text; sampling settings come from the model config.
+An agent's prompt MAY run an A/B test, declared in its `production` version's config as the other label and the share of conversations it receives. The runtime SHALL assign each conversation to one side by a hash of the prompt name and the conversation's actor, so a conversation keeps its side for every model call, and each agent in a conversation SHALL be split on its own. Each model call SHALL be linked to its version and the trace tagged with each tested agent's side.
 
 #### Scenario: Split
 - **WHEN** many conversations are started with an agent whose prompt runs a test
@@ -91,7 +91,7 @@ The registry catalog SHALL live in Git and be published to the platform's agentr
 - **THEN** one catalog job runs and the registry lists the entry agent at its new version with its sub-agents and MCP servers
 
 ### Requirement: Autoscaling mechanism per workload
-The agents' Substrate `WorkerPool` SHALL be autoscaled by KEDA between a minimum and a maximum on Substrate's own metric of partly or fully booked workers, and Argo CD SHALL leave its replica count to KEDA. The knowledge API and risk server SHALL be autoscaled by KEDA between two and four replicas, on the knowledge API's combined REST and MCP request rate and the risk server's tool-call rate respectively. KEDA SHALL target their Rollouts through the scale subresource, and Argo CD SHALL leave replica counts to KEDA. The model servers SHALL NOT be autoscaled while all three models share one claimed GPU.
+KEDA SHALL autoscale the agents' Substrate `WorkerPool` on Substrate's metric of booked workers, and the knowledge API and risk server on the API's request rate and the risk server's tool-call rate, each up to its maximum, with at least two replicas of the two servers in production and one in dev. KEDA SHALL target the Rollouts through the scale subresource, and Argo CD SHALL leave replica counts to KEDA. The model servers SHALL NOT be autoscaled while all three share one claimed GPU.
 
 #### Scenario: Knowledge API under load
 - **WHEN** the knowledge API's request rate exceeds the per-replica target during a load test
@@ -103,7 +103,7 @@ The agents' Substrate `WorkerPool` SHALL be autoscaled by KEDA between a minimum
 
 #### Scenario: Risk tool demand rises
 - **WHEN** the risk server's tool-call rate exceeds its configured per-replica target
-- **THEN** KEDA increases its desired replica count up to four and returns toward two after demand falls and the stabilisation window expires
+- **THEN** KEDA increases its desired replica count up to four and returns to its minimum after demand falls and the stabilisation window expires
 
 ### Requirement: Agent dashboard
 The chart SHALL ship a Grafana dashboard, picked up by the platform's dashboard sidecar and placed in the `LLM` folder like the other components' dashboards, that shows the A2A calls and failures per entry agent, MCP tool calls and failures per tool for the knowledge and risk servers, the risk tool's latency and feature view statuses, the replicas of both MCP servers, screening decisions and the decision model's latency, tokens, time to first token and generation latency.
@@ -117,7 +117,7 @@ The chart SHALL ship a Grafana dashboard, picked up by the platform's dashboard 
 - **THEN** the dashboard counts it by tool and outcome and shows its latency and the status of each feature view it read
 
 ### Requirement: Risk agent scores with the risk tools
-The repository SHALL define `risk-agent` as an `AgentTemplate` using the global model config and the `risk` tools, with a read-only prompt seed for assessing the fraud risk of one payment, card, customer or merchant. The prompt SHALL tell the agent to call the scoring tool with the identifiers and request fields the analyst gives, to ask for any it lacks instead of guessing, and to report the score, the model version, the decline threshold, any view that was not available, and the drivers. It SHALL state that drivers are not a per-prediction attribution, that the score is a re-score of the inputs given and not the recorded decision, and that a tool error means no score. It SHALL never invent identifiers, feature values, scores or outcomes.
+The repository SHALL define `risk-agent` as an `AgentTemplate` using the global model config and the `risk` tools, with a read-only prompt seed for assessing the fraud risk of one payment, card, customer or merchant. The prompt SHALL tell the agent to score with the identifiers and request fields the analyst gives, ask for any it lacks, and report the score, model version, decline threshold, unavailable views and drivers. It SHALL never invent identifiers, feature values, scores or outcomes.
 
 #### Scenario: Risk question with identifiers
 - **WHEN** the risk agent is asked for the risk of a payment and given the customer, the payment-method fingerprint and the attempt's fields
@@ -132,7 +132,7 @@ The repository SHALL define `risk-agent` as an `AgentTemplate` using the global 
 - **THEN** the agent says it could not score the payment and why, and gives no score
 
 ### Requirement: Blue-green releases for both MCP servers
-In both dev and production configuration, the risk server and knowledge API SHALL use blue-green Rollouts with separate active and preview Services. The gateway SHALL keep addressing the active Services. A candidate SHALL become active only after it is ready at the desired replica count and a bounded pre-promotion analysis has successfully listed its MCP tools and called its scoring or retrieval tool against shared synthetic scoring inputs or a configured knowledge passage. Tool errors, missing request features and missing knowledge passages SHALL fail the analysis. Missing, expired or future history views SHALL be allowed under the scoring contract; invalid views and upstream failures SHALL fail analysis. Failed or timed-out analysis SHALL keep the previous revision active; no automatic promotion timer SHALL bypass analysis. A dedicated analysis identity SHALL be admitted only to the servers' tool ports. Both environments SHALL use the same workload strategy; live production deployment is outside this change.
+The risk server and knowledge API SHALL use blue-green Rollouts with separate active and preview Services in every environment, and the gateway SHALL keep addressing the active Services. A candidate SHALL become active only after it is ready and a bounded pre-promotion analysis has listed its MCP tools and called one tool against synthetic inputs or a configured passage. Failed or timed-out analysis SHALL keep the previous revision active, and no promotion timer SHALL bypass it.
 
 #### Scenario: Candidate passes analysis
 - **WHEN** either MCP server's candidate is ready and its preview tool call passes analysis
@@ -157,3 +157,11 @@ In both dev and production configuration, the risk server and knowledge API SHAL
 #### Scenario: Adopt the knowledge workload
 - **WHEN** the knowledge API migrates from its Deployment to a Rollout
 - **THEN** ready active endpoints remain available during handover and the completed migration leaves one workload controller and no superseded Deployment
+
+#### Scenario: Analysis outcomes
+- **WHEN** a candidate's analysis runs
+- **THEN** tool errors, missing request features, missing knowledge passages, invalid views and upstream failures fail it, while missing, expired or future history views are accepted under the scoring contract
+
+#### Scenario: Dev analysis tool
+- **WHEN** dev's risk candidate is analysed
+- **THEN** analysis calls `get_risk_features` rather than the scoring tool, and only the analysis identity is admitted to the preview tool ports

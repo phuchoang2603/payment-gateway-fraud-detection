@@ -13,14 +13,14 @@ The repository SHALL provide an MCP server named `risk` with two tools, `get_ris
 - **THEN** it receives `get_risk_features` and `score_payment_risk`, each described as read-only, and `score_payment_risk` states that its result is a re-score of the given inputs, not the recorded decision
 
 ### Requirement: Online features read as Go Fraud reads them
-For a customer and a payment-method fingerprint, the tools SHALL read the `payment_risk_v1` feature service from the online store with the entities and request fields the caller gives, and SHALL report each of the five views (`customer_daily`, `payment_method_daily`, `customer_stream`, `payment_method_stream`, `request_features`) with a status and its values. A daily or stream view SHALL be `available` only when it has a row that is not newer than the scoring time and not older than its time to live, `missing` when it has no row, `future` or `expired` otherwise, and `error` or `timeout` when it could not be read. A view that is not `available` SHALL carry no values.
+For a customer and a payment-method fingerprint, the tools SHALL read the `payment_risk_v2` feature service and report the `customer`, `payment_method` and `request_features` views, each with a status and its values. `customer` and `payment_method` SHALL be `available` only when their row is neither newer than the scoring time nor older than its time to live; otherwise they are `missing`, `future`, `expired` or `error`, with no values. `request_features` SHALL come from the caller's fields.
 
 #### Scenario: Customer with no history
-- **WHEN** the customer has no daily row
-- **THEN** `customer_daily` is reported `missing` with no values, and the other views are reported as they are
+- **WHEN** the customer has no row
+- **THEN** `customer` is reported `missing` with no values, and the other views are reported as they are
 
-#### Scenario: Stale stream row
-- **WHEN** a stream view's newest row is older than its time to live
+#### Scenario: Stale row
+- **WHEN** a view's row is older than its time to live
 - **THEN** the view is reported `expired` and none of its values is used
 
 #### Scenario: Feature store unreachable
@@ -28,10 +28,10 @@ For a customer and a payment-method fingerprint, the tools SHALL read the `payme
 - **THEN** the tool returns an error naming the feature store, and no features or score
 
 ### Requirement: Score from the served model
-`score_payment_risk` SHALL lay the features out in the feature order the served model was packaged with, send one row to the model server over the Open Inference Protocol v2 with binary tensor data, and return the fraud probability, the model version that answered, the decline threshold the version carries, whether the probability is at or above that threshold, and each view's status. Numbers in a result SHALL carry at most four decimals, so that a gateway that masks long digit runs as card numbers does not alter them; the comparison with the threshold SHALL use the unrounded values. A feature of a view that is not `available`, or that the view holds no number for, SHALL be sent as missing. The tool SHALL NOT invent a value for a missing feature or a score when the model did not answer.
+`score_payment_risk` SHALL lay the features out in the served model's feature order, send one row to the model server, and return the probability, the answering model version, its decline threshold, whether the probability is at or above it, and each view's status. A feature that is not available SHALL be sent as missing. The tool SHALL NOT invent a feature value or return a score the model did not give.
 
 #### Scenario: All views available
-- **WHEN** an agent scores a customer and method whose five views are available
+- **WHEN** an agent scores a customer and method whose three views are available
 - **THEN** the tool returns a probability between 0 and 1, the model version, the decline threshold and `available` for every view
 
 #### Scenario: One view missing
@@ -42,6 +42,13 @@ For a customer and a payment-method fingerprint, the tools SHALL read the `payme
 - **WHEN** the model server does not answer
 - **THEN** the tool returns an error naming the model server and no score
 
+### Requirement: Results survive gateway masking
+Numbers in a result SHALL carry at most four decimals, so that a gateway masking long digit runs as card numbers does not alter them. The threshold comparison SHALL use the unrounded values.
+
+#### Scenario: Long number in a result
+- **WHEN** a result holds a probability or feature value with more than four decimals
+- **THEN** it is rounded to four decimals and the threshold comparison still uses the unrounded probability
+
 ### Requirement: A score matches its version's layout
 The tool SHALL read the feature order, registry version and decline threshold from the model server's configuration, and SHALL return a score only when the version that answered is the version the row was laid out for. When another version answers, as during a rollout or a challenger split, the tool SHALL read the configuration again and score once more; if the versions still differ it SHALL return an error rather than a score.
 
@@ -50,7 +57,7 @@ The tool SHALL read the feature order, registry version and decline threshold fr
 - **THEN** the tool re-reads the configuration, lays the row out again and returns the score of the version that answered, or an error if it cannot
 
 ### Requirement: Drivers are not attributions
-Alongside the score the tool SHALL return the features that stand out, ranked by the feature's gain in the served model times how unusual the value is in the version's training reference profile, with each feature's value, its position in the training distribution and its share of the ranking. It SHALL state in its description and in its result that this is not a per-prediction attribution. It SHALL return drivers only when the reference profile belongs to the version that scored, and otherwise return none with the reason.
+Alongside the score the tool SHALL return the features that stand out, ranked by the feature's gain in the served model times how unusual its value is in the version's training reference profile, each with its value and position in the training distribution. It SHALL state in its description and result that this is not a per-prediction attribution. It SHALL return drivers only when the reference profile belongs to the version that scored, and otherwise none with the reason.
 
 #### Scenario: Unusual amount
 - **WHEN** a payment's amount falls in the top bin of the reference profile and the model gives that feature a high gain

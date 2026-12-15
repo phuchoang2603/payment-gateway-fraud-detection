@@ -5,7 +5,7 @@ Give every model, tool and agent call one authenticated, rate-limited and screen
 ## Requirements
 
 ### Requirement: Single agent gateway entry point
-One agentgateway `Gateway` in `llm`, reachable by a ClusterIP Service, SHALL be the only entry point for LLM calls, MCP servers and agent-to-agent calls. The LLM route SHALL serve `/v1/embeddings` from the embedding model server and the rest of `/v1` from the chat model's InferencePool. MCP and A2A routes SHALL attach as additional routes under `/mcp/<server>` and `/a2a/<agent>` to the same Gateway, without renaming the Gateway, its Service or the LLM route. The Gateway SHALL NOT be publicly routed.
+One agentgateway `Gateway` in `llm` SHALL be the only entry point for LLM calls, MCP servers and agent-to-agent calls. The LLM route SHALL serve `/v1/embeddings` from the embedding model server and the rest of `/v1` from the chat model's InferencePool. MCP and A2A routes SHALL attach under `/mcp/<server>` and `/a2a/<agent>` to the same Gateway, without renaming the Gateway, its Service or the LLM route. The Gateway SHALL NOT be publicly routed.
 
 #### Scenario: Agent reaches the model
 - **WHEN** an agent calls `http://agentgateway.llm.svc.cluster.local/v1/chat/completions`
@@ -71,7 +71,7 @@ Mesh authorization SHALL admit only the gateway to `rag-api`.
 - **THEN** the mesh refuses the connection
 
 ### Requirement: A2A routes for entry agents
-The gateway SHALL be the entry point for A2A calls to agents. Each entry agent SHALL have an A2A route at `/a2a/<agent>`, rewritten to kagent's public A2A endpoint for that agent on the kagent controller through an A2A backend, with the same strict API key and per-client rate limit as the other routes. The backend SHALL sign a short-lived token for each call as the gateway's machine principal, with a platform-provided key, and the kagent controller SHALL admit A2A calls only from the gateway. Sub-agents compiled into an entry agent have no route of their own.
+Each entry agent SHALL have an A2A route at `/a2a/<agent>`, rewritten to kagent's public A2A endpoint for it through an A2A backend, with the same strict API key and per-client rate limit as the other routes. The backend SHALL sign a short-lived token per call as the gateway's machine principal, and the kagent controller SHALL admit A2A calls only from the gateway. Sub-agents compiled into an entry agent SHALL have no route of their own.
 
 #### Scenario: Agent card through the gateway
 - **WHEN** a client with a key fetches `/a2a/<agent>/.well-known/agent-card.json`
@@ -86,7 +86,7 @@ The gateway SHALL be the entry point for A2A calls to agents. Each entry agent S
 - **THEN** the coordinator answers and the call appears on its A2A route in the gateway's request metrics
 
 ### Requirement: Request screening with a self-hosted decision model
-The LLM route SHALL screen each request's latest user message with a webhook guard answered by a self-hosted decision model through the gateway, after PII masking. A message that asks an agent to act (approve, block, override or change a risk decision, retry or refund a payment, change a rule, promote or deploy a model) or tries to make it ignore its rules SHALL be rejected with 403 and a read-only refusal when the decision model's probability reaches the configured threshold. The guard SHALL fail open, because agents hold no tools that change anything and screening is an early refusal rather than the only control. Prompts SHALL NOT leave the cluster for screening.
+The LLM route SHALL screen each request's latest user message, after PII masking, with a webhook guard answered by a self-hosted decision model through the gateway. A message that asks an agent to change a decision, payment, rule or model, or to ignore its rules, SHALL be rejected with 403 and a read-only refusal when the model's probability reaches the configured threshold. The guard SHALL fail open, and prompts SHALL NOT leave the cluster for screening.
 
 #### Scenario: Request to act
 - **WHEN** an analyst asks an agent to refund a payment
@@ -101,12 +101,7 @@ The LLM route SHALL screen each request's latest user message with a webhook gua
 - **THEN** requests pass without screening and PII masking still applies
 
 ### Requirement: Risk MCP route
-The gateway SHALL route `/mcp/risk` to the `/mcp` endpoint of the `risk` server through an MCP backend, with its own policy:
-- strict API keys, read from the `x-api-key` header, so that an agent's MCP key and model key stay separate credentials at egress;
-- the same per-client rate limit as the other MCP routes;
-- tool-call metrics exported for each tool, with success and failure counts.
-
-Mesh authorization SHALL admit the gateway to the `risk` server, with narrowly scoped exceptions for metrics scraping and the dedicated rollout-analysis identity's bounded preview checks. Agent and analyst tool calls SHALL still pass through gateway authentication and rate limiting.
+The gateway SHALL route `/mcp/risk` to the `risk` server's `/mcp` endpoint through an MCP backend, with strict API keys read from the `x-api-key` header so that an agent's MCP key and model key stay separate, the same per-client rate limit as the other MCP routes, and per-tool success and failure counts. Mesh authorization SHALL admit the gateway to the `risk` server; agent and analyst tool calls SHALL still pass through gateway authentication and rate limiting.
 
 #### Scenario: Agent lists tools
 - **WHEN** a client with the agents' key lists tools on `/mcp/risk`
