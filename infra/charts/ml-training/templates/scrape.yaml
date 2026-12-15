@@ -14,4 +14,22 @@ spec:
   podMetricsEndpoints:
     - portNumber: 8002
       path: /metrics
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: payment-risk-triton-metrics
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    matchLabels:
+      component: predictor
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: [{{ .Values.metricsAgent }}]
+      to:
+        - operation:
+            ports: ["8002"]
 {{- end }}
