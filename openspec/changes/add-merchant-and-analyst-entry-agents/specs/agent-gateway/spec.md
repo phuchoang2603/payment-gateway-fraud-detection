@@ -22,3 +22,20 @@ The gateway SHALL expose `decline-reviewer` at `/a2a/decline-reviewer` like the 
 #### Scenario: Review through the gateway
 - **WHEN** `merchant-assistant` sends a review request to `/a2a/decline-reviewer`
 - **THEN** it receives only the merchant-safe review fields
+
+## MODIFIED Requirements
+
+### Requirement: A2A routes for entry agents
+The gateway SHALL be the entry point for A2A calls to agents. Each entry agent SHALL have an A2A route at `/a2a/<agent>`, rewritten to kagent's public A2A endpoint for that agent on the kagent controller through an A2A backend, with the same strict API key and per-client rate limit as the other routes. The backend SHALL sign a short-lived token for each call as the gateway's machine principal, with a platform-provided key, and the kagent controller SHALL admit A2A calls only from the gateway. Sub-agents compiled into an entry agent have no route of their own.
+
+#### Scenario: Agent card through the gateway
+- **WHEN** a client with a key fetches `/a2a/<agent>/.well-known/agent-card.json`
+- **THEN** the card's URLs name the address the client used, not the kagent controller
+
+#### Scenario: Call without a key
+- **WHEN** a client sends an A2A message to `/a2a/<agent>/` without a key
+- **THEN** the gateway answers 401 and the agent receives nothing
+
+#### Scenario: Agent called
+- **WHEN** a client with a key sends a message to `/a2a/analyst-assistant`
+- **THEN** the analyst assistant answers and the call appears on its A2A route in the gateway's request metrics
