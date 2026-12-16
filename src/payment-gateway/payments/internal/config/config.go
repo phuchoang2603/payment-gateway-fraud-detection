@@ -9,11 +9,16 @@ import (
 	"os"
 	"strconv"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Config struct {
-	GRPCAddr        string
-	ShutdownTimeout time.Duration
+	GRPCAddr string
+	MCPAddr  string
+
+	MCPMerchantIntegrationID string
+	ShutdownTimeout          time.Duration
 
 	DatabaseURL        string
 	MigrateDatabaseURL string
@@ -72,24 +77,26 @@ func (r *reader) duration(name string, fallback time.Duration) time.Duration {
 func FromLookup(lookup func(string) string) (Config, error) {
 	r := &reader{lookup: lookup}
 	cfg := Config{
-		GRPCAddr:               r.text("PAYMENTS_GRPC_ADDR", ":8000"),
-		ShutdownTimeout:        r.duration("PAYMENTS_SHUTDOWN_TIMEOUT", 10*time.Second),
-		DatabaseURL:            r.text("PAYMENTS_DATABASE_URL", ""),
-		MigrateDatabaseURL:     r.text("PAYMENTS_MIGRATE_DATABASE_URL", ""),
-		RedisAddr:              r.text("PAYMENTS_REDIS_ADDR", ""),
-		RedisPassword:          lookup("PAYMENTS_REDIS_PASSWORD"),
-		RedisTimeout:           r.duration("PAYMENTS_REDIS_TIMEOUT", 50*time.Millisecond),
-		FraudAddr:              r.text("PAYMENTS_FRAUD_ADDR", ""),
-		ProcessorAddr:          r.text("PAYMENTS_PROCESSOR_ADDR", ""),
-		IdempotencyTTL:         r.duration("PAYMENTS_IDEMPOTENCY_TTL", 24*time.Hour),
-		PaymentExpiry:          r.duration("PAYMENTS_PAYMENT_EXPIRY", 15*time.Minute),
-		AttemptBudget:          r.duration("PAYMENTS_ATTEMPT_BUDGET", 5*time.Second),
-		FraudTimeout:           r.duration("PAYMENTS_FRAUD_TIMEOUT", time.Second),
-		AssessmentRetryHorizon: r.duration("PAYMENTS_ASSESSMENT_RETRY_HORIZON", 5*time.Minute),
-		AssessmentBackoff:      r.duration("PAYMENTS_ASSESSMENT_BACKOFF", time.Second),
-		ProcessorTimeout:       r.duration("PAYMENTS_PROCESSOR_TIMEOUT", 3*time.Second),
-		RecoveryGrace:          r.duration("PAYMENTS_RECOVERY_GRACE", 10*time.Second),
-		WorkerInterval:         r.duration("PAYMENTS_WORKER_INTERVAL", 5*time.Second),
+		GRPCAddr:                 r.text("PAYMENTS_GRPC_ADDR", ":8000"),
+		MCPAddr:                  r.text("PAYMENTS_MCP_ADDR", ":8001"),
+		MCPMerchantIntegrationID: r.text("PAYMENTS_MCP_MERCHANT_INTEGRATION_ID", ""),
+		ShutdownTimeout:          r.duration("PAYMENTS_SHUTDOWN_TIMEOUT", 10*time.Second),
+		DatabaseURL:              r.text("PAYMENTS_DATABASE_URL", ""),
+		MigrateDatabaseURL:       r.text("PAYMENTS_MIGRATE_DATABASE_URL", ""),
+		RedisAddr:                r.text("PAYMENTS_REDIS_ADDR", ""),
+		RedisPassword:            lookup("PAYMENTS_REDIS_PASSWORD"),
+		RedisTimeout:             r.duration("PAYMENTS_REDIS_TIMEOUT", 50*time.Millisecond),
+		FraudAddr:                r.text("PAYMENTS_FRAUD_ADDR", ""),
+		ProcessorAddr:            r.text("PAYMENTS_PROCESSOR_ADDR", ""),
+		IdempotencyTTL:           r.duration("PAYMENTS_IDEMPOTENCY_TTL", 24*time.Hour),
+		PaymentExpiry:            r.duration("PAYMENTS_PAYMENT_EXPIRY", 15*time.Minute),
+		AttemptBudget:            r.duration("PAYMENTS_ATTEMPT_BUDGET", 5*time.Second),
+		FraudTimeout:             r.duration("PAYMENTS_FRAUD_TIMEOUT", time.Second),
+		AssessmentRetryHorizon:   r.duration("PAYMENTS_ASSESSMENT_RETRY_HORIZON", 5*time.Minute),
+		AssessmentBackoff:        r.duration("PAYMENTS_ASSESSMENT_BACKOFF", time.Second),
+		ProcessorTimeout:         r.duration("PAYMENTS_PROCESSOR_TIMEOUT", 3*time.Second),
+		RecoveryGrace:            r.duration("PAYMENTS_RECOVERY_GRACE", 10*time.Second),
+		WorkerInterval:           r.duration("PAYMENTS_WORKER_INTERVAL", 5*time.Second),
 	}
 	cfg.CheckoutTokenKey = []byte(lookup("PAYMENTS_CHECKOUT_TOKEN_KEY"))
 	if encoded := lookup("PAYMENTS_ENCRYPTION_KEY"); encoded != "" {
@@ -137,10 +144,14 @@ func (c Config) Validate() error {
 			problems = append(problems, errors.New(message))
 		}
 	}
-	for name, addr := range map[string]string{"PAYMENTS_GRPC_ADDR": c.GRPCAddr} {
+	for name, addr := range map[string]string{"PAYMENTS_GRPC_ADDR": c.GRPCAddr, "PAYMENTS_MCP_ADDR": c.MCPAddr} {
 		_, port, err := net.SplitHostPort(addr)
 		portNumber, convErr := strconv.Atoi(port)
 		require(err == nil && convErr == nil && portNumber >= 0 && portNumber <= 65535, name+" must be host:port")
+	}
+	if c.MCPMerchantIntegrationID != "" {
+		_, err := uuid.Parse(c.MCPMerchantIntegrationID)
+		require(err == nil, "PAYMENTS_MCP_MERCHANT_INTEGRATION_ID must be a UUID")
 	}
 	require(c.DatabaseURL != "", "PAYMENTS_DATABASE_URL is required")
 	require(c.FraudAddr != "", "PAYMENTS_FRAUD_ADDR is required")

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"sync"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/phuchoang2603/payment-gateway-fraud-detection/payments/internal/domain"
 	"github.com/phuchoang2603/payment-gateway-fraud-detection/payments/internal/metrics"
 	transport "github.com/phuchoang2603/payment-gateway-fraud-detection/payments/internal/transport/grpc"
+	mcptransport "github.com/phuchoang2603/payment-gateway-fraud-detection/payments/internal/transport/mcp"
 	paymentsv1 "github.com/phuchoang2603/payment-gateway-fraud-detection/shared/proto/payments/v1"
 	"github.com/phuchoang2603/payment-gateway-fraud-detection/shared/security/secretbox"
 )
@@ -116,7 +118,7 @@ func (a *App) Close() {
 	a.pool.Close()
 }
 
-func (a *App) Serve(ctx context.Context, grpcListener net.Listener) error {
+func (a *App) Serve(ctx context.Context, grpcListener, mcpListener net.Listener) error {
 	defer a.Close()
 	healthServer := health.NewServer()
 	healthServer.SetServingStatus(transport.LivenessService, healthpb.HealthCheckResponse_SERVING)
@@ -128,6 +130,17 @@ func (a *App) Serve(ctx context.Context, grpcListener net.Listener) error {
 	)
 	paymentsv1.RegisterPaymentServiceServer(grpcServer, transport.NewServer(a.service))
 	healthpb.RegisterHealthServer(grpcServer, healthServer)
+
+	mcpMux := http.NewServeMux()
+	mcpMux.Handle("POST /mcp", mcptransport.NewAnalystHandler(a.service))
+	if a.config.MCPMerchantIntegrationID != "" {
+		mcpMux.Handle("POST /merchant/mcp", mcptransport.NewMerchantHandler(a.service, a.config.MCPMerchantIntegrationID))
+	}
+	mcpServer := &http.Server{
+		Handler:           observe.HTTPServer(mcpMux, mcpMux),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 
 	background, stopBackground := context.WithCancel(context.WithoutCancel(ctx))
 	var group sync.WaitGroup
@@ -147,6 +160,7 @@ func (a *App) Serve(ctx context.Context, grpcListener net.Listener) error {
 
 	errCh := make(chan error, 2)
 	go func() { errCh <- grpcServer.Serve(grpcListener) }()
+	go func() { errCh <- mcpServer.Serve(mcpListener) }()
 
 	var serveErr error
 	select {
@@ -156,20 +170,30 @@ func (a *App) Serve(ctx context.Context, grpcListener net.Listener) error {
 
 	stopBackground()
 	healthServer.SetServingStatus("readiness", healthpb.HealthCheckResponse_NOT_SERVING)
-	stopped := make(chan struct{})
-	go func() {
-		grpcServer.GracefulStop()
-		close(stopped)
-	}()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), a.config.ShutdownTimeout)
-	defer cancel()
-	select {
-	case <-stopped:
-	case <-shutdownCtx.Done():
-		slog.Warn("graceful stop timed out; forcing stop")
-		grpcServer.Stop()
-		<-stopped
-	}
+	var stopping sync.WaitGroup
+	stopping.Go(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), a.config.ShutdownTimeout)
+		defer cancel()
+		if err := mcpServer.Shutdown(shutdownCtx); err != nil {
+			slog.Warn("MCP graceful stop timed out; closing connections", "error", err)
+			_ = mcpServer.Close()
+		}
+	})
+	stopping.Go(func() {
+		stopped := make(chan struct{})
+		go func() {
+			grpcServer.GracefulStop()
+			close(stopped)
+		}()
+		select {
+		case <-stopped:
+		case <-time.After(a.config.ShutdownTimeout):
+			slog.Warn("gRPC graceful stop timed out; forcing stop")
+			grpcServer.Stop()
+			<-stopped
+		}
+	})
+	stopping.Wait()
 	group.Wait()
 	return serveErr
 }

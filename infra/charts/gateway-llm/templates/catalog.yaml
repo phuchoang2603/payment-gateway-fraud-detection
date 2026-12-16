@@ -16,7 +16,7 @@
 {{- range $agent := .Values.agents.list }}
 {{- $notes := list (printf "%s through the agent gateway; each agent's system prompt and A/B test in Langfuse as <agent>-system-prompt." $.Values.models.chat.name) }}
 {{- if not $agent.entry }}
-{{- $notes = append $notes "Runs inside the coordinator, which hands it questions; it is not called on its own." }}
+{{- $notes = append $notes "Runs inside the entry agent that hands it questions; it is not called on its own." }}
 {{- end }}
 {{- $servers := $agent.mcpServers | default list }}
 {{- with $agent.agents }}

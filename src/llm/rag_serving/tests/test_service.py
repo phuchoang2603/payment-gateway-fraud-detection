@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from fraud_rag_common import store
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from pydantic import ValidationError
+from mcp.server.mcpserver.exceptions import ToolError
 
 from fraud_rag_serving import app as service
 
@@ -20,6 +20,18 @@ ROWS = {
         "synthetic": True,
         "source_path": "x",
         "text": "Decline and reason-code glossary › HIGH_AMOUNT\n\nSource: risk.",
+        "knowledge_version": "v",
+        "content_sha256": "h",
+    },
+    "risk-policy#thresholds": {
+        "chunk_id": "risk-policy#thresholds",
+        "doc_id": "risk-policy",
+        "title": "Risk policy",
+        "section": "Thresholds",
+        "audience": "analyst",
+        "synthetic": False,
+        "source_path": "z",
+        "text": "Risk policy › Thresholds\n\nScores.",
         "knowledge_version": "v",
         "content_sha256": "h",
     },
@@ -50,6 +62,14 @@ class FakeEmbedder:
         return [1.0]
 
 
+def call(tool, server=service.mcp, **arguments):
+    return asyncio.run(server.call_tool(tool, arguments))
+
+
+def hit_ids(result):
+    return [hit["chunk"]["chunk_id"] for hit in result.structured_content["hits"]]
+
+
 @pytest.fixture
 def client(monkeypatch):
     embedder = FakeEmbedder()
@@ -65,7 +85,11 @@ def client(monkeypatch):
     def search(vector, top_k):
         assert vector == [1.0]
         assert isinstance(top_k, int) and top_k > 0
-        return [("checkout-api#public-routes", 0.2), ("decline-codes#high-amount", 0.1)][:top_k]
+        return [
+            ("checkout-api#public-routes", 0.2),
+            ("decline-codes#high-amount", 0.1),
+            ("risk-policy#thresholds", 0.3),
+        ][:top_k]
 
     monkeypatch.setattr(store, "read", read)
     monkeypatch.setattr(store, "search", search)
@@ -89,12 +113,30 @@ def test_malformed_chunk_id_is_422(client):
     assert client.get("/v1/chunks/not-a-chunk-id").status_code == 422
 
 
-def test_search_tool_ranks_by_distance_and_filters_audience(client):
-    ranked = asyncio.run(service.search_knowledge("high amount")).hits
-    analyst = asyncio.run(service.search_knowledge("high amount", audience="analyst")).hits
+def test_search_ranks_by_distance_and_the_endpoint_fixes_the_audience(client):
+    assert hit_ids(call("search_knowledge", query="high amount")) == [
+        "decline-codes#high-amount",
+        "checkout-api#public-routes",
+        "risk-policy#thresholds",
+    ]
+    assert hit_ids(call("search_knowledge", server=service.merchant_mcp, query="high amount")) == [
+        "decline-codes#high-amount",
+        "checkout-api#public-routes",
+    ]
 
-    assert [hit.chunk.chunk_id for hit in ranked] == ["decline-codes#high-amount", "checkout-api#public-routes"]
-    assert [hit.chunk.chunk_id for hit in analyst] == ["decline-codes#high-amount"]
+
+def test_the_merchant_endpoint_reports_analyst_only_chunks_as_unknown(client):
+    assert call("get_knowledge_chunk", chunk_id="risk-policy#thresholds").structured_content["audience"] == "analyst"
+    with pytest.raises(ToolError, match="unknown chunk_id"):
+        call("get_knowledge_chunk", server=service.merchant_mcp, chunk_id="risk-policy#thresholds")
+    shared = call("get_knowledge_chunk", server=service.merchant_mcp, chunk_id="checkout-api#public-routes")
+    assert shared.structured_content["audience"] == "merchant"
+
+
+def test_neither_endpoint_takes_an_audience_from_the_model(client):
+    for server in (service.mcp, service.merchant_mcp):
+        tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+        assert "audience" not in tools["search_knowledge"].input_schema["properties"]
 
 
 @pytest.mark.parametrize(
@@ -102,14 +144,14 @@ def test_search_tool_ranks_by_distance_and_filters_audience(client):
     [{"query": ""}, {"query": "x" * 2001}, {"query": "x", "top_k": 0}, {"query": "x", "top_k": 21}],
 )
 def test_invalid_search_is_rejected_without_calling_the_gateway(client, arguments):
-    with pytest.raises(ValidationError):
-        asyncio.run(service.search_knowledge(**arguments))
+    with pytest.raises(ToolError):
+        call("search_knowledge", **arguments)
     assert client.embedder.calls == 0
 
 
 @pytest.mark.parametrize("query,top_k", [("x", 1), ("x" * 2000, 20)])
 def test_search_accepts_boundary_values_and_limits_results(client, query, top_k):
-    hits = asyncio.run(service.search_knowledge(query, top_k=top_k)).hits
+    hits = call("search_knowledge", query=query, top_k=top_k).structured_content["hits"]
 
     assert len(hits) == min(top_k, len(ROWS))
     assert client.embedder.calls == 1
@@ -119,11 +161,11 @@ def test_repeated_chunk_reads_are_stable_for_arbitrary_existing_ids(client):
     @settings(max_examples=10, derandomize=True)
     @given(ids=st.lists(st.sampled_from(list(ROWS)), min_size=1, max_size=10))
     def repeated(ids):
-        async def read():
-            return [await service.get_knowledge_chunk(chunk_id) for chunk_id in ids]
+        def read():
+            return [call("get_knowledge_chunk", chunk_id=chunk_id).structured_content for chunk_id in ids]
 
-        first, second = asyncio.run(read()), asyncio.run(read())
-        assert [chunk.model_dump() for chunk in first] == [ROWS[chunk_id] for chunk_id in ids]
+        first, second = read(), read()
+        assert first == [ROWS[chunk_id] for chunk_id in ids]
         assert first == second
         assert client.embedder.calls == 0
 
@@ -160,8 +202,8 @@ def test_embedding_failure_does_not_return_partial_search_results(client, monkey
     failures = service.TOOL_CALLS.labels("search_knowledge", "failure")
     before = failures._value.get()
     monkeypatch.setattr(client.embedder, "query", unavailable)
-    with pytest.raises(TimeoutError, match="embedding unavailable"):
-        asyncio.run(service.search_knowledge("high amount"))
+    with pytest.raises(ToolError):
+        call("search_knowledge", query="high amount")
 
     assert failures._value.get() == before + 1
 
@@ -170,9 +212,12 @@ def test_mcp_exposes_two_tools_backed_by_the_same_functions(client):
     tools = asyncio.run(service.mcp.list_tools())
 
     assert {tool.name for tool in tools} == {"search_knowledge", "get_knowledge_chunk"}
-    assert asyncio.run(service.get_knowledge_chunk("decline-codes#high-amount")).doc_id == "decline-codes"
-    with pytest.raises(ValueError, match="unknown chunk_id"):
-        asyncio.run(service.get_knowledge_chunk("decline-codes#missing"))
+    assert (
+        call("get_knowledge_chunk", chunk_id="decline-codes#high-amount").structured_content["doc_id"]
+        == "decline-codes"
+    )
+    with pytest.raises(ToolError, match="unknown chunk_id"):
+        call("get_knowledge_chunk", chunk_id="decline-codes#missing")
 
 
 def test_liveness_needs_nothing(client):
@@ -261,9 +306,9 @@ def test_metrics_count_rest_requests_and_tool_outcomes(client):
     ]
     before = [counter._value.get() for counter in counters]
     client.get("/v1/chunks/decline-codes%23high-amount")
-    asyncio.run(service.search_knowledge("high amount"))
-    with pytest.raises(ValueError):
-        asyncio.run(service.get_knowledge_chunk("decline-codes#missing"))
+    call("search_knowledge", query="high amount")
+    with pytest.raises(ToolError):
+        call("get_knowledge_chunk", chunk_id="decline-codes#missing")
 
     assert [counter._value.get() for counter in counters] == [value + 1 for value in before]
 
@@ -272,29 +317,25 @@ def test_lifespan_builds_the_embedder_and_serves_mcp(monkeypatch):
     monkeypatch.setattr(service.Embedder, "from_env", classmethod(lambda cls: FakeEmbedder()))
     monkeypatch.setattr(service.knowledge, "feature_store", object())
     application = FastAPI(lifespan=service.lifespan)
-    application.mount(
-        "/",
-        service.mcp.streamable_http_app(
-            stateless_http=True,
-            json_response=True,
-            transport_security=service.TransportSecuritySettings(enable_dns_rebinding_protection=False),
-        ),
-    )
+    application.mount("/merchant", service.merchant_mcp_app)
+    application.mount("/", service.mcp_app)
+    initialize = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": {"name": "test", "version": "0"},
+        },
+    }
     with TestClient(application) as running:
         assert isinstance(service.knowledge.embedder, FakeEmbedder)
-        response = running.post(
-            "/mcp",
-            headers={"Accept": "application/json, text/event-stream", "Content-Type": "application/json"},
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-06-18",
-                    "capabilities": {},
-                    "clientInfo": {"name": "test", "version": "0"},
-                },
-            },
-        )
-        assert response.status_code == 200
-        assert response.json()["result"]["serverInfo"]["name"] == "knowledge"
+        for path in ("/mcp", "/merchant/mcp"):
+            response = running.post(
+                path,
+                headers={"Accept": "application/json, text/event-stream", "Content-Type": "application/json"},
+                json=initialize,
+            )
+            assert response.status_code == 200
+            assert response.json()["result"]["serverInfo"]["name"] == "knowledge"

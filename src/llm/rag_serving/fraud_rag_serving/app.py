@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from fraud_rag_common import store
 from fraud_rag_common.gateway import Embedder
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from prometheus_client import Counter, make_asgi_app
 from pydantic import BaseModel, Field
@@ -42,11 +43,10 @@ class Chunk(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    """Bound semantic-search input size, result count and optional audience."""
+    """Bound semantic-search input size and result count."""
 
     query: str = Field(min_length=1, max_length=2000)
     top_k: int = Field(default=5, ge=1, le=20)
-    audience: Audience | None = None
 
 
 class SearchHit(BaseModel):
@@ -101,26 +101,23 @@ class Knowledge:
         rows = await asyncio.to_thread(store.read, feature_store, [chunk_id])
         return Chunk(**rows[0]) if rows and rows[0] else None
 
-    async def search(self, request: SearchRequest) -> SearchResponse:
-        """Embed once, retrieve candidates and filter passages by the requested audience."""
+    async def search(self, request: SearchRequest, audience: Audience | None = None) -> SearchResponse:
+        """Embed once, retrieve candidates and filter passages by the audience the endpoint serves."""
         feature_store = await self.store()
         vector = await self.embedder.query(self.client, request.query)
-        depth = request.top_k * 3 if request.audience else request.top_k
+        depth = request.top_k * 3 if audience else request.top_k
         candidates = await asyncio.to_thread(store.search, vector, depth)
         rows = await asyncio.to_thread(store.read, feature_store, [chunk_id for chunk_id, _ in candidates])
         hits = [
             SearchHit(distance=distance, chunk=Chunk(**row))
             for (_, distance), row in zip(candidates, rows)
-            if row and (request.audience is None or row["audience"] in (request.audience, "both"))
+            if row and (audience is None or row["audience"] in (audience, "both"))
         ]
         return SearchResponse(hits=sorted(hits, key=lambda hit: hit.distance)[: request.top_k])
 
 
 knowledge = Knowledge()
-mcp = MCPServer(
-    name="knowledge",
-    instructions="Read-only payment-gateway knowledge base. Cite the chunk_id of every passage you use.",
-)
+INSTRUCTIONS = "Read-only payment-gateway knowledge base. Cite the chunk_id of every passage you use."
 
 
 async def counted(tool: str, call):
@@ -134,33 +131,46 @@ async def counted(tool: str, call):
     return result
 
 
-async def find_chunk(chunk_id: str) -> Chunk:
-    """Resolve a passage or raise the MCP tool’s unknown-ID error."""
+async def find_chunk(chunk_id: str, audience: Audience | None = None) -> Chunk:
+    """Resolve a passage visible to the audience or raise the unknown-ID tool error."""
     found = await knowledge.chunk(chunk_id)
-    if found is None:
-        raise ValueError(f"unknown chunk_id: {chunk_id}")
+    if found is None or (audience is not None and found.audience not in (audience, "both")):
+        raise ToolError(f"unknown chunk_id: {chunk_id}")
     return found
 
 
-@mcp.tool()
-async def search_knowledge(query: str, top_k: int = 5, audience: Audience | None = None) -> SearchResponse:
-    """Search the payment-gateway knowledge base: decline codes, risk policy, payment lifecycle,
-    checkout API, features and support guidance. Returns passages with their chunk_id."""
-    request = SearchRequest(query=query, top_k=top_k, audience=audience)
-    return await counted("search_knowledge", knowledge.search(request))
+def knowledge_server(audience: Audience | None = None) -> MCPServer:
+    """Build a knowledge MCP server whose tools see only the passages the endpoint's audience may read."""
+    server = MCPServer(name="knowledge", instructions=INSTRUCTIONS)
+
+    @server.tool()
+    async def search_knowledge(query: str, top_k: int = 5) -> SearchResponse:
+        """Search the payment-gateway knowledge base: decline codes, risk policy, payment lifecycle,
+        checkout API, features and support guidance. Returns passages with their chunk_id."""
+        request = SearchRequest(query=query, top_k=top_k)
+        return await counted("search_knowledge", knowledge.search(request, audience))
+
+    @server.tool()
+    async def get_knowledge_chunk(chunk_id: str) -> Chunk:
+        """Return one knowledge-base passage by its chunk_id, for example 'decline-codes#high-amount'."""
+        return await counted("get_knowledge_chunk", find_chunk(chunk_id, audience))
+
+    return server
 
 
-@mcp.tool()
-async def get_knowledge_chunk(chunk_id: str) -> Chunk:
-    """Return one knowledge-base passage by its chunk_id, for example 'decline-codes#high-amount'."""
-    return await counted("get_knowledge_chunk", find_chunk(chunk_id))
+def streamable(server: MCPServer, path: str):
+    return server.streamable_http_app(
+        streamable_http_path=path,
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
 
 
-mcp_app = mcp.streamable_http_app(
-    stateless_http=True,
-    json_response=True,
-    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-)
+mcp = knowledge_server()
+merchant_mcp = knowledge_server("merchant")
+mcp_app = streamable(mcp, "/mcp")
+merchant_mcp_app = streamable(merchant_mcp, "/mcp")
 
 
 @asynccontextmanager
@@ -169,7 +179,7 @@ async def lifespan(_: FastAPI):
     knowledge.embedder = Embedder.from_env()
     async with httpx.AsyncClient(timeout=30.0, transport=httpx.AsyncHTTPTransport(retries=3)) as client:
         knowledge.client = client
-        async with mcp.session_manager.run():
+        async with mcp.session_manager.run(), merchant_mcp.session_manager.run():
             warming = asyncio.create_task(knowledge.warm())
             try:
                 yield
@@ -227,4 +237,5 @@ async def get_chunk(chunk_id: str = PathParam(pattern=CHUNK_ID, max_length=200))
 
 
 app.mount("/metrics", make_asgi_app())
+app.mount("/merchant", merchant_mcp_app)
 app.mount("/", mcp_app)
