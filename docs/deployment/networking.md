@@ -59,7 +59,7 @@ The `llm-gateway/agentgateway` is a separate ClusterIP Gateway with class `agent
 | `agentgateway.llm-gateway.svc.cluster.local:80/v1/systemone` | Exact decision route; screening requests have a separate header match | Decision-route policy and mesh identity |
 | `agentgateway.llm-gateway.svc.cluster.local:80/knowledge/v1` | Rewrite `/knowledge/v1` to `/v1` on `rag-api:8080` | Client workload tokens and route policy |
 | `agentgateway.llm-gateway.svc.cluster.local:80/mcp/knowledge` | Knowledge MCP backend | Gateway JWT policy and mesh identity |
-| `agentgateway.llm-gateway.svc.cluster.local:80/mcp/knowledge-merchant` | Merchant knowledge MCP backend (`rag-api` `/merchant/mcp`) | Gateway JWT policy and mesh identity |
+| `agentgateway.llm-gateway.svc.cluster.local:8080/mcp/knowledge-merchant` | Merchant knowledge MCP backend (`rag-api` `/merchant/mcp`) | Gateway JWT policy and mesh identity |
 | `agentgateway.llm-gateway.svc.cluster.local:8080/mcp/payments`, `/mcp/payments-merchant` | `payments:8001` analyst and merchant MCP endpoints | Gateway JWT policy; the mesh admits only the agentgateway identity to port 8001 |
 | `agentgateway.llm-gateway.svc.cluster.local:8080/a2a/<agent>` | A2A backend for `analyst-assistant`, `merchant-assistant` and `decline-reviewer` | Client-token/route policy; gateway signs the upstream JWT |
 | `payment-risk-predictor.gateway-ml.svc.cluster.local:80` | Service-attached HTTPRoute through an Istio waypoint; champion/challenger weights | Internal inference and mesh policies |
