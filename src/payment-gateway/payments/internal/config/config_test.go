@@ -24,6 +24,7 @@ func TestUnusableSecretsAreRejected(t *testing.T) {
 	tests := map[string]func(map[string]string){
 		"short encryption key": func(e map[string]string) { e["PAYMENTS_ENCRYPTION_KEY"] = "c2hvcnQ=" },
 		"short checkout key":   func(e map[string]string) { e["PAYMENTS_CHECKOUT_TOKEN_KEY"] = "short" },
+		"merchant integration": func(e map[string]string) { e["PAYMENTS_MCP_MERCHANT_INTEGRATION_ID"] = "not-a-uuid" },
 	}
 	for name, mutate := range tests {
 		t.Run(name, func(t *testing.T) {
