@@ -139,7 +139,7 @@ spec:
             name: fraud-streaming
             namespace: {{ .Values.namespace }}
         successCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == RUNNING
-        failureCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == FAILED
+        failureCondition: status.jobStatus.state == FAILED
     - name: wait-live
       inputs:
         parameters:
