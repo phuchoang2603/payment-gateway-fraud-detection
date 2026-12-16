@@ -127,8 +127,8 @@ spec:
     - name: await-run
       activeDeadlineSeconds: 1200
       retryStrategy:
-        limit: 20
-        retryPolicy: OnError
+        limit: 40
+        retryPolicy: Always
         backoff: {duration: 15s}
       resource:
         action: get
