@@ -12,7 +12,7 @@ One agentgateway `Gateway` in `llm`, reachable by a ClusterIP Service, SHALL be 
 - **THEN** the request is served by the model server through the gateway and endpoint picker
 
 ### Requirement: Client API keys
-The LLM route SHALL require a valid API key in strict mode. Each client (agents, benchmark, and later clients) SHALL have its own key, synced from Doppler through `gateway-doppler` into a labelled Secret that carries the client identity, and no key SHALL appear in Git or rendered manifests.
+The LLM route SHALL require a valid API key in strict mode. Each client (agents, benchmark, and later clients) SHALL have its own key, synced from Doppler through `doppler-gateway` into a labelled Secret that carries the client identity, and no key SHALL appear in Git or rendered manifests.
 
 #### Scenario: Missing or unknown key
 - **WHEN** a request has no key or a key that is not provisioned

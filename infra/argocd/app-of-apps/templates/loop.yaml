@@ -23,6 +23,7 @@ spec:
     path: {{ $application.path }}
     helm:
       releaseName: {{ $name }}
+      ignoreMissingValueFiles: true
       valueFiles:
         - {{ printf "values-%s.yaml" ($.Values.environment | default "dev") }}
       valuesObject:

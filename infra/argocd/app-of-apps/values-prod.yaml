@@ -4,9 +4,3 @@ applications:
     enabled: false
   clickhouse:
     enabled: false
-  ml-training:
-    enabled: false
-  gateway-llm:
-    enabled: false
-  rag-pipeline:
-    enabled: false
