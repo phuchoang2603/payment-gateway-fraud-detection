@@ -31,7 +31,7 @@
 
 ## 3. Pipelines and notebook
 
-- [x] 3.1 Add `src/ml/pipelines/payment-risk-training.py` and `payment-risk-rollout.py` (design decision 4), plus `src/ml/pipelines/compile_pipelines.py`, which compiles them into `infra/charts/ml-training/files/`. Verify that compilation succeeds locally.
+- [x] 3.1 Add `src/ml/pipelines/payment_risk_training.py` and `payment_risk_rollout.py` (design decision 4), plus `src/ml/pipelines/compile_pipelines.py`, which compiles them into `infra/charts/ml-training/files/`. Verify that compilation succeeds locally.
 - [x] 3.2 Add `src/ml/notebooks/payment_risk_exploration.ipynb` (decision 7), committed without outputs. Verify that its imports resolve in the `ml` image: `risk_model`, `fraud_feast`, numpy, pandas, scikit-learn and matplotlib.
 
 ## 4. Chart `ml-training`

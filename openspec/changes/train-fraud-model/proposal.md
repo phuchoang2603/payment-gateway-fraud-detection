@@ -18,9 +18,9 @@ This change trains `payment_risk_v2` on that service, through the platform's Kub
   - **Data versioning:** every training run records, on its KFP run and its Model Registry version, the Iceberg snapshot IDs of the feature journal tables, `gold.label_attempt` and the Silver attempt and event tables, plus the feature-service name. A model therefore traces to the exact rows it trained on. There is no MLflow on the platform, so the KFP run and the registry version are the run record.
 - **Derived request features** in Feast's `request_features` view, under `payment_risk_v2`, computed only from existing view values and request fields, so no data contract changes:
   - amount relative to the customer's and to the payment method's 30-day average (null without history);
-  - hour of day of the scoring time;
+  - hour of day of the scoring time.
 
-  The final list is chosen with the model on validation. The Feast views implement them, and Go Fraud's online request in sync.
+  The final list is chosen with the model on validation. The Feast views implement them and Go Fraud's online request stays in sync.
 - **Time-ordered splits, no gaps:** contiguous train, validation and test windows, rolling with each run (the first dev run used 2026-07-29..09-30, 10-01..10-14 and 10-15..10-28).
 - **`risk_model`**, a small training library (new `src/ml`) with the five key classes. The Kubeflow Notebook and every pipeline step call it.
 - **Kubeflow pipeline `payment-risk-training`, the model's CI/CD:**
