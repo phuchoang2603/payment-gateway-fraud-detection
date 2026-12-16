@@ -141,6 +141,8 @@ func (p *Policy) ConfigureRemoteSkills(config *configv1.ADKConfig) error {
 		}
 		config.Agent.RemoteAgents = append(config.Agent.RemoteAgents, &configv1.ADKRemoteAgentConfig{
 			Name: name, Url: skill.URL, Description: skill.Description, IsolateSessions: true, Timeout: durationpb.New(3 * time.Minute),
+			// NOTE: Substrate's egress gateway replaces this placeholder with the actor's JWT; the header must be sent for it to do so.
+			Headers: map[string]string{"Authorization": "placeholder"},
 		})
 	}
 	return nil

@@ -10,7 +10,7 @@ spec:
     targets:
       - name: {{ $name }}
         static:
-          host: {{ $server.service }}.{{ $.Release.Namespace }}.svc.cluster.local
+          host: {{ $server.service }}.{{ $server.namespace | default $.Release.Namespace }}.svc.cluster.local
           port: {{ $server.port }}
           path: {{ $server.path }}
           protocol: StreamableHTTP

@@ -20,6 +20,9 @@ platform:
 
 metricsAgent: cluster.local/ns/observability/sa/vmagent-vmks
 
+merchant:
+  integrationId: 01234567-89ab-4cde-8fab-0123456789ab
+
 models:
   chat:
     name: qwen35-4b
@@ -37,6 +40,13 @@ mcpServers:
     version: 0.1.0
     title: Payment-gateway knowledge base
     description: Search and read passages about decline codes, risk policy, the payment lifecycle, the checkout API and fraud features.
+  knowledge-merchant:
+    service: rag-api
+    port: 8080
+    path: /merchant/mcp
+    version: 0.1.0
+    title: Merchant knowledge base
+    description: Merchant and shared passages about declines and the checkout API, without analyst-only knowledge.
   risk:
     service: risk-serving
     port: 8080
@@ -44,6 +54,22 @@ mcpServers:
     version: 0.1.0
     title: Payment risk scoring
     description: Read-only online features and what-if scoring with the served fraud model; drivers are not attributions.
+  payments:
+    service: payments
+    namespace: gateway
+    port: 8001
+    path: /mcp
+    version: 0.1.0
+    title: Read-only payment queries
+    description: Payment status and the recorded risk inputs of an attempt, for any integration.
+  payments-merchant:
+    service: payments
+    namespace: gateway
+    port: 8001
+    path: /merchant/mcp
+    version: 0.1.0
+    title: Merchant payment status
+    description: Payment status for the merchant integration the payments service is configured with.
 
 apiRoutes:
   knowledge:
@@ -84,18 +110,23 @@ agents:
         label: variant-b
         share: 0.5
         addendum: Answer in at most five sentences, then list the passages you cited.
+    - name: merchant-evidence-agent
+      version: 0.1.0
+      title: Merchant evidence agent
+      description: Read-only agent that explains declines and the checkout API to merchants from merchant-facing knowledge, citing its passages.
+      mcpServers: [knowledge-merchant]
     - name: risk-agent
-      version: 0.3.0
-      mcpServers: [risk, knowledge]
+      version: 0.4.0
+      mcpServers: [payments, risk, knowledge]
       title: Risk agent
-      description: Read-only agent that assesses the fraud risk of one payment, card or customer from its online features and the fraud model's score, explains what drives it, and cites the knowledge base for what a code or policy means.
+      description: Read-only agent that assesses the fraud risk of one payment, card or customer from its recorded inputs, online features and the fraud model's score, explains what drives it, and cites the knowledge base for what a code or policy means.
       abTest:
         label: variant-b
         share: 0.5
         addendum: Start with the returned probability and model version, then give up to three drivers with the attribution caveat; if scoring failed, report the error without a risk level.
-    - name: coordinator
-      version: 0.2.0
-      title: Coordinator
+    - name: analyst-assistant
+      version: 0.1.0
+      title: Analyst assistant
       description: Read-only entry agent for fraud analysts that hands each question to the evidence or risk agent.
       entry: true
       agents: [evidence-agent, risk-agent]
@@ -103,6 +134,79 @@ agents:
         label: variant-b
         share: 0.5
         addendum: Before you transfer, tell the analyst in one sentence which specialist will answer and why.
+      policy:
+        tools: [get_payment_status, get_attempt_risk_inputs, get_risk_features, score_payment_risk, search_knowledge, get_knowledge_chunk]
+        limits: {toolCalls: 16, remoteCalls: 0}
+        fromUser:
+          get_payment_status: [integration_id, payment_id]
+          get_attempt_risk_inputs: [integration_id, payment_id]
+          get_risk_features: [request.integration_id, request.customer_id, request.payment_method_fingerprint]
+          score_payment_risk: [request.integration_id, request.customer_id, request.payment_method_fingerprint]
+    - name: merchant-assistant
+      version: 0.1.0
+      title: Merchant assistant
+      description: Read-only entry agent for merchants that reads payment status and explains declines through an independent review.
+      entry: true
+      agents: [merchant-evidence-agent]
+      mcpServers: [payments-merchant]
+      abTest:
+        label: variant-b
+        share: 0.5
+        addendum: Before you call review_decline, tell the merchant in one sentence that an independent review is under way.
+      policy:
+        tools: [get_payment_status, search_knowledge, get_knowledge_chunk]
+        limits: {toolCalls: 10, remoteCalls: 2}
+        fromUser:
+          get_payment_status: [payment_id]
+          review_decline: [request.payment_id]
+        remoteSkills:
+          review_decline:
+            agent: decline-reviewer
+            description: >-
+              Review an existing declined payment. The request must be a JSON string containing only payment_id,
+              copied exactly from the merchant conversation or payment status result. The review returns only merchant-safe guidance.
+    - name: decline-reviewer
+      version: 0.1.0
+      title: Decline reviewer
+      description: Independent analyst review of one declined payment, called by the merchant assistant; it returns only merchant-safe fields.
+      entry: true
+      mcpServers: [payments, risk, knowledge]
+      policy:
+        tools: [get_payment_status, get_attempt_risk_inputs, get_risk_features, score_payment_risk, search_knowledge, get_knowledge_chunk]
+        limits: {toolCalls: 16, remoteCalls: 0}
+        bindIntegration:
+          get_payment_status: [integration_id]
+          get_attempt_risk_inputs: [integration_id]
+          get_risk_features: [request.integration_id]
+          score_payment_risk: [request.integration_id]
+        fromUser:
+          get_payment_status: [payment_id]
+          get_attempt_risk_inputs: [payment_id]
+          get_risk_features: [request.customer_id, request.payment_method_fingerprint]
+          score_payment_risk: [request.customer_id, request.payment_method_fingerprint]
+        input:
+          schema:
+            type: object
+            properties:
+              payment_id:
+                type: string
+                pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            required: [payment_id]
+            additionalProperties: false
+        output:
+          schema:
+            type: object
+            properties:
+              payment_id: {type: string}
+              reason_code: {type: string}
+              merchant_wording: {type: string}
+              review_outcome:
+                type: string
+                enum: [needs_analyst_review, consistent_with_policy]
+              retry_advice: {type: string}
+            required: [payment_id, reason_code, merchant_wording, review_outcome, retry_advice]
+            additionalProperties: false
+          forbidden: [score, features, drivers, model, model_version, decline_threshold, risk_inputs]
 
 catalog:
   image: python:3.12.16-slim-bookworm

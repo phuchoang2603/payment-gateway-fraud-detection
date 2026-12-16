@@ -322,7 +322,7 @@ func TestNativeRemoteSkillOnlyWiredWhenAllowed(t *testing.T) {
 	if err := p.ConfigureRemoteSkills(compiled); err != nil {
 		t.Fatal(err)
 	}
-	if len(compiled.Agent.RemoteAgents) != 1 || !compiled.Agent.RemoteAgents[0].IsolateSessions {
+	if len(compiled.Agent.RemoteAgents) != 1 || !compiled.Agent.RemoteAgents[0].IsolateSessions || compiled.Agent.RemoteAgents[0].Headers["Authorization"] == "" {
 		t.Fatal("native delegation not enabled")
 	}
 	p.config.Profile.RemoteSkills = nil

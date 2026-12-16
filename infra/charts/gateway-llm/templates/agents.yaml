@@ -4,6 +4,7 @@
 {{- $gatewayUrl := printf "http://%s.%s.svc.cluster.local" .Values.platform.gateway.name .Values.platform.gateway.namespace }}
 {{- $langfuse := .Values.platform.langfuse }}
 {{- $langfuseOrigin := $langfuse.url }}
+{{- $gatewayOrigin := include "gateway-llm.gatewayOrigin" . }}
 {{- $runtime := $agents.runtime.image }}
 {{- $digest := index (.Values.global.imageDigests | default dict) $runtime }}
 {{- $runtimeImage := printf "%s@%s" $runtime $digest }}
@@ -82,6 +83,20 @@ spec:
           name: langfuse-api
           key: basic
 ---
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: gateway-a2a
+  namespace: {{ $ns }}
+spec:
+  destinations:
+    - origin: {{ $gatewayOrigin }}
+      authentication:
+        header: Authorization
+        prefix: "Bearer "
+        actorJwt:
+          audiences: [{{ .Values.platform.gateway.audience }}]
+---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -158,6 +173,8 @@ spec:
     image: {{ $runtimeImage }}
     command: [/app/agent-runtime]
   env:
+    - name: AGENT_POLICY
+      value: {{ include "gateway-llm.agentPolicy" (dict "root" $ "agent" $agent) | quote }}
     - name: LANGFUSE_HOST
       value: {{ $langfuseOrigin }}
     - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
@@ -196,6 +213,9 @@ spec:
     name: {{ $agent.name }}
   egressPolicyRefs:
     - name: langfuse
+    {{- if (($agent.policy).remoteSkills) }}
+    - name: gateway-a2a
+    {{- end }}
 {{- end }}
 ---
 apiVersion: api.kagent.dev/v1alpha3
