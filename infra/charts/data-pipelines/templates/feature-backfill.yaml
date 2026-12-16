@@ -58,6 +58,8 @@ spec:
                 - {name: offsets, value: {{ "{{steps.plan.outputs.parameters.offsets}}" | quote }}}
         - - name: restart
             template: restart
+        - - name: await-run
+            template: await-run
         - - name: wait-live
             template: wait-live
             arguments:
@@ -113,21 +115,29 @@ spec:
             FEATURE_HISTORY_SNAPSHOT: '{{ "{{inputs.parameters.snapshot}}" }}'
             FEATURE_KAFKA_START_OFFSETS: '{{ "{{inputs.parameters.offsets}}" }}'
     - name: restart
-      activeDeadlineSeconds: 1200
       resource:
-        action: patch
-        mergeStrategy: merge
+        action: delete
+        flags: [--ignore-not-found, --wait]
         manifest: |
           apiVersion: flink.apache.org/v1beta1
           kind: FlinkDeployment
           metadata:
             name: fraud-streaming
             namespace: {{ .Values.namespace }}
-          spec:
-            podTemplate:
-              metadata:
-                annotations:
-                  data-pipelines.fraud-detection.dev/run: '{{ "{{workflow.name}}" }}'
+    - name: await-run
+      activeDeadlineSeconds: 1200
+      retryStrategy:
+        limit: 20
+        retryPolicy: OnError
+        backoff: {duration: 15s}
+      resource:
+        action: get
+        manifest: |
+          apiVersion: flink.apache.org/v1beta1
+          kind: FlinkDeployment
+          metadata:
+            name: fraud-streaming
+            namespace: {{ .Values.namespace }}
         successCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == RUNNING
         failureCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == FAILED
     - name: wait-live
