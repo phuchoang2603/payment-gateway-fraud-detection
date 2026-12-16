@@ -237,6 +237,7 @@ services:
       value: :8000
     - name: PAYMENTS_MCP_ADDR
       value: :8001
+    # NOTE: must equal merchant.integrationId in the gateway-llm chart; the two charts sync separately.
     - name: PAYMENTS_MCP_MERCHANT_INTEGRATION_ID
       value: 01234567-89ab-4cde-8fab-0123456789ab
     - name: PAYMENTS_FRAUD_ADDR

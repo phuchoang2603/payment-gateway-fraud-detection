@@ -21,6 +21,7 @@ platform:
 metricsAgent: cluster.local/ns/observability/sa/vmagent-vmks
 
 merchant:
+  # NOTE: must equal PAYMENTS_MCP_MERCHANT_INTEGRATION_ID in the payment-gateway chart; the two charts sync separately.
   integrationId: 01234567-89ab-4cde-8fab-0123456789ab
 
 models:
