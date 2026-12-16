@@ -134,7 +134,7 @@ func (a *App) Serve(ctx context.Context, grpcListener, mcpListener net.Listener)
 	mcpMux := http.NewServeMux()
 	mcpMux.Handle("POST /mcp", mcptransport.NewAnalystHandler(a.service))
 	if a.config.MCPMerchantIntegrationID != "" {
-		mcpMux.Handle("POST /mcp/merchant", mcptransport.NewMerchantHandler(a.service, a.config.MCPMerchantIntegrationID))
+		mcpMux.Handle("POST /merchant/mcp", mcptransport.NewMerchantHandler(a.service, a.config.MCPMerchantIntegrationID))
 	}
 	mcpServer := &http.Server{
 		Handler:           observe.HTTPServer(mcpMux, mcpMux),
