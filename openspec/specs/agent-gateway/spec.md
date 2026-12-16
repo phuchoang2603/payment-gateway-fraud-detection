@@ -5,11 +5,11 @@ Give every model, tool and agent call one authenticated, rate-limited and screen
 ## Requirements
 
 ### Requirement: Single agent gateway entry point
-One agentgateway `Gateway` in `llm` SHALL be the only entry point for LLM calls, MCP servers and agent-to-agent calls. The LLM route SHALL serve `/v1/embeddings` from the embedding model server and the rest of `/v1` from the chat model's InferencePool. MCP and A2A routes SHALL attach under `/mcp/<server>` and `/a2a/<agent>` to the same Gateway, without renaming the Gateway, its Service or the LLM route. The Gateway SHALL NOT be publicly routed.
+One agentgateway `Gateway` in `llm` SHALL be the only entry point for LLM calls, MCP servers and agent-to-agent calls. The LLM route SHALL serve `/v1/embeddings` from the embedding model server and the rest of `/v1` from the chat model server. MCP and A2A routes SHALL attach under `/mcp/<server>` and `/a2a/<agent>` to the same Gateway, without renaming the Gateway, its Service or the LLM route. The Gateway SHALL NOT be publicly routed.
 
 #### Scenario: Agent reaches the model
 - **WHEN** an agent calls `http://agentgateway.llm.svc.cluster.local/v1/chat/completions`
-- **THEN** the request is served by the model server through the gateway and endpoint picker
+- **THEN** the request is served by the model server through the gateway
 
 ### Requirement: Client API keys
 The LLM route SHALL require a valid API key in strict mode. Each client (agents, benchmark, and later clients) SHALL have its own key, synced from Doppler through `doppler-gateway` into a labelled Secret that carries the client identity, and no key SHALL appear in Git or rendered manifests.
@@ -48,10 +48,10 @@ Each gateway route SHALL be governed by exactly one agentgateway policy object h
 - **THEN** every route has exactly one policy targeting it
 
 ### Requirement: No path around the gateway
-Mesh authorization SHALL admit connections to the model servers only from the gateway, the endpoint picker, the benchmark client and the metrics agent's mesh identity. Connections to the gateway SHALL be admitted only from labelled LLM-client service accounts in `llm`, the listed external clients, and Substrate's egress gateway, which carries the agent actors' requests. Identity-less sources SHALL reach only the gateway's and endpoint picker's dedicated metrics ports.
+Mesh authorization SHALL admit connections to the model servers only from the gateway, the benchmark client and the metrics agent's mesh identity. Connections to the gateway SHALL be admitted only from labelled LLM-client service accounts in `llm`, the listed external clients, and Substrate's egress gateway, which carries the agent actors' requests. Identity-less sources SHALL reach only the gateway's dedicated metrics port.
 
 #### Scenario: Direct call to vLLM
-- **WHEN** a pod other than the gateway or endpoint picker connects to the vLLM port
+- **WHEN** a pod other than the gateway connects to the vLLM port
 - **THEN** the connection is refused by the mesh
 
 ### Requirement: Knowledge MCP route
