@@ -15,10 +15,27 @@ The pipeline execution SHALL identify the Silver snapshot IDs the run read.
 - **WHEN** a user inspects `gold.dim_customer` lineage
 - **THEN** they can trace it through DP3 to `silver.attempts`, and from there through DP2 and DP1 to the historical source and Kafka topics
 
+### Requirement: Streaming job catalogue and lineage
+The catalog SHALL record the streaming feature job as a pipeline with its runs, through OpenMetadata's Flink pipeline connector against the JobManager REST API. The catalog SHALL show lineage from `payments.events.v1` through the streaming job to the feature journal and reject topics. Where the connector does not resolve that Kafka lineage, a published SDK lineage SHALL add it. Neither the streaming job nor the feature store SHALL depend on the catalog at runtime.
+
+#### Scenario: Trace a journal topic
+
+- **WHEN** a user inspects the `fraud.feature-updates.v3` topic's lineage
+- **THEN** they can trace it through the streaming job to `payments.events.v1`
+
+#### Scenario: Catalog outage
+
+- **WHEN** OpenMetadata is unavailable
+- **THEN** the streaming job, the online writer and the feature server keep running
+
 ## REMOVED Requirements
 
 ### Requirement: Feature store lineage and status
 **Reason**: The daily feature tables are removed, and the streaming job writes the stream tables directly from its journal. The requirement is restated as feature journal and stream table lineage.
+**Migration**: Use "Feature journal and stream table lineage".
+
+### Requirement: Stream history lineage
+**Reason**: The `stream-history` pipeline and its history epochs are removed; the streaming job's bounded backfill writes the journal tables directly.
 **Migration**: Use "Feature journal and stream table lineage".
 
 ## ADDED Requirements

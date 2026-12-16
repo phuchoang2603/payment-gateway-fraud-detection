@@ -5,8 +5,7 @@ Specify the internal fraud decision RPC, its input validation, the stateless rul
 ## Requirements
 
 ### Requirement: Decision RPC
-
-The fraud service SHALL expose `fraud.v1.FraudService/Decide` over internal gRPC. A request SHALL carry `integration_id`, `payment_id`, `attempt_id`, merchant and customer references, the checkout snapshot and the attempt signals. A response SHALL carry a `payments.v1.RiskAssessment` (an `APPROVE` or `DECLINE` outcome, zero or more reason codes and the policy version, plus model version, feature-set version and risk score only when a model or feature set contributed) and the evaluation time. A decline SHALL be a successful response, not an error status. The request identity and validated content digest SHALL identify one durable assessment. Responses SHALL expose assessment/evidence identity for Payments to commit; operational errors SHALL remain distinguishable from fraud outcomes.
+The fraud service SHALL expose `fraud.v1.FraudService/Decide` over internal gRPC. A request SHALL carry the integration, payment and attempt IDs, merchant and customer references, the checkout snapshot and the attempt signals. A response SHALL carry a `payments.v1.RiskAssessment` and the evaluation time; a decline SHALL be a successful response. The request identity and content digest SHALL identify one durable assessment, and operational errors SHALL stay distinguishable from fraud outcomes.
 
 #### Scenario: Rule decline
 
@@ -17,6 +16,10 @@ The fraud service SHALL expose `fraud.v1.FraudService/Decide` over internal gRPC
 
 - **WHEN** a decision is produced without a model
 - **THEN** the response carries policy version `rules-v1` and omits model version, feature-set version and risk score
+
+#### Scenario: Assessment content
+- **WHEN** a decision is returned
+- **THEN** the assessment carries an `APPROVE` or `DECLINE` outcome, zero or more reason codes and the policy version, plus model version, feature-set version and risk score only when a model or feature set contributed, and exposes the assessment and evidence identity for Payments to commit
 
 ### Requirement: Decision input validation
 
@@ -52,8 +55,7 @@ Policy `rules-v1` SHALL support USD and SHALL decline with `HIGH_AMOUNT` when th
 - **THEN** `NEW_ACCOUNT_GEO_MISMATCH` does not match
 
 ### Requirement: Stateless deterministic decisions
-
-The pure baseline rules SHALL remain deterministic for their input and policy version. Assessment execution SHALL use durable integration/payment/attempt identity, request-content binding, fenced ownership and states NEW, ASSESSING, COMPLETED or ASSESSMENT_ERROR. A completed result and its evidence SHALL be persisted before returning and reused across replicas, retries and response loss. Conflicting content SHALL be rejected. A retryable error SHALL resume under the same identity; an in-flight assessment SHALL NOT create concurrent unfenced work. Redis registration SHALL remain a separate per-entity fact, not a durable COMPLETED assessment. Existing APPROVE/DECLINE outcomes SHALL remain unchanged; REVIEW is outside this slice.
+The baseline rules SHALL be deterministic. Assessment SHALL use a durable integration, payment and attempt identity bound to the request content, with fenced ownership and the states NEW, ASSESSING, COMPLETED or ASSESSMENT_ERROR. A completed result and its evidence SHALL be persisted before returning and reused across replicas, retries and response loss. Conflicting content SHALL be rejected and a retryable error SHALL resume under the same identity.
 
 #### Scenario: Repeated request
 
@@ -71,21 +73,7 @@ The pure baseline rules SHALL remain deterministic for their input and policy ve
 - **THEN** the same request returns that result even if online snapshots have since changed
 
 ### Requirement: Independent bounded dependency semantics
-
-Historical-feature retrieval SHALL have a bounded deadline and explicit per-view statuses. Historical-feature retrieval SHALL be shadow-only wherever it is enabled. It SHALL be enabled only where the online feature store runs.
-
-- **Clock.** Scoring SHALL capture the server decision time before retrieval, send it as scored_at, evaluate TTL and future timestamps against it, and persist the same value as EvaluatedAt. Client attempted_at SHALL NOT control freshness.
-- **Request.** Retrieval SHALL request the configured model feature service in one call, keyed by the integration, customer and payment-method natural keys and raw request-context fields in the same entities map. Feast SHALL compute model request features in request_features; rules SHALL retain their own logic.
-- **Statuses.** It SHALL record a status for each view:
-  - `missing` when the entity has no row;
-  - `expired` when the scoring time minus the view's event timestamp exceeds the view's TTL;
-  - `future` when the event timestamp is after the scoring time;
-  - `timeout` or `error` for dependency failures and malformed responses;
-  - `available` otherwise.
-- **Unknown values.** Values of a view that is not available SHALL be recorded as unknown, never as zero. Null values in an available view SHALL remain unknown.
-- **Evidence.** Evidence SHALL record the feature service name, each view's status, event timestamp, read time and values, including nullable booleans from request_features. Request features SHALL be available at the scoring time, independently of stored-view TTLs.
-
-Retrieval failure SHALL be recorded without changing the existing valid rules decision. A required dependency or assessment execution failure SHALL block authorization with an operational error, not fabricate a fraud decline or silently approve. Future model enforcement SHALL require an explicit compatible missing-feature policy.
+Historical-feature retrieval SHALL be shadow-only, enabled only where the online feature store runs, with a bounded deadline and a status for each view. Scoring SHALL capture the server decision time before retrieval, send it as `scored_at`, judge TTL and future timestamps against it and persist it as EvaluatedAt; client `attempted_at` SHALL NOT control freshness. A retrieval failure SHALL NOT change the valid rules decision.
 
 #### Scenario: Feast unavailable during shadow rollout
 
@@ -111,3 +99,19 @@ Retrieval failure SHALL be recorded without changing the existing valid rules de
 
 - **WHEN** client attempted_at is minutes before the server decision time
 - **THEN** request features, TTL and future classification use the server time persisted as EvaluatedAt
+
+#### Scenario: Retrieval request
+- **WHEN** features are retrieved
+- **THEN** one call to the configured model feature service is keyed by the integration, customer and payment-method natural keys with raw request-context fields in the same entities map, Feast computes the model request features, and rules keep their own logic
+
+#### Scenario: View statuses
+- **WHEN** a view is read
+- **THEN** it is `missing` without a row, `expired` when the scoring time minus its event timestamp exceeds its TTL, `future` when its timestamp is after the scoring time, `timeout` or `error` for failures and malformed responses, and `available` otherwise
+
+#### Scenario: Unknown values and evidence
+- **WHEN** a view is not available or holds a null
+- **THEN** its values are unknown, never zero, and evidence records the feature service name and each view's status, event timestamp, read time and values, with request features available at the scoring time regardless of stored-view TTLs
+
+#### Scenario: Dependency failure
+- **WHEN** a required dependency or the assessment fails
+- **THEN** authorization is blocked with an operational error, never a fabricated decline or a silent approval, and future model enforcement requires an explicit compatible missing-feature policy

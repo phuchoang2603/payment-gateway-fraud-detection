@@ -56,8 +56,7 @@ Every payment event SHALL carry a unique `event_id`, the `payment_id` aggregate 
 - **THEN** the history is invalid
 
 ### Requirement: Payment lifecycle transitions
-
-A payment SHALL begin with exactly one `PaymentCreated` event and be `OPEN` until `PaymentSucceeded` or `PaymentExpired`, after which no events SHALL follow. While open, at most one attempt SHALL be active. An attempt SHALL progress `AttemptStarted` → `RiskDecisionRecorded`, then either `AttemptDeclined` with source `RISK`, or `ProcessorOperationRequested` followed by `PaymentSucceeded`, `AttemptDeclined` with source `PROCESSOR`, or `ProcessorOutcomeUnknown`. An unknown outcome SHALL resolve only to `PaymentSucceeded` or `AttemptDeclined` with source `PROCESSOR`. Before a committed risk decision, assessment execution errors SHALL remain operational workflow state, not a risk outcome or a successful assessment event. Recovery SHALL retain the active attempt identity; normal expiry remains possible when no processor outcome is outstanding. A new attempt SHALL start only after the previous attempt is declined. `PaymentExpired` SHALL NOT occur while an attempt awaits a processor outcome. `RiskDecisionRecorded` SHALL carry outcome, reason codes and policy, model and feature versions.
+A payment SHALL begin with exactly one `PaymentCreated` event and be `OPEN` until `PaymentSucceeded` or `PaymentExpired`, after which no events SHALL follow. While open, at most one attempt SHALL be active, and a new attempt SHALL start only after the previous one is declined. An attempt SHALL progress `AttemptStarted` → `RiskDecisionRecorded`, then either a `RISK` decline or `ProcessorOperationRequested` followed by `PaymentSucceeded`, a `PROCESSOR` decline or `ProcessorOutcomeUnknown`.
 
 #### Scenario: Retry after risk decline
 
@@ -74,9 +73,20 @@ A payment SHALL begin with exactly one `PaymentCreated` event and be `OPEN` unti
 - **WHEN** a payment would expire while its attempt has an unknown processor outcome
 - **THEN** expiry is not a legal transition until that attempt resolves
 
-### Requirement: Delayed fraud labels
+#### Scenario: Unknown processor outcome
+- **WHEN** an attempt's processor outcome is unknown
+- **THEN** it resolves only to `PaymentSucceeded` or `AttemptDeclined` with source `PROCESSOR`, and `PaymentExpired` does not occur while the outcome is outstanding
 
-A fraud label SHALL reference `integration_id`, `payment_id` and `attempt_id`, state whether the attempt was fraudulent, record `occurred_at` and `label_available_at`, and identify its source. Labels SHALL be defined in the `payments.v1` package next to the events they reference, and SHALL be delivered on their own stream or files, separately from payment events. Chargeback labels SHALL reference only attempts that reached `PaymentSucceeded`. Simulation-truth labels, including the generating scenario name, SHALL be produced only by synthetic sources. Labels SHALL NOT appear in decision inputs.
+#### Scenario: Assessment error before a decision
+- **WHEN** assessment execution fails before a committed risk decision
+- **THEN** the error remains operational workflow state, not a risk outcome or a successful assessment event, recovery retains the active attempt identity, and normal expiry stays possible when no processor outcome is outstanding
+
+#### Scenario: Risk decision content
+- **WHEN** `RiskDecisionRecorded` is written
+- **THEN** it carries outcome, reason codes and the policy, model and feature versions
+
+### Requirement: Delayed fraud labels
+A fraud label SHALL reference `integration_id`, `payment_id` and `attempt_id`, state whether the attempt was fraudulent, record `occurred_at` and `label_available_at`, and identify its source. Labels SHALL be defined in `payments.v1` and delivered on their own stream or files. Chargeback labels SHALL reference only attempts that reached `PaymentSucceeded`, simulation-truth labels with their scenario name SHALL come only from synthetic sources, and labels SHALL NOT appear in decision inputs.
 
 #### Scenario: Label not yet available
 
@@ -89,8 +99,7 @@ A fraud label SHALL reference `integration_id`, `payment_id` and `attempt_id`, s
 - **THEN** the label is invalid
 
 ### Requirement: Contract versioning
-
-Contracts SHALL live under `contracts/<package>/vN/` with one package per owning boundary: `payments/v1` (shared payment types, risk assessment, lifecycle events, fraud labels and the Edge-to-Payments service), `fraud/v1` (the decision RPC), `vault/v1` and `processor/v1`. The risk decision SHALL have one message, `payments.v1.RiskAssessment`, used by both the fraud RPC response and `RiskDecisionRecorded`. Field numbers SHALL be assigned fresh in this change with no compatibility with earlier drafts; after it, additive changes SHALL keep existing field numbers and meaning, and changed semantics SHALL require a new package version. Package dependencies SHALL be acyclic so each package generates independently, and the protobuf fields SHALL match the historical-payments data contract.
+Contracts SHALL live under `contracts/<package>/vN/` with one package per owning boundary: `payments/v1` (shared types, risk assessment, lifecycle events, fraud labels and the Edge-to-Payments service), `fraud/v1`, `vault/v1` and `processor/v1`. One message, `payments.v1.RiskAssessment`, SHALL serve both the fraud RPC response and `RiskDecisionRecorded`. Additive changes SHALL keep field numbers and meaning, changed semantics SHALL need a new version, and package dependencies SHALL be acyclic.
 
 #### Scenario: Field added mid-history
 
@@ -140,8 +149,7 @@ The new attempt context SHALL use a fresh protobuf field number and an explicit 
 - **THEN** its original bytes and provenance remain unchanged and it is not silently enriched or selected as a new-contract record
 
 ### Requirement: Durable attempt ownership before risk evaluation
-
-Payments SHALL durably claim/start an attempt before invoking Fraud, record the resulting assessment before approved processor effects, and retain recoverable idempotency. The synchronous decision path SHALL NOT wait for Kafka publication or feature-stream processing. Shadow feature retrieval SHALL NOT change healthy rules-only outcomes or require a trained model. Operational errors SHALL remain distinct from declines. Durable assessment/evidence identity SHALL survive caller timeouts, while only Payments' committed risk event makes an assessment eligible for historical aggregates.
+Payments SHALL durably claim an attempt before invoking Fraud, record the assessment before approved processor effects, and retain recoverable idempotency. The decision path SHALL NOT wait for Kafka publication or feature-stream processing, and shadow feature retrieval SHALL NOT change healthy rules-only outcomes. Operational errors SHALL stay distinct from declines. Only Payments' committed risk event SHALL make an assessment eligible for historical aggregates.
 
 #### Scenario: Kafka outage during an attempt
 

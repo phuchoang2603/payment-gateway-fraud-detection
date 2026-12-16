@@ -16,8 +16,7 @@ Telemetry SHALL identify its actual environment, cluster, namespace, stable serv
 - **THEN** queries can isolate their signals without dev samples appearing as prod or stable samples satisfying candidate gates
 
 ### Requirement: Operational visibility for enabled workloads
-
-Application-owned Grafana dashboards SHALL use shared data sources to show gateway request/error/latency, payment outcomes, notification retries/backlog, rollout state and enabled data-path health. Collection SHALL include Kafka health and lag, Flink job/checkpoint/backpressure signals, and available Spark/Argo lifecycle signals. Existing analytics and LLM/RAG dashboards and scrapes SHALL be reused. Disabled workloads SHALL be distinguished from missing telemetry; unavailable signals SHALL NOT be represented as healthy zero values.
+Application-owned Grafana dashboards SHALL show gateway request, error and latency, payment outcomes, notification retries and backlog, rollout state and enabled data-path health, with Kafka lag, Flink job and checkpoint signals and available Spark and Argo lifecycle signals. Existing analytics and LLM/RAG dashboards and scrapes SHALL be reused. Disabled workloads SHALL be distinguished from missing telemetry, and unavailable signals SHALL NOT appear as healthy zeros.
 
 #### Scenario: Inspect a failing data path
 

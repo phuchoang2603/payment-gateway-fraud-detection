@@ -26,18 +26,7 @@ Splits SHALL be chronological, never random, and SHALL be given as explicit, con
 - **THEN** the run fails before training
 
 ### Requirement: Kubeflow training pipeline
-A Kubeflow pipeline SHALL run these steps in order:
-
-1. build or select a training-set version;
-2. validate it;
-3. split it by time;
-4. optionally tune;
-5. train;
-6. evaluate and gate;
-7. register in the Model Registry;
-8. deploy a passing version.
-
-This pipeline SHALL be the model's CI/CD: every registered version and deployment SHALL come from a pipeline run. Steps SHALL exchange references (version identifiers, object paths and run identifiers), never datasets. A failed validation or split check SHALL stop the run before training. The pipeline definition SHALL be deployed through Git, and each deployed definition SHALL be a new pipeline version.
+A Kubeflow pipeline SHALL be the model's CI/CD: every registered version and deployment SHALL come from a run that plans its windows, builds or selects a training set, validates it, splits it by time, optionally tunes, trains, evaluates against the gate, then registers and deploys a passing version. Steps SHALL exchange references, never datasets. A failed validation or split check SHALL stop the run before training. Each deployed definition SHALL be a new pipeline version.
 
 #### Scenario: Validation failure
 
@@ -66,17 +55,7 @@ An optional tune step SHALL run a hyperparameter experiment with the platform's 
 - **THEN** the train step uses the experiment's best parameters, and the run records the experiment and its best trial
 
 ### Requirement: Evaluation gate
-The evaluate step SHALL set the decision thresholds on validation:
-
-- **decline threshold:** 0.1% of legitimate payments flagged;
-- **step-up threshold:** 1% flagged.
-
-On test, with the sampling weights, it SHALL report for the new model, a depth-1 additive XGBoost baseline and the current production version when one exists:
-
-- PR-AUC, ROC-AUC and recall at 1% false-positive rate;
-- precision and recall at the decline threshold.
-
-The gate SHALL pass only when the model beats the baseline on test PR-AUC and, if a production version exists, gains at least the recorded PR-AUC margin over it without a worse recall at 1% false-positive rate.
+The evaluate step SHALL set a decline threshold at 0.1% and a step-up threshold at 1% of legitimate payments flagged on validation. On weighted test data it SHALL report PR-AUC, ROC-AUC, recall at 1% false-positive rate and precision and recall at the decline threshold for the new model, a depth-1 baseline and any production version. The gate SHALL pass only when the model beats the baseline on test PR-AUC and the recorded margin over production without a worse recall at 1% false-positive rate.
 
 #### Scenario: Worse than production
 
@@ -84,31 +63,19 @@ The gate SHALL pass only when the model beats the baseline on test PR-AUC and, i
 - **THEN** the run reports both, does not pass, and registers and deploys nothing
 
 ### Requirement: Versioned models in the Model Registry
-A passing model SHALL be registered as a new version of one registered model in the platform's Kubeflow Model Registry. The version SHALL record:
-
-- the artifact URI;
-- the hyperparameters and the test metrics;
-- the thresholds;
-- the feature service and its ordered feature list;
-- the training-set version, and the Iceberg snapshot IDs of the daily, stream and label tables it was built from;
-- the windows and the cutoff;
-- the pipeline run.
-
-The deployed version SHALL be marked `production`, and the version it replaces `archived`. A model file SHALL be loadable by XGBoost without executing code from object storage.
+A passing model SHALL be registered as a new version of one registered model in the platform's Model Registry, recording the artifact URI, hyperparameters, test metrics, thresholds, feature service and ordered feature list, training-set version, windows, cutoff and pipeline run. The deployed version SHALL be marked `production` and the one it replaces `archived`. A model file SHALL load without executing code from object storage.
 
 #### Scenario: Second passing model
 
 - **WHEN** a second pipeline run passes the gate and deploys
 - **THEN** the registry has two versions, the new one `production` and the first `archived`, each linking its own training-set version
 
+#### Scenario: Trace a model to its sources
+- **WHEN** someone looks up a registered version
+- **THEN** it records the feature service and the Iceberg snapshot IDs of the feature journal, label and Silver tables its training-set version was built from
+
 ### Requirement: Derived request features chosen with the model
-The `payment_risk_v1` feature service's on-demand request view SHALL also provide derived features computed only from values already in its feature views and request fields, so no data contract changes. The candidates are:
-
-- the payment amount relative to the entity's 30-day average amount (30-day amount sum divided by 30-day attempt count), null when the entity has no 30-day history;
-- the hour of day of the scoring time;
-- the days since the entity's latest daily row, kept only if the feature store can expose that row's timestamp to the on-demand view without a contract change.
-
-The final list SHALL be chosen with the model, before the first registered version, by comparing validation PR-AUC with and without each candidate; candidates that don't improve it SHALL be dropped. The fraud service's online feature request SHALL carry the same request fields the view needs, so training and serving compute the same values.
+The `payment_risk_v2` request view SHALL provide derived features computed only from its feature views and the request: the amount relative to the customer's and to the payment method's 30-day average, null without 30-day history, and the UTC hour of the scoring time. Each SHALL have improved validation PR-AUC when added. The fraud service's online request SHALL carry the fields the view needs, so training and serving compute the same values.
 
 #### Scenario: Entity without history
 
@@ -118,10 +85,14 @@ The final list SHALL be chosen with the model, before the first registered versi
 #### Scenario: Candidate with no gain
 
 - **WHEN** adding a candidate does not improve validation PR-AUC
-- **THEN** it is not part of `payment_risk_v1` when the first version is registered
+- **THEN** it is not part of `payment_risk_v2` when the first version is registered
+
+#### Scenario: Dropped candidate
+- **WHEN** a candidate, such as days since the entity's latest row, did not improve validation PR-AUC or needs a timestamp the view cannot read
+- **THEN** it is not part of `payment_risk_v2`
 
 ### Requirement: Rolling windows for each retraining run
-Every training run SHALL derive contiguous train, validation and test windows from its start time minus a lag, ending on the latest day at or before that for which every day of the three windows has rows in the stream feature tables for the configured epochs. A run SHALL stop before building a training set when its cutoff is not later than the cutoff recorded on the highest registered model version, unless forced. A run given explicit windows and cutoff SHALL use them as given. No Kubeflow recurring run SHALL start training; runs start from the drift check or by hand.
+Every training run SHALL derive contiguous train, validation and test windows ending on the latest day, at or before its start time minus a lag, where every day has feature journal rows and a label is available. A run SHALL stop before building a training set when its cutoff is not later than the highest registered version's, unless forced, and explicit windows and cutoff SHALL be used as given. No recurring run SHALL start training; the drift check or a person does.
 
 #### Scenario: New data since the last model
 
@@ -152,18 +123,20 @@ The exploration notebook SHALL show the fraud rate and volume per day and the nu
 - **THEN** it reports each model's PR-AUC and recall at 1% false-positive rate on validation and on test, and runs the pipeline's own gate on the GPU model
 
 ### Requirement: Training runs on the shared platform without owning it
-Training workloads SHALL run in the platform's ML workspace on the platform's pipeline, training, tuning, serving, registry and notebook services, with the application's own service account and object and catalog credentials.
-
-- Training and tuning SHALL schedule on the GPU pool.
-- Pipeline and evaluation pods SHALL schedule on the interruptible CPU pool.
-- The dataset step, a single pod running Spark in local mode, SHALL schedule on the interruptible CPU pool.
-
-They SHALL NOT install or modify shared controllers, node pools or the namespace.
+Training workloads SHALL run in the application's `gateway-ml` namespace on the platform's pipeline, training, tuning, serving, registry and notebook services, with the application's own service account and object and catalog credentials, and SHALL NOT install or modify shared controllers, node pools or namespaces. Training and tuning SHALL hold the platform's GPU claim. In prod, pipeline steps SHALL schedule on the interruptible `spot` pool.
 
 #### Scenario: Pipeline run
 
 - **WHEN** a pipeline run starts
 - **THEN** training and tuning pods run on GPU nodes and the other steps on the shared pools, with no new controller installed
+
+#### Scenario: Dataset step
+- **WHEN** the training set is built
+- **THEN** a plan pod fences the source tables, parallel stage pods each run Spark in local mode over a chunk of days, and an assemble pod merges the chunks into one version
+
+#### Scenario: Pipeline run
+- **WHEN** a pipeline run starts
+- **THEN** training and tuning pods run on the GPU, the other steps on the shared pools, and no new controller is installed
 
 ### Requirement: Reference profile per model version
 Registering a version SHALL compute a reference profile from its weighted training split: per feature, up to 10 weighted quantile bin edges over the non-missing values and the weighted share of missing values. The profile SHALL be stored on the registry version and packaged with the served model, so the profile a request is compared with is the one of the version that scored it.
@@ -184,7 +157,7 @@ A periodic comparison SHALL measure, for the served version, the population stab
 - **THEN** the dashboard shows its index and the overall state changes only when the configured breach rule holds
 
 ### Requirement: Drift-triggered retraining through the Kubeflow API
-When the breach rule holds in both a short and a long window, a single job SHALL create one run of the training pipeline through the Kubeflow API, named for the version and the hour. It SHALL create none while a drift-triggered run is pending or running, within the cooldown after the previous one, when the serving version was registered more recently than the minimum age, or after the bound on runs per week. The same check SHALL also create a run when the serving version was registered longer ago than a configured age ceiling, so a failure of the metrics path cannot leave the model stale for ever. The run SHALL pass through the same gate and promotion rules as any other, and a version it registers SHALL record that a drift caused it and the drift summary.
+When the breach rule holds in both a short and a long window, one job SHALL create one training run through the Kubeflow API, named for the version and the hour, and none while a drift run is active, within the cooldown, before the serving version's minimum age or after the weekly bound. The check SHALL also create a run when the serving version is older than an age ceiling. The run SHALL pass the same gate, and a version it registers SHALL record the drift that caused it.
 
 #### Scenario: Persistent drift
 - **WHEN** the breach rule holds in both windows, no drift-triggered run is active, and the cooldown and the weekly bound allow it

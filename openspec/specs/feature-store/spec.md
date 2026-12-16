@@ -27,12 +27,7 @@ These are modelled as separate single-key entities. No view or store SHALL use a
 - **THEN** online and offline lookups for (A, `c`) and (B, `c`) return each integration's own values
 
 ### Requirement: Feature views and TTLs
-The project SHALL define four stored views:
-
-- a customer and a payment-method daily view, over the DP3 daily feature tables, with every feature column of their definition;
-- a customer and a payment-method stream view, whose offline history is the stream feature tables, filtered to the configured epochs, and whose online values come from the streaming job.
-
-Each view SHALL declare a TTL equal to its longest window plus the documented anchor and delivery delay: 31 days 12 hours for the daily views, 24 hours 5 minutes for the stream views. The feature-store documentation SHALL record each TTL's reason. A row older than `t − ttl` SHALL be unknown at time `t`.
+The project SHALL define customer and payment-method daily views over the DP3 daily feature tables, and customer and payment-method stream views whose offline history is the stream tables for the configured epochs and whose online values come from the streaming job. Each SHALL declare a TTL of its longest window plus the documented anchor and delivery delay: 31 days 12 hours for daily and 24 hours 5 minutes for stream views. A row older than `t − ttl` SHALL be unknown at time `t`.
 
 #### Scenario: Dormant customer
 
@@ -58,7 +53,7 @@ One versioned feature service, `payment_risk_v1`, SHALL name exactly the model i
 - **THEN** `payment_risk_v2` is added, and `payment_risk_v1` keeps its feature list
 
 ### Requirement: Point-in-time offline retrieval
-The offline store SHALL read stored features from Gold Iceberg through Spark SQL in local mode on the Iceberg catalog, with disk spill. For each entity row at time `t`, retrieval SHALL return the latest row of each requested view with `event_timestamp <= t` within its TTL. Ties SHALL resolve to the greatest `created`. Rows SHALL NOT be excluded because `created` is later than `t`. Simulation-truth rows of the label table with `label_available_at <= cutoff` SHALL be usable directly through `fraud_feast.training.entity_rows(spark, start, end, cutoff)`, joined to lifecycle-valid Silver attempts and their attempt_started request context, one per attempt, with `event_timestamp` equal to the attempt's start, the scoring time, and their `label` as the training label. Stream rows SHALL become visible one microsecond after their online write time, so no stream snapshot that counts the scored attempt is returned at its start. Training retrieval SHALL request `payment_risk_v1` with `full_feature_names=True`, producing `<view>__<feature>` columns without collisions between views. Retrieval into Python SHALL use Arrow columnar transfer.
+The offline store SHALL read Gold Iceberg through local Spark SQL. For each entity row at time `t`, retrieval SHALL return the latest row of each requested view with `event_timestamp <= t` within its TTL, ties resolving to the greatest `created`, and SHALL NOT exclude rows because `created` is later than `t`. Stream rows SHALL become visible one microsecond after their online write time. Training retrieval SHALL request `payment_risk_v1` with `full_feature_names=True`.
 
 #### Scenario: Daily row on the scored attempt's day
 
@@ -80,10 +75,12 @@ The offline store SHALL read stored features from Gold Iceberg through Spark SQL
 - **WHEN** a simulation-truth label's `label_available_at` is after the cutoff
 - **THEN** that attempt has no entity row
 
-### Requirement: Streaming feature writer
-One continuously running feature-writer Deployment and consumer group SHALL consume the configured v2 journal with read-committed isolation. Each batch SHALL first push every row with store.push to PushMode.ONLINE, keyed by natural keys. The shared mapper SHALL set event_timestamp to online_write_at plus one microsecond and created to the Kafka record timestamp. The definition hash SHALL be read from the contract file at import.
+#### Scenario: Training entity rows
+- **WHEN** `fraud_feast.training.entity_rows(spark, start, end, cutoff)` is called
+- **THEN** it returns one row per lifecycle-valid Silver attempt whose simulation-truth label has `label_available_at <= cutoff`, with its request context, `event_timestamp` equal to the attempt's start and `label` as the training label
 
-Rows SHALL be buffered until offline_interval (default five minutes) or offline_rows (default 100,000), then appended once per Iceberg table with the exclusive Kafka offsets in the table property kafka.offsets.<epoch> in the same transaction. Graceful shutdown SHALL flush. Recovery SHALL resume from the minimum Iceberg offsets, skipping each table's already committed records. The writer SHALL NOT commit Kafka consumer-group offsets; Iceberg offset properties SHALL be the only recovery source. Invalid records SHALL stop consumption without committing. On CommitFailedException the writer SHALL refresh, recompute against persisted offsets and retry up to four attempts. Offset properties SHALL survive snapshot expiration. Redis SHALL retain newer values on redelivery; each stream view SHALL include the always-set epoch field, outside payment_risk_v1’s model inputs, so unknown coverage replaces old-epoch counts.
+### Requirement: Streaming feature writer
+One feature-writer Deployment SHALL consume the v2 journal with read-committed isolation. Each batch SHALL first push every row to the online store by natural keys, with `event_timestamp` at the online write time plus one microsecond and `created` at the Kafka record time. Rows SHALL then be buffered until five minutes or 100,000 rows and appended once per Iceberg table with the exclusive Kafka offsets in the same transaction, which SHALL be the only recovery source.
 
 #### Scenario: Crash between online push and offline commit
 
@@ -95,6 +92,14 @@ Rows SHALL be buffered until offline_interval (default five minutes) or offline_
 - **WHEN** traffic stops before the row-count threshold and five minutes elapse
 - **THEN** the buffered rows and their offsets commit to Iceberg
 
+#### Scenario: Writer recovery and failure
+- **WHEN** the writer restarts, receives an invalid record, or an Iceberg commit fails
+- **THEN** it resumes from the minimum Iceberg offsets skipping committed records, stops without committing on the invalid record, and on `CommitFailedException` refreshes and retries up to four attempts
+
+#### Scenario: Redelivery
+- **WHEN** a journal record is redelivered
+- **THEN** Redis keeps the newer value, and each stream view's always-set epoch field, outside the model inputs, makes unknown coverage replace old-epoch counts
+
 ### Requirement: Stream online recovery
 Redis stream recovery SHALL materialize the last STREAM_TTL from the stream batch sources through the existing materialization entrypoint with --stream-recovery. The writer SHALL have only live and history modes.
 
@@ -104,15 +109,7 @@ Redis stream recovery SHALL materialize the last STREAM_TTL from the stream batc
 - **THEN** the newest stream rows within STREAM_TTL are written from the batch sources
 
 ### Requirement: Stream history by replay through the streaming job
-Short-window history SHALL be produced only by the streaming job itself, replaying recorded payment events in logical-clock mode under a history epoch distinct from every live epoch. No other implementation of the short windows SHALL feed training.
-
-- **Input:** the replay SHALL read events from Bronze, encoded exactly as the live topic carries them, into isolated topics. Seeding SHALL finish before Flink starts; the full unit SHALL be retained until cleanup.
-- **Ranges:** the replay SHALL take explicit start and end days, run in month-sized units in order, and stop at the first failed unit. Each unit SHALL start from empty state with one day of lead-in, so a unit's rows equal those of a replay over the whole history.
-- **Ordering:** input and clock topics SHALL each have one partition. Clock controls SHALL carry an ordered sequence and exclusive input-offset barriers. Checkpointed buffering SHALL release the named input before advancing the clock; an offset-zero bootstrap SHALL precede input. Missing, regressing or oversized barriers SHALL fail the replay.
-- **Execution:** units SHALL run topics, seed, bounded Flink, writer and cleanup in order. Logical-clock Kafka sources SHALL use scan.bounded.mode=latest-offset; live SHALL stay unbounded. Flink SHALL reach FINISHED before the writer starts, completing its final exactly-once sink transaction. History SHALL keep the application REST endpoint until cleanup. No checkpoint-count heuristic or seed-report polling SHALL be used.
-- **Writes:** each table and unit SHALL start by deleting its history-epoch rows in [start, end) in a short commit, then buffer with the live row/time bounds and append flushed buffers without lead-in rows in separate commits, including the final remainder. Each commit SHALL use the shared refresh/retry helper, with up to four attempts on CommitFailedException. Running and failed units SHALL be partially visible; training SHALL wait until the entire replay completes and passes its gates. Reads SHALL start at offset zero and finish at committed partition EOF after the seeded input and final clock are processed. Rerunning a month SHALL replace the same range without duplicates; failed units SHALL retry through Argo. No history offset watermark or prepare step SHALL exist.
-- **Gate:** a unit SHALL require zero decode rejects, a completed seed and a FINISHED bounded job that consumed all seeded input and clock records. Other rejects SHALL be reported without gating. No attempt-to-snapshot membership check SHALL be required.
-- **Cleanup:** a unit's streaming deployment and topics SHALL be removed after it, whether it succeeds or fails.
+Short-window history SHALL be produced only by the streaming job itself, replaying Bronze payment events in logical-clock mode into isolated topics under a history epoch distinct from every live epoch. Replay SHALL run in month-sized units in order from empty state with one day of lead-in, stop at the first failed unit, and remove each unit's deployment and topics whether it succeeds or fails. Training SHALL wait until the entire replay completes and passes its gates.
 
 #### Scenario: Month rerun
 
@@ -124,10 +121,20 @@ Short-window history SHALL be produced only by the streaming job itself, replayi
 - **WHEN** the seed writes an event that the streaming job cannot decode
 - **THEN** the unit fails and its range must be rerun before training
 
-### Requirement: Materialization with overlap and an online check
-Materialization SHALL call store.materialize(start, now) for each daily view with skip_dedup and latest-row selection. Default start SHALL be the registry last end minus (pipeline.lookbackDays + 1) days, or now minus TTL for the first run. An optional since day SHALL override start; end SHALL always be now. There SHALL be no state file, commit-range traversal, both-snapshot entity sets, null tombstones or full-refresh fallback. Stream views SHALL NOT be materialized offline.
+#### Scenario: Replay ordering
+- **WHEN** a unit runs
+- **THEN** input and clock topics have one partition, clock controls carry an ordered sequence with exclusive input-offset barriers, a missing, regressing or oversized barrier fails the replay, and Flink reaches FINISHED before the writer starts
 
-A validation stage SHALL sample newest keys only and fail when online values or event timestamps differ from their offline rows. A deleted entity's prior online value SHALL remain until TTL; this known gap SHALL be documented.
+#### Scenario: Replay writes
+- **WHEN** a unit's tables are written
+- **THEN** each table first deletes its history-epoch rows in [start, end), then appends buffered batches in separate commits through the shared refresh and retry helper, and rerunning a month replaces the same range without duplicates
+
+#### Scenario: Replay gate
+- **WHEN** a unit completes
+- **THEN** it requires zero decode rejects, a completed seed and a FINISHED bounded job that consumed all seeded input and clock records, and other rejects are reported without gating
+
+### Requirement: Materialization with overlap and an online check
+Materialization SHALL call `store.materialize(start, now)` for each daily view with `skip_dedup` and latest-row selection. Start SHALL default to the registry's last end minus (`pipeline.lookbackDays` + 1) days, or now minus TTL on the first run, unless a since day overrides it. There SHALL be no state file or full-refresh fallback, and stream views SHALL NOT be materialized offline. A validation stage SHALL fail when sampled newest online values or timestamps differ from offline rows.
 
 #### Scenario: Lookback day rewritten
 
@@ -152,15 +159,18 @@ A feature server SHALL serve `get-online-features` for the feature services, in-
 - **WHEN** Go Fraud requests `payment_risk_v1` for one (integration, customer, payment method)
 - **THEN** one response carries the daily and stream values and their event timestamps for both entities
 
-#### Scenario: Clock overtakes input
-
-- **WHEN** the clock topic delivers a control before the input offsets it names, including across a checkpoint restore
-- **THEN** the replay buffers that control and produces the same lateness decisions and expiration snapshots as input-first delivery
-
 ### Requirement: Shared request feature transformation
-The project SHALL define request_context as a RequestSource with scored_at, amount_minor, customer_account_created_at, merchant_account_created_at, nullable shipping_country and ip_country, item_count and has_device. A pure Python on-demand request_features view SHALL output amount_minor, customer_account_age_days, merchant_account_age_days, ip_shipping_country_mismatch, item_count, has_device, customer_amount_to_30d_avg, payment_method_amount_to_30d_avg and scored_hour_utc. Each ratio SHALL be the request amount divided by its daily view's amount_sum_minor_30d over attempt_count_30d, null when either is null or zero; Go Fraud SHALL also null it when that daily view is not available at scoring time. The hour SHALL be the UTC hour of scored_at. Ages SHALL be elapsed whole days, or null when account creation is absent; mismatch SHALL be null when either country is absent. Item count SHALL count checkout line items and has_device SHALL reflect fingerprint presence. payment_risk_v1 SHALL include this view. Go SHALL send raw request values and SHALL NOT compute model request features. Rules SHALL retain their own logic.
+The project SHALL define `request_context` as a RequestSource and a pure Python on-demand `request_features` view that outputs `amount_minor`, both account ages, `ip_shipping_country_mismatch`, `item_count`, `has_device`, `customer_amount_to_30d_avg`, `payment_method_amount_to_30d_avg` and `scored_hour_utc`. `payment_risk_v1` SHALL include this view. Go SHALL send raw request values and SHALL NOT compute model request features; rules SHALL keep their own logic.
 
 #### Scenario: Same request online and offline
 
 - **WHEN** identical request values are passed through historical retrieval and the feature server
 - **THEN** request_features outputs are identical, including nullable mismatch and boolean false
+
+#### Scenario: Request feature derivation
+- **WHEN** the view is evaluated
+- **THEN** each ratio is the request amount over the daily view's `amount_sum_minor_30d` per `attempt_count_30d`, null when either is null or zero, and Go also nulls it when that daily view is unavailable
+
+#### Scenario: Ages and flags
+- **WHEN** account creation or country is absent
+- **THEN** the age is null, mismatch is null when either country is absent, the hour is the UTC hour of `scored_at`, and `has_device` reflects fingerprint presence

@@ -21,8 +21,7 @@ Snapshots SHALL update on contributions and window expirations, including expira
 - **THEN** the device remains in the distinct count until its last attempt expires
 
 ### Requirement: Replay and live acceptance evidence
-
-Acceptance for this journal-only slice SHALL reuse the existing CI conformance and integration tests, the pinned replay benchmark and recorded bounded live verification. Reports SHALL distinguish tested logical-clock conformance, duplicate and late-input handling, expiration and restart recovery from observed current-time rates, coverage and resource/latency limitations. Full 90-day source replay, sustained-load testing and a broader deployed outage exercise SHALL NOT be prerequisites for closing this slice or be claimed as demonstrated. Any replay SHALL use a distinct output epoch and SHALL NOT seed old events as current live history. Historical source immutability and prior evidence SHALL be preserved.
+Acceptance for this journal-only slice SHALL reuse the CI conformance and integration tests, the pinned replay benchmark and recorded bounded live verification. Reports SHALL distinguish tested conformance, duplicate and late-input handling, expiration and restart recovery from observed rates, coverage and limitations. A full 90-day replay, sustained-load testing and a broader outage exercise SHALL NOT be prerequisites or be claimed, and any replay SHALL use a distinct output epoch.
 
 #### Scenario: Old development source
 
@@ -30,8 +29,7 @@ Acceptance for this journal-only slice SHALL reuse the existing CI conformance a
 - **THEN** windows use its historical clock and outputs cannot overwrite the current live epoch
 
 ### Requirement: Recoverable feature journal publication
-
-Feature updates SHALL carry scoped entity/view identity, definition hash, run epoch, snapshot identity, anchor, monotonic revision, coverage and provenance. The journal SHALL be written through a checkpointed exactly-once Kafka sink, so a restart neither loses nor repeats committed updates for read-committed consumers. Each entity's revisions SHALL increase monotonically, and a consumer SHALL be able to discard an update whose revision is not newer than the one it holds. No transaction spanning Kafka and any feature store SHALL be claimed.
+Feature updates SHALL carry scoped entity and view identity, definition hash, run epoch, snapshot identity, anchor, monotonic revision, coverage and provenance. The journal SHALL be written through a checkpointed exactly-once Kafka sink, so a restart neither loses nor repeats committed updates for read-committed consumers. A consumer SHALL be able to discard an update whose revision is not newer than the one it holds. No transaction spanning Kafka and a feature store SHALL be claimed.
 
 #### Scenario: TaskManager restart during live traffic
 
@@ -39,8 +37,7 @@ Feature updates SHALL carry scoped entity/view identity, definition hash, run ep
 - **THEN** read-committed journal consumers see each `(key, revision)` at most once with one snapshot identity, and no entity's revision regresses
 
 ### Requirement: Independent scoped attempt aggregation
-
-The processor SHALL maintain customer and payment-method histories independently using integration-scoped keys. Every unique attempt start SHALL contribute at its client attempt time, independently of risk decisions. Identical event redelivery SHALL be idempotent; conflicting content under one event or attempt identity SHALL be dead-lettered without contributing. Deduplication state SHALL expire by event time after the 24-hour horizon plus one hour. Kafka input SHALL remain continuous even though retained history is bounded.
+The processor SHALL maintain customer and payment-method histories independently with integration-scoped keys. Every unique attempt start SHALL contribute at its client attempt time regardless of risk decision. Identical redelivery SHALL be idempotent, and conflicting content under one event or attempt identity SHALL be dead-lettered without contributing. Deduplication state SHALL expire by event time after the 24-hour horizon plus one hour.
 
 #### Scenario: Redelivered start
 
@@ -67,8 +64,7 @@ An attempt that arrives late but whose attempt time is within 24 hours of the pr
 - **THEN** the too-late count increases and no window changes
 
 ### Requirement: Dead-letter output for per-record data errors
-
-The processor SHALL route per-record data errors to a dead-letter Kafka topic `fraud.feature-rejects.v1.<epoch>` while continuing to process later records. Data errors SHALL be undecodable or unsupported events, invalid attempt context, and conflicting content under one event or attempt identity. Each reject SHALL carry the original record bytes, the event identity as key when decodable and otherwise no key, and headers with the error class, a short sanitized message and the source topic, partition, offset and record timestamp; it SHALL carry no card data or tokens. Rejects SHALL commit through the same checkpoint as source offsets and feature updates, so a reject is neither lost nor re-emitted after recovery. Each reject SHALL increment a per-class `rejected` metric and be logged. Invariant and system errors, including entity state limits, clock or offset regression, partition-layout or bootstrap changes and attempt times after observed availability, SHALL still fail the job. Too-late attempts SHALL keep their `too_late` handling and SHALL NOT be dead-lettered. The dead-letter topic is a real-time triage path; durable raw retention remains with Bronze ingestion.
+The processor SHALL route per-record data errors, meaning undecodable or unsupported events, invalid attempt context and conflicting content under one identity, to `fraud.feature-rejects.v1.<epoch>` and continue. Rejects SHALL commit through the same checkpoint as source offsets and feature updates, so none is lost or re-emitted after recovery. Invariant and system errors SHALL still fail the job, and too-late attempts SHALL keep their `too_late` handling and SHALL NOT be dead-lettered.
 
 #### Scenario: Malformed record between good records
 
