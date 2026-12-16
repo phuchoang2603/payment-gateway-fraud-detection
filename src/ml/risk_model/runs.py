@@ -2,6 +2,8 @@
 
 import json
 import os
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -11,21 +13,54 @@ from risk_model.cluster import MODEL_NAME, SERVICE_ACCOUNT, namespace
 PIPELINE = "payment-risk-training"
 EXPERIMENT = MODEL_NAME
 TOKEN_FILE = "/var/run/secrets/kubeflow/pipelines/token"
+RETRY_DELAYS = (2, 4, 8)
+UNAVAILABLE = (502, 503, 504)
+
+
+def transient(error, method):
+    """Tells whether `error` from a `method` request is worth another attempt.
+
+    A request that was not delivered is safe to repeat whatever its method: a gateway error or a refused
+    connection. Anything that may have reached the server is repeated only for GET, so a reset after the
+    send cannot start a second training run.
+    """
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in UNAVAILABLE
+    cause = error.reason if isinstance(error, urllib.error.URLError) else error
+    if isinstance(cause, ConnectionRefusedError):
+        return True
+    return method == "GET" and isinstance(cause, (OSError, TimeoutError))
 
 
 class Pipelines:
     """A small client for the Kubeflow Pipelines v2 REST API.
 
     `base` is the API server address, `KFP_URL` when omitted. `token_file` holds the projected ServiceAccount
-    token that authenticates each request; it is read per request because the kubelet rotates it.
+    token that authenticates each request; it is read per request because the kubelet rotates it. `sleep`
+    waits between the attempts of a call that failed transiently.
     """
 
-    def __init__(self, base=None, token_file=TOKEN_FILE):
+    def __init__(self, base=None, token_file=TOKEN_FILE, sleep=time.sleep):
         self.base = (base or os.environ["KFP_URL"]).rstrip("/") + "/apis/v2beta1"
         self.token_file = token_file
+        self.sleep = sleep
 
     def call(self, method, path, body=None):
-        """Sends one JSON request and returns the decoded answer, or an empty dict for no body."""
+        """Sends one JSON request and returns the decoded answer, or an empty dict for no body.
+
+        Transient failures are retried after each of `RETRY_DELAYS`; the last error is raised once they run out.
+        """
+        for delay in RETRY_DELAYS:
+            try:
+                return self.send(method, path, body)
+            except (urllib.error.URLError, OSError) as error:
+                if not transient(error, method):
+                    raise
+                self.sleep(delay)
+        return self.send(method, path, body)
+
+    def send(self, method, path, body):
+        """Sends one JSON request once."""
         request = urllib.request.Request(
             self.base + path,
             data=None if body is None else json.dumps(body).encode(),

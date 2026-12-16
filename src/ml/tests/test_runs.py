@@ -2,7 +2,10 @@
 
 import io
 import json
+import urllib.error
 from datetime import timedelta
+
+import pytest
 
 from risk_model import runs
 from risk_model.cluster import SERVICE_ACCOUNT
@@ -167,3 +170,75 @@ def test_the_namespace_in_every_query_follows_the_configuration(monkeypatch):
     assert ("GET", "/experiments?namespace=team&page_size=100") in seen
     assert ("POST", "/experiments") in seen
     assert json.dumps(seen).count("namespace=gateway-ml") == 0
+
+
+def failing(errors, answer=b"{}"):
+    """Returns a urlopen that raises each of `errors` in turn, then answers, and the list of attempts made."""
+    attempts = []
+
+    def urlopen(request, timeout):
+        attempts.append(request.method)
+        if len(attempts) <= len(errors):
+            raise errors[len(attempts) - 1]
+        return Response(answer)
+
+    return urlopen, attempts
+
+
+def http_error(code):
+    """An HTTP error answer with status `code`."""
+    return urllib.error.HTTPError("http://kfp", code, "error", {}, None)
+
+
+def retrying_client(monkeypatch, tmp_path, urlopen):
+    """A client on `urlopen` whose backoff waits are collected instead of slept."""
+    token = tmp_path / "token"
+    token.write_text("t")
+    monkeypatch.setattr(runs.urllib.request, "urlopen", urlopen)
+    waited = []
+    return Pipelines(base="http://kfp", token_file=token, sleep=waited.append), waited
+
+
+def test_a_get_is_retried_with_backoff_after_a_transient_error(monkeypatch, tmp_path):
+    """A 503 and a reset connection during a reboot are retried and the later answer is returned."""
+    urlopen, attempts = failing([http_error(503), ConnectionResetError()], b'{"ok": true}')
+    client, waited = retrying_client(monkeypatch, tmp_path, urlopen)
+    assert client.call("GET", "/runs") == {"ok": True}
+    assert attempts == ["GET"] * 3
+    assert waited == [2, 4]
+
+
+def test_the_last_error_is_raised_once_the_attempts_run_out(monkeypatch, tmp_path):
+    """Four failures in a row exhaust the retries, waiting 2, 4 and 8 seconds between them."""
+    urlopen, attempts = failing([http_error(503)] * 4)
+    client, waited = retrying_client(monkeypatch, tmp_path, urlopen)
+    with pytest.raises(urllib.error.HTTPError):
+        client.call("GET", "/runs")
+    assert len(attempts) == 4
+    assert waited == [2, 4, 8]
+
+
+def test_a_client_error_is_not_retried(monkeypatch, tmp_path):
+    """A 4xx answer is the caller's mistake and fails at once."""
+    urlopen, attempts = failing([http_error(403)])
+    client, waited = retrying_client(monkeypatch, tmp_path, urlopen)
+    with pytest.raises(urllib.error.HTTPError):
+        client.call("GET", "/runs")
+    assert attempts == ["GET"]
+    assert waited == []
+
+
+def test_a_post_is_retried_only_when_the_request_cannot_have_arrived(monkeypatch, tmp_path):
+    """A refused connection or a 503 repeats a POST, while a reset after sending could duplicate the run."""
+    refused = urllib.error.URLError(ConnectionRefusedError())
+    urlopen, attempts = failing([refused, http_error(503)], b'{"run_id": "r"}')
+    client, _ = retrying_client(monkeypatch, tmp_path, urlopen)
+    assert client.call("POST", "/runs", {}) == {"run_id": "r"}
+    assert attempts == ["POST"] * 3
+
+    urlopen, attempts = failing([ConnectionResetError()])
+    client, waited = retrying_client(monkeypatch, tmp_path, urlopen)
+    with pytest.raises(ConnectionResetError):
+        client.call("POST", "/runs", {})
+    assert attempts == ["POST"]
+    assert waited == []

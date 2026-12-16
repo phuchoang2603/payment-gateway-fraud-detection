@@ -15,6 +15,7 @@ import org.apache.flink.table.data.TimestampData;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.iceberg.PartitionSpec;
 import org.apache.iceberg.Schema;
+import org.apache.iceberg.Table;
 import org.apache.iceberg.catalog.Catalog;
 import org.apache.iceberg.catalog.Namespace;
 import org.apache.iceberg.catalog.SupportsNamespaces;
@@ -30,6 +31,10 @@ public final class Journal {
       Map.of("customer", "customer_id", "method", "payment_method_fingerprint");
   public static final Map<String, String> TABLES =
       Map.of("customer", "feat_customer_stream", "method", "feat_payment_method_stream");
+  // NOTE: the backfill prunes earlier runs while the live run appends. Those appends never match
+  // the prune predicate, so snapshot isolation is safe and serializable would reject the prune.
+  static final String DELETE_ISOLATION = "write.delete.isolation-level";
+  static final String SNAPSHOT_ISOLATION = "snapshot";
 
   private Journal() {}
 
@@ -90,16 +95,20 @@ public final class Journal {
       }
     for (String view : TABLES.keySet()) {
       TableIdentifier identifier = TableIdentifier.of(gold, TABLES.get(view));
-      if (catalog.tableExists(identifier)) continue;
-      Schema schema = schema(view);
-      try {
-        catalog.createTable(
-            identifier,
-            schema,
-            PartitionSpec.builderFor(schema).day("event_timestamp").build(),
-            Map.of("write.distribution-mode", "none", "format-version", "2"));
-      } catch (AlreadyExistsException ignored) {
+      if (!catalog.tableExists(identifier)) {
+        Schema schema = schema(view);
+        try {
+          catalog.createTable(
+              identifier,
+              schema,
+              PartitionSpec.builderFor(schema).day("event_timestamp").build(),
+              Map.of("write.distribution-mode", "none", "format-version", "2"));
+        } catch (AlreadyExistsException ignored) {
+        }
       }
+      Table table = catalog.loadTable(identifier);
+      if (!SNAPSHOT_ISOLATION.equals(table.properties().get(DELETE_ISOLATION)))
+        table.updateProperties().set(DELETE_ISOLATION, SNAPSHOT_ISOLATION).commit();
     }
   }
 

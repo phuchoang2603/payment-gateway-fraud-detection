@@ -39,6 +39,8 @@ kind: FlinkDeployment
 metadata:
   name: fraud-streaming
   namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   image: {{ include "data-pipelines.image" (dict "image" .Values.images.streaming "global" $.Values.global) | quote }}
   imagePullPolicy: {{ .Values.images.streaming.pullPolicy }}
@@ -97,6 +99,10 @@ spec:
         - name: flink-main-container
           ports:
             - {name: metrics, containerPort: 9249, protocol: TCP}
+          envFrom:
+            - configMapRef:
+                name: fraud-streaming-run
+                optional: true
           env:
             {{- include "data-pipelines.lakeEnv" $ | nindent 12 }}
             - name: KAFKA_BROKERS
@@ -112,28 +118,17 @@ spec:
   job:
     jarURI: local:///opt/flink/opt/fraud-streaming.jar
     entryClass: dev.fraud.stream.StreamJob
-    {{- with .Values.features.history }}
-    {{- if .start }}
     args:
-      - --history-start
-      - {{ .start | quote }}
-      - --history-snapshot
-      - {{ .snapshot | quote }}
-      - --kafka-start-offsets
-      - {{ .kafkaStartOffsets | quote }}
-      - --run-id
-      - {{ .runId | quote }}
       - --journal-topic
-      - {{ $.Values.features.updateTopic | quote }}
+      - {{ .Values.features.updateTopic | quote }}
       - --reject-topic
-      - {{ $.Values.features.rejectTopic | quote }}
+      - {{ .Values.features.rejectTopic | quote }}
       - --source-topic
-      - {{ $.Values.features.streaming.sourceTopic | quote }}
-    {{- end }}
+      - {{ .Values.features.streaming.sourceTopic | quote }}
     parallelism: 1
     upgradeMode: last-state
-    state: {{ ternary "running" "suspended" (not (empty .start)) }}
-    {{- end }}
+    state: running
+    allowNonRestoredState: true
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy

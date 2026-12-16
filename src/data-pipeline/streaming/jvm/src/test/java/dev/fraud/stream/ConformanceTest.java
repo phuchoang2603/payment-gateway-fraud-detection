@@ -70,7 +70,7 @@ class ConformanceTest {
                     StreamJob.QUIET,
                     Math.floorDiv(historyStart, 1000),
                     StreamJob.STEP));
-    var branches = StreamJob.pipeline(input, historyStart, 1000);
+    var branches = StreamJob.pipeline(input, "test", historyStart, 1000);
     List<Collected> collected =
         branches
             .snapshots()

@@ -105,6 +105,24 @@ spec:
     - port: http
       path: /metrics
 ---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: payment-risk-drift-metrics
+  namespace: {{ .Values.namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: payment-risk-drift
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: [{{ .Values.metricsAgent }}]
+      to:
+        - operation:
+            ports: ["8080"]
+---
 apiVersion: batch/v1
 kind: CronJob
 metadata:

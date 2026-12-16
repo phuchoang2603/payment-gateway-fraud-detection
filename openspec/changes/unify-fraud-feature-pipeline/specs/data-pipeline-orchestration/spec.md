@@ -18,7 +18,7 @@ Materialization SHALL run as an Argo workflow, `feast-materialize`, with an inge
 - **THEN** the workflow fails without retrying the check
 
 ### Requirement: Feature backfill workflow
-An on-demand Argo workflow, `feature-backfill`, SHALL rebuild feature history from a given start day: under the pipeline writer mutex it SHALL pin published Silver and its recorded Kafka position, empty the journal tables, restart the feature job without state on that history and position, wait until the job reads live input, then run `feast-materialize` from the start day. An exit handler SHALL publish the outcome.
+An on-demand Argo workflow, `feature-backfill`, SHALL rebuild feature history from a given start day: under the pipeline writer mutex it SHALL pin published Silver and its recorded Kafka position, write that run to the feature job's run ConfigMap, restart the job on it from empty state, wait until the job reads live input, delete the journal rows of every other run, then run `feast-materialize` from the start day. An exit handler SHALL publish the outcome.
 
 #### Scenario: Rebuild after a definition change
 - **WHEN** `feature-backfill` runs with a start 31 days ago after a new definition is deployed

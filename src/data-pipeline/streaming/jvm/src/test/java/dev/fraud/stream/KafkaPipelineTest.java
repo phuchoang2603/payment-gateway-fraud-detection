@@ -121,6 +121,7 @@ class KafkaPipelineTest {
                       StreamJob.STEP),
                   "events",
                   Types.POJO(Event.class)),
+              "test",
               BASE - 31 * Wire.DAY,
               1000);
       branches

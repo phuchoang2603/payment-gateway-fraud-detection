@@ -140,12 +140,12 @@ flowchart LR
 
 ### How it runs
 
-The `feature-backfill` workflow in the [`data-pipelines` chart](../../infra/charts/data-pipelines) runs in four steps:
+The `feature-backfill` workflow in the [`data-pipelines` chart](../../infra/charts/data-pipelines) runs in five steps:
 
 1. Pins the Silver `payment_events` snapshot under the pipeline mutex and derives the live phase's Kafka offsets from that snapshot's Bronze snapshot summary. When that Silver holds no Kafka-sourced Bronze, the offsets are earliest.
-2. Truncates both journal tables.
-3. Restarts the FlinkDeployment statelessly with the history start, the pinned snapshot, the offsets and a run ID, which the chart takes from `features.history` values.
-4. Waits for the job to reach its live phase, then runs `feast-materialize` from the history start.
+2. Writes the run (ID, history start, snapshot, offsets) to the `fraud-streaming-run` ConfigMap, which the job reads as environment, and deletes the FlinkDeployment so Argo CD recreates it and the job starts the new run from empty state. Argo CD owns the rest of the job spec. The job names every operator after its run ID, so the restart discards the previous run's state. A job without a run fails with "no feature run configured; run feature-backfill".
+3. Waits for the job to reach its live phase, then deletes the journal rows of every other run.
+4. Runs `feast-materialize` from the history start.
 
 The job's `HybridSource` reads Silver first. Its splits are ordered by event time through the watermark column, so watermarks stay tight, and the job then switches to Kafka at the fixed per-partition offsets. Overlap at the switch is absorbed by event-identity deduplication. A small adapter maps each Silver row to the job's internal event, beside the protobuf decoder.
 

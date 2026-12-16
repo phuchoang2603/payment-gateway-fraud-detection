@@ -69,11 +69,11 @@ lint_contracts() {
 lint_chart() {
   local chart="$1" values
   helm lint "$chart"
-  helm template check "$chart" | conftest test --combine --policy policy --namespace mesh -
+  helm template check "$chart" | conftest test --combine --policy policy --all-namespaces -
   for values in "$chart"/values-*.yaml; do
     [[ -f "$values" ]] || continue
     helm lint "$chart" -f "$values"
-    helm template check "$chart" -f "$values" | conftest test --combine --policy policy --namespace mesh -
+    helm template check "$chart" -f "$values" | conftest test --combine --policy policy --all-namespaces -
   done
 }
 

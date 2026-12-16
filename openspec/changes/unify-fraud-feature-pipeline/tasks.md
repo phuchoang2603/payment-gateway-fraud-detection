@@ -45,12 +45,12 @@
 ## 5. Spark, charts and workflows
 
 - [x] 5.1 Delete `batch/gold/windows.py` and the 7d/30d code in `batch/gold/features.py`, keeping `dim_customer` and `label_attempt`. Drop the daily tables from the gold contracts in `contracts/data-products/gold-features`. Add journal compaction to `batch/maintenance.py`.
-- [x] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with the HybridSource history start, snapshot and offsets as values.
+- [x] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with topic arguments only; the job reads its run from the `fraud-streaming-run` ConfigMap.
 - [x] 5.3 Add the `feature-backfill` WorkflowTemplate:
   - pin Silver under the pipeline mutex and derive offsets;
-  - truncate the journal;
-  - restart the FlinkDeployment stateless;
+  - write the run to the `fraud-streaming-run` ConfigMap and delete the FlinkDeployment so Argo CD recreates it on the new run;
   - wait for the live phase;
+  - prune the journal rows of other runs;
   - run `feast-materialize`;
   - publish in the exit handler.
 - [x] 5.4 Update `feast-materialize` and its daily schedule in `templates/feast.yaml` for incremental journal materialization.
