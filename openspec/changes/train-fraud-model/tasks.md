@@ -4,7 +4,7 @@
 - [x] 0.2 Consult the Feast threads and the platform. Recorded in design.md:
   - Feast plan (approved 2026-11-01): request features from the on-demand view `request_features`; `fraud_feast.training.entity_rows`; stream visibility at write time + 1µs, so the entity timestamp is plain `started_at`; local-mode Spark for training and materialization; replay `[2026-07-29, 2026-10-29)`; simulation-truth labels; no gaps.
   - Platform: the Dashboard lists `ml` (`8321dec`); the Spark operator watching `ml` (`ae12236`) is no longer needed.
-- [x] 0.3 The user approved this plan. Verify with `openspec validate train-fraud-model --strict`.
+- [x] 0.3 Validate the change with `openspec validate train-fraud-model --strict`.
 - [x] 0.4 Check current APIs with Context7 or released sources, and record any deviation in design.md:
   - the Trainer 2.3 `TrainJob` overrides with `numNodes: 1`;
   - Feast 0.67 Spark offline store in local mode, and the `fraud_feast.training` API as merged in PR #111;
@@ -102,7 +102,7 @@
 
 ## 6. Local checks and hand-off
 
-- [x] 6.1 Run local non-test checks only: `ruff`, treefmt, `helm lint` and `helm template`, KFP compilation, `openspec validate train-fraud-model --strict`, and `git diff --check`. Commit locally on `feat/train-fraud-model`.
+- [x] 6.1 Run local non-test checks only: `ruff`, treefmt, `helm lint` and `helm template`, KFP compilation, `openspec validate train-fraud-model --strict`, and `git diff --check`.
 - [x] 6.2 Push and open the PR only with the user's agreement. Push with `git push origin HEAD:refs/heads/<branch>`, and confirm with `git ls-remote origin <branch>`. Report every CI check honestly.
 
 ## 7. Dev runs and evidence (run directly on dev, with the user's approval)
