@@ -48,7 +48,7 @@
 - [x] 5.2 Delete `infra/charts/data-pipelines/templates/stream-history.yaml`, the history values and the per-unit RBAC loop in `flink.yaml`. Render the live FlinkDeployment with topic arguments only; the job reads its run from the `fraud-streaming-run` ConfigMap.
 - [x] 5.3 Add the `feature-backfill` WorkflowTemplate:
   - pin Silver under the pipeline mutex and derive offsets;
-  - write the run to the `fraud-streaming-run` ConfigMap and bump `restartNonce`;
+  - write the run to the `fraud-streaming-run` ConfigMap and stamp the run on the FlinkDeployment pod template;
   - wait for the live phase;
   - prune the journal rows of other runs;
   - run `feast-materialize`;

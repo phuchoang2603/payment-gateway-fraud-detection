@@ -124,7 +124,10 @@ spec:
             name: fraud-streaming
             namespace: {{ .Values.namespace }}
           spec:
-            restartNonce: {{ "{{workflow.creationTimestamp.s}}" }}
+            podTemplate:
+              metadata:
+                annotations:
+                  data-pipelines.fraud-detection.dev/run: '{{ "{{workflow.name}}" }}'
         successCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == RUNNING
         failureCondition: status.jobStatus.jobName == fraud-features-{{ "{{workflow.name}}" }},status.jobStatus.state == FAILED
     - name: wait-live
