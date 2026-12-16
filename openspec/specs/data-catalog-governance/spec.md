@@ -6,7 +6,7 @@ Make payment data products discoverable and auditable through a persistent share
 ## Requirements
 
 ### Requirement: Verified shared catalog deployment
-OpenMetadata with persistent PostgreSQL and OpenSearch SHALL be the catalog under platform ownership. Existing services SHALL be reused only after compatibility, state isolation and readiness verification. Native discovery, profiling and SQL quality execution SHALL use the server-version-matched metadata runtime based on the official OpenMetadata ingestion image through existing Argo workflows without requiring Kafka or Airflow. Deployment SHALL include authenticated access, persistence, resource/storage budgets and capacity for concurrent pipeline execution.
+OpenMetadata with persistent PostgreSQL and OpenSearch SHALL be the catalog under platform ownership, reusing existing services only after compatibility, state isolation and readiness verification. Native discovery, profiling and SQL quality execution SHALL use the server-version-matched metadata runtime from the official ingestion image through existing Argo workflows without Kafka or Airflow, with authenticated access, persistence and resource budgets for concurrent pipelines.
 
 #### Scenario: Catalog is not deployed
 
@@ -19,7 +19,7 @@ OpenMetadata with persistent PostgreSQL and OpenSearch SHALL be the catalog unde
 - **THEN** previously published product, table, contract, lineage and validation metadata remains available from persistent state
 
 ### Requirement: Authoritative contract publication
-Git-versioned ODCS contracts SHALL remain authoritative. OpenMetadata SHALL expose native contracts with the complete original ODCS YAML, identities, versions, hashes and artifact references. Native contracts SHALL populate inspectable normalized nested schema, active raw quality-test references, declared owners and supported declared semantics/security/SLA fields, without inventing absent guarantees. Native contract source URLs SHALL use stable canonical repository paths. Contract provenance SHALL retain the full Git revision, immutable artifact URL and content hash separately; execution parameters SHALL retain the publication Git revision. An unrelated deployment revision SHALL NOT change the canonical contract link or require a shared server fork. Original YAML alone SHALL NOT satisfy native mapping. Native schemas and quality-rule metadata SHALL preserve the declared rules without modifying Git contracts or immutable source manifests. Native OpenMetadata quality workflows SHALL execute Git-derived ClickHouse SQL as the sole bronze quality path. Catalog configuration SHALL NOT become an independent rule source or retain a custom GX result projection.
+Git-versioned ODCS contracts SHALL remain authoritative. OpenMetadata SHALL expose native contracts with the complete ODCS YAML, identities, versions, hashes and artifact references, populating nested schema, active quality-test references, owners and declared semantics, security and SLA fields without inventing guarantees. Native quality workflows SHALL execute Git-derived ClickHouse SQL as the sole bronze quality path; catalog configuration SHALL NOT become an independent rule source.
 
 #### Scenario: Inspect a published contract
 
@@ -30,6 +30,10 @@ Git-versioned ODCS contracts SHALL remain authoritative. OpenMetadata SHALL expo
 
 - **WHEN** the selected catalog integration cannot represent a required contract or validation outcome
 - **THEN** publication reports incomplete governance rather than silently omitting it or claiming acceptance
+
+#### Scenario: Contract provenance
+- **WHEN** a contract is published
+- **THEN** its source URL is the stable canonical repository path, its provenance keeps the full Git revision, immutable artifact URL and content hash separately, an unrelated deployment revision changes neither the link nor the server, and Git contracts and source manifests are not modified
 
 ### Requirement: Canonical table identities
 Native ClickHouse discovery, profiling, quality execution and lineage SHALL address the same OpenMetadata table entities. ClickHouse SHALL use the existing Polaris REST catalog and separately configured warehouse access. External-catalog selection and nested schema fidelity SHALL be verified for each native workflow connection; no custom discovery, duplicate Spark/custom registrations or mandatory internal-table copies SHALL substitute for native discovery.
@@ -61,7 +65,7 @@ OpenMetadata SHALL be reachable at its HTTPS Cloudflare Tunnel hostname, authent
 - **THEN** the API rejects the request and does not disclose catalog data
 
 ### Requirement: Clean native catalog artifacts
-Implementation SHALL remove obsolete DP1-owned catalog registrations, contracts, products, pipelines, test definitions, results, lineage and executions from the previous pipeline, including archive assets. Deletion SHALL be limited to explicitly owned DP1 assets and SHALL NOT remove the catalog service, shared backing services, unrelated assets, historical source objects or Kafka topics. Current artifacts SHALL be recreated without migration or imported results. The publication SDK path SHALL own explicit governance metadata; native workflows SHALL own discovery and quality results.
+Implementation SHALL remove the previous pipeline's DP1-owned catalog registrations, contracts, products, pipelines, tests, results, lineage, executions and archive assets, and SHALL NOT remove the catalog service, shared backing services, unrelated assets, historical source objects or Kafka topics. Current artifacts SHALL be recreated without imported results. The publication SDK SHALL own governance metadata and native workflows SHALL own discovery and quality results.
 
 #### Scenario: Replace old DP1 registrations
 
@@ -69,7 +73,7 @@ Implementation SHALL remove obsolete DP1-owned catalog registrations, contracts,
 - **THEN** only the rebuilt pipeline's assets remain for Bronze, and unrelated assets and source objects are intact
 
 ### Requirement: Current pipeline execution metadata
-The catalog SHALL expose pipeline tasks/dependencies, owners, product membership, source links and current execution status. Execution and supported task inputs/outputs SHALL identify actual source assets and canonical outputs; linked immutable receipts SHALL identify selected manifests/batches, counts, run/contract identities and independent snapshots. A new run SHALL NOT display an unrelated old execution as its own. Metadata-only recovery SHALL preserve original native outcomes and execution identity.
+The catalog SHALL expose pipeline tasks and dependencies, owners, product membership, source links and current execution status. Executions SHALL identify actual source assets and canonical outputs, and linked immutable receipts SHALL identify manifests or batches, counts, run and contract identities and snapshots. A new run SHALL NOT display an unrelated old execution as its own, and metadata-only recovery SHALL preserve the original outcomes and execution identity.
 
 #### Scenario: Inspect the current ingestion execution
 
@@ -95,7 +99,7 @@ The catalog SHALL expose the Bronze and Silver tables with their schemas, the na
 - **THEN** they can see its schema, its native test results from the latest run, and its lineage to the Bronze tables
 
 ### Requirement: Bronze and Silver lineage
-The catalog SHALL expose lineage from the historical source and from the `payments.events.v1` and `fraud.labels.v1` topics through the DP1 pipeline to the corresponding Bronze tables, and from the Bronze tables through the DP2 pipeline to the Silver tables. Events and labels SHALL be independent Bronze outputs; the catalog SHALL NOT fabricate an events-to-labels ingestion edge. The run's dataset version, Kafka offsets or Bronze snapshot IDs SHALL be available from the associated pipeline execution.
+The catalog SHALL expose lineage from the historical source and the `payments.events.v1` and `fraud.labels.v1` topics through the DP1 pipeline to the Bronze tables, and from Bronze through the DP2 pipeline to Silver. Events and labels SHALL be independent Bronze outputs, with no fabricated events-to-labels edge. The pipeline execution SHALL expose the run's dataset version, Kafka offsets or Bronze snapshot IDs.
 
 #### Scenario: Trace a Silver label table
 

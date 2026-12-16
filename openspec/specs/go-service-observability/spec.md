@@ -85,8 +85,7 @@ Exported diagnostics SHALL exclude credentials, authentication/signature headers
 - **AND** safe request correlation remains available
 
 ### Requirement: Shared-platform telemetry integration
-
-Workload charts SHALL configure all six Go services to use the shared OTLP metric and trace endpoints, with annotations and environment/revision metadata matching exported service identities. Verification SHALL demonstrate fresh logs, metrics, traces and trace-to-log navigation using the shared VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana services. Applications SHALL install no telemetry store or collector; namespace-local dashboard, scrape and alert definitions SHALL be permitted. Training, Feast/KServe serving and autoscaling deployment changes SHALL remain outside this capability.
+Workload charts SHALL configure all six Go services to use the shared OTLP metric and trace endpoints, with annotations and environment and revision metadata matching exported service identities. Verification SHALL show fresh logs, metrics, traces and trace-to-log navigation on the shared VictoriaMetrics, VictoriaLogs, VictoriaTraces and Grafana. Applications SHALL install no telemetry store or collector; namespace-local dashboards, scrapes and alerts are permitted.
 
 #### Scenario: Deployment acceptance
 

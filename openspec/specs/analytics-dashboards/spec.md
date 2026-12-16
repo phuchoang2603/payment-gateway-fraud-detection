@@ -19,15 +19,7 @@ The repository SHALL define three Grafana dashboards as JSON, Payments overview,
 - **THEN** every panel filters to that merchant and the selected time range
 
 ### Requirement: Platform datasource prerequisites
-This repository SHALL NOT install Grafana plugins, datasources or secrets in the `observability` namespace. The change SHALL list each platform request precisely:
-
-- the ClickHouse datasource plugin and its version;
-- the datasource definition, with its UID, host, port, protocol, user and default database;
-- the Doppler keys and the ExternalSecret;
-- the sidecar namespace coverage;
-- the network path to ClickHouse.
-
-Dashboards and DP3 SHALL deploy and run without these requests met. Only the Grafana evidence SHALL wait for them. Dashboards SHALL NOT be catalogued in OpenMetadata.
+This repository SHALL NOT install Grafana plugins, datasources or secrets in the `observability` namespace. The change SHALL list each platform request precisely: the ClickHouse plugin and version, the datasource definition, the Doppler keys and ExternalSecret, the sidecar namespace coverage and the network path to ClickHouse. Dashboards and DP3 SHALL deploy and run without these met; only the Grafana evidence SHALL wait. Dashboards SHALL NOT be catalogued in OpenMetadata.
 
 #### Scenario: Datasource not yet provisioned
 

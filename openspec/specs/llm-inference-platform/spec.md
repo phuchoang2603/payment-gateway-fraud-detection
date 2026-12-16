@@ -29,12 +29,12 @@ The chat, embedding and decision model servers SHALL share one GPU through a sin
 - **WHEN** every model server is Ready on the dev GPU
 - **THEN** each serves requests concurrently and neither fails with out-of-memory under the benchmark load
 
-### Requirement: Endpoint picking through an InferencePool
-Requests to the model SHALL reach vLLM replicas only through the InferencePool and endpoint picker that the `LLMInferenceService` creates, using the default scheduler profile with queue, KV-cache and prefix-cache scoring. A replica SHALL receive traffic only after vLLM reports healthy.
+### Requirement: Gateway routes straight to each model server
+Requests to each model SHALL reach its vLLM replica through an agentgateway backend that targets the model's workload Service, without an endpoint picker or InferencePool. A replica SHALL receive traffic only after vLLM reports healthy.
 
 #### Scenario: Model still loading
 - **WHEN** the only replica has not finished loading weights
-- **THEN** the pool has no ready endpoint and requests fail fast with an error instead of hanging
+- **THEN** the Service has no ready endpoint and requests fail fast with an error instead of hanging
 
 ### Requirement: Explicit GPU claim and environment placement
 The model servers SHALL obtain their GPU through a chart-owned ResourceClaim requesting exactly one device of DeviceClass `gpu.nvidia.com`, not through extended resources. In prod they SHALL schedule only onto nodes labelled `talos.dev/nodepool: gpu`. The platform provides no cloud GPU pool, so the LLM platform stays disabled in prod until one exists. The application SHALL NOT change the pool definition.
@@ -47,15 +47,19 @@ The model servers SHALL obtain their GPU through a chart-owned ResourceClaim req
 - **WHEN** another workload holds the environment's only GPU
 - **THEN** the model server pod stays pending without disturbing the claim holder
 
-### Requirement: Model weights in the local model cache
-Each model SHALL be named by its pinned Hugging Face revision and kept on the GPU nodes' local disk by a KServe local model cache in the app's namespace, on the platform's GPU node group. Model servers SHALL load the cached files with InstantTensor and SHALL NOT download weights at start once the cache holds them.
+### Requirement: Model weights staged once on a node-local volume
+Each model SHALL be named by its pinned Hugging Face revision and staged onto a node-local volume on the GPU node by a bounded Job with a per-attempt timeout, retries and a deadline. Model servers SHALL load the staged files from that volume and SHALL NOT download weights at start.
 
 #### Scenario: Pod restart
 - **WHEN** the model server pod is deleted
-- **THEN** its replacement loads the same pinned weights from the node's cache without a new download
+- **THEN** its replacement loads the same pinned weights from the volume without a new download
+
+#### Scenario: Stalled download
+- **WHEN** a staging attempt stalls
+- **THEN** it is stopped at its timeout and retried until the Job's deadline, and no model server waits on it indefinitely
 
 ### Requirement: One chat replica serves all agents
-A single chat model replica SHALL serve every agent's calls concurrently through continuous batching, in dev and prod. Its measured concurrency capacity SHALL set the gateway's rate limits. Adding capacity SHALL be done by adding replicas on additional GPUs behind the same InferencePool, without changing agents or their model config.
+A single chat model replica SHALL serve every agent's calls concurrently through continuous batching, in dev and prod. Its measured concurrency capacity SHALL set the gateway's rate limits. Adding capacity SHALL be done by adding replicas on additional GPUs behind the same Service, without changing agents or their model config.
 
 #### Scenario: Several agents at once
 - **WHEN** several agents send chat requests at the same time within the measured capacity
@@ -69,7 +73,7 @@ Each model server SHALL run one replica in dev and zero in prod until the prod d
 - **THEN** no model-server pod, GPU claim or GPU node request exists
 
 ### Requirement: Model-server telemetry
-vLLM, endpoint-picker and gateway metrics (requests, prompt and generation tokens, TTFT, inter-token latency, queue length, KV-cache use, prefix-cache hits, preemptions, speculative acceptance) SHALL be scraped by the platform's metrics agent through application-owned scrape configuration, without an application-owned collector, store, dashboard or alert. The model servers SHALL admit the metrics agent by its mesh identity rather than opening their inference port.
+vLLM and gateway metrics (requests, prompt and generation tokens, TTFT, inter-token latency, queue length, KV-cache use, prefix-cache hits, preemptions, speculative acceptance) SHALL be scraped by the platform's metrics agent through application-owned scrape configuration, without an application-owned collector, store, dashboard or alert. The model servers SHALL admit the metrics agent by its mesh identity rather than opening their inference port.
 
 #### Scenario: Metrics after a request
 - **WHEN** a completion has been served

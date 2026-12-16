@@ -5,12 +5,7 @@ Serve the registered fraud model with NVIDIA Triton on the GPU, deployed and rol
 ## ADDED Requirements
 
 ### Requirement: Inference service contract
-A registered model version SHALL be served by Triton's FIL backend, through one KServe InferenceService in the platform's ML workspace, loading the model by its Model Registry reference. The version's model directory SHALL hold a Triton repository entry whose version directory is the version's number and whose config names the ordered feature list and the registry version.
-
-- **Request:** the Open Inference Protocol v2, one FP32 row in the packaged feature order, sent as binary tensor data so a missing value can be NaN.
-- **Missing values:** a NaN feature SHALL be treated as missing by the model.
-- **Response:** the probability of each class, and the version number of the model that produced it.
-- **Consistency:** the same row SHALL get the same score on every call, and a score SHALL match CPU XGBoost on the same booster within 1e-5.
+A registered model version SHALL be served by Triton's FIL backend through one KServe InferenceService in `gateway-ml`, loading the model by its Model Registry reference. Its Triton repository entry SHALL be numbered by the version and its config SHALL name the ordered feature list and the registry version. A request SHALL be one FP32 row in that order over the Open Inference Protocol v2 as binary tensor data, and the response SHALL carry each class's probability and the producing version.
 
 #### Scenario: Missing features
 
@@ -21,6 +16,10 @@ A registered model version SHALL be served by Triton's FIL backend, through one 
 
 - **WHEN** the same row is sent twice
 - **THEN** the scores are identical
+
+#### Scenario: Score consistency
+- **WHEN** the same row is sent twice or the same booster scores it on CPU
+- **THEN** the scores are identical across calls and match CPU XGBoost within 1e-5
 
 ### Requirement: Scoring runs on the GPU
 The served model, the gate's scoring and the notebook's scoring SHALL run on the GPU. Triton's instance group SHALL be `KIND_GPU`. Training, serving and scoring jobs SHALL share the cluster's GPU through one resource claim, so serving does not block training.
@@ -67,7 +66,7 @@ The predictor SHALL scale between a minimum and a maximum number of replicas wit
 - **THEN** the service keeps the KEDA autoscaler class and its scaling settings
 
 ### Requirement: Challenger version and gated traffic split
-A registered version that passed its gate MAY be served as a challenger next to the champion, as its own InferenceService on the same runtime and the shared GPU claim, scaled independently, and a version that did not pass SHALL be refused. A Gateway API route on a mesh waypoint SHALL split the champion's Service between the two services by weights that only the promotion pipeline changes, never above a configured cap before promotion. The pipeline SHALL check each step with an analysis of the challenger's failure rate, latency and decline rate against the champion's over a minimum sample, and a failed analysis SHALL return the weights to zero and remove the challenger. A promotion SHALL make the challenger's version the champion in the registry and the service, archive the previous champion and remove the challenger, after the challenger's registration gate has compared it with the champion, and the deploy of any earlier version SHALL still be available for rollback.
+A registered version that passed its gate MAY be served as a challenger next to the champion as its own InferenceService on the same GPU claim; one that did not pass SHALL be refused. A waypoint Gateway API route SHALL split the champion's Service by weights that only the promotion pipeline changes, capped before promotion. Each step SHALL pass analysis of the challenger's failure, latency and decline rates against the champion's, or the weights return to zero and the challenger is removed.
 
 #### Scenario: Challenger deployed
 - **WHEN** a training run started for an experiment passes its gate

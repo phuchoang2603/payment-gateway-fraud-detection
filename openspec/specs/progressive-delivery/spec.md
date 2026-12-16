@@ -22,8 +22,7 @@ The deployment SHALL support weighted stable/candidate traffic for the existing 
 - **THEN** the release does not advance and ready stable capacity remains available
 
 ### Requirement: Measured promotion and traffic rollback
-
-Promotion SHALL require fresh candidate-specific request count, error rate and latency measurements meeting explicit minimum traffic and configured thresholds over a defined observation window. Analysis SHALL exclude health probes and distinguish transport failures from valid business declines. Missing, stale, non-finite or erroneous measurements SHALL NOT permit promotion. Failed analysis SHALL restore public traffic to stable; insufficient traffic SHALL hold advancement and terminate analysis within a configured deadline without removing stable capacity.
+Promotion SHALL require fresh candidate-specific request count, error rate and latency meeting minimum traffic and configured thresholds over a defined window, excluding health probes and distinguishing transport failures from business declines. Missing, stale, non-finite or erroneous measurements SHALL NOT permit promotion. Failed analysis SHALL restore public traffic to stable, and insufficient traffic SHALL hold advancement and end analysis within a deadline without removing stable capacity.
 
 #### Scenario: Healthy candidate
 

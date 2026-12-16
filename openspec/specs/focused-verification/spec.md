@@ -19,8 +19,7 @@ Tests SHALL protect fraud decision rules, their thresholds and required decision
 - **THEN** a test shows it is rejected instead of evaluated with an implicit default
 
 ### Requirement: Minimal CI
-
-CI SHALL run independent Python, Go and Helm checks on PRs and main pushes. Go lint and tests SHALL use a module matrix in the Go workflow; Python lint/format and behavior tests SHALL use the Python workflow. Helm checks SHALL lint and render every tracked chart and its `values-*.yaml` overrides. Image builds SHALL reuse one image workflow through a service matrix, publishing same-repository PR images and main images under separate tag namespaces. Custom numerical coverage/mutation gates and screenshot generation SHALL NOT be required.
+CI SHALL run independent Python, Go and Helm checks on PRs and main pushes: Go lint and tests by module matrix, Python lint, format and tests, and Helm lint and render of every chart with its `values-*.yaml`. Image builds SHALL reuse one workflow through a service matrix, with PR and main images under separate tag namespaces. Custom coverage or mutation gates and screenshot generation SHALL NOT be required.
 
 #### Scenario: Review a pull request
 
@@ -70,7 +69,7 @@ CI SHALL reuse coverage and add only distinct wire, identity and retry checks: p
 - **THEN** their business columns have the same types as the same records ingested from generated historical Parquet
 
 ### Requirement: Native ClickHouse integration evidence
-Implementation SHALL verify direct S3-compatible SigV4 access, external-catalog discovery, nested schemas, snapshot-specific SQL and native OpenMetadata passing/failing quality results with the selected versions. This SHALL be implementation acceptance rather than a per-batch disposable compatibility stage. Previous GX/native acceptance SHALL NOT establish acceptance of the rewritten integration or survive as an active compatibility path. SQL execution failure or unsupported discovery SHALL be reported without a hidden legacy fallback.
+Implementation SHALL verify direct S3-compatible SigV4 access, external-catalog discovery, nested schemas, snapshot-specific SQL and native OpenMetadata passing and failing quality results with the selected versions, as implementation acceptance, not a per-batch stage. Earlier GX or native acceptance SHALL NOT count for the rewritten integration, and SQL failure or unsupported discovery SHALL be reported without a legacy fallback.
 
 #### Scenario: Native external-catalog discovery is incomplete
 
@@ -78,8 +77,7 @@ Implementation SHALL verify direct S3-compatible SigV4 access, external-catalog 
 - **THEN** integration readiness remains unverified and DP1 does not claim completed native acceptance
 
 ### Requirement: Late and duplicate injection verification
-
-Verification SHALL reuse focused scenarios for seeded late and redelivery selection, zero-rate pass-through, store-and-forward click-time preservation and byte-identical same-partition redelivery that skips its own copies. The broker-backed redelivery test SHALL start its own disposable Kafka through Testcontainers in default Python CI, without externally supplied broker configuration. It SHALL NOT add redundant logging-shape or render-only tests. Evidence SHALL distinguish deliberately injected duplicates from possible restart replay and SHALL NOT claim exactly-once recovery.
+Verification SHALL reuse focused scenarios for seeded late and redelivery selection, zero-rate pass-through, store-and-forward click-time preservation and same-partition redelivery. The broker-backed redelivery test SHALL start its own Kafka through Testcontainers in default Python CI. It SHALL NOT add logging-shape or render-only tests. Evidence SHALL distinguish injected duplicates from restart replay and SHALL NOT claim exactly-once recovery.
 
 #### Scenario: Selected event is redelivered
 
@@ -101,7 +99,7 @@ Simulator tests SHALL protect reproducibility for a small fixed configuration ac
 - **THEN** its records and manifest equal those of an uninterrupted run
 
 ### Requirement: Bronze and Silver behavioral verification
-Bounded CI fixtures SHALL protect the distinct behavioral risks: historical listing, per-file row checks and idempotent rerun, Kafka offset continuity, empty runs, Kafka and historical decoding parity, and atomic offset commits, lossless casting, Silver identical-duplicate collapse and conflict failure, attempt outcomes and lifecycle validity, every label linkage class and availability violation, rerun equality, and contract-to-native-test preparation. Broker-backed checks SHALL stay opt-in like existing broker tests. No configuration-only suites, per-option matrices, new CI jobs or duplicate layer assertions SHALL be added. Tests and image builds SHALL run only in CI; local checks SHALL be limited to lint, format, schema and OpenSpec validation and diff review. Ordinary CI SHALL NOT require live credentials.
+Bounded CI fixtures SHALL protect the distinct behavioral risks of Bronze and Silver: historical listing and idempotent rerun, Kafka offset continuity and atomic commits, decoding parity, duplicate collapse and conflict failure, attempt lifecycle, label linkage classes and rerun equality. Broker-backed checks SHALL stay opt-in. No configuration-only suites, per-option matrices, new CI jobs or duplicate layer assertions SHALL be added, and ordinary CI SHALL NOT require live credentials.
 
 #### Scenario: Verify changes without infrastructure access
 
@@ -112,3 +110,7 @@ Bounded CI fixtures SHALL protect the distinct behavioral risks: historical list
 
 - **WHEN** Silver curation runs on fixtures with linked, pending and violating labels
 - **THEN** each label receives its expected class and a violation fails the Silver checks
+
+#### Scenario: Where checks run
+- **WHEN** a change is verified
+- **THEN** tests and image builds run only in CI and local checks are limited to lint, format, schema and OpenSpec validation and diff review

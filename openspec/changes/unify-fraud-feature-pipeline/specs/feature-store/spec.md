@@ -73,6 +73,38 @@ One versioned feature service, `payment_risk_v2`, SHALL name exactly the model i
 - **WHEN** a later model uses an additional feature
 - **THEN** `payment_risk_v3` is added, and `payment_risk_v2` keeps its feature list
 
+### Requirement: Persistent feature registry
+The feature store SHALL have one Feast project, with a registry that persists in object storage across restarts. A deploy-time apply step SHALL write the registry from the repository definitions and remove registered objects they no longer define. The online writer and the feature server SHALL only read the registry. Materialization SHALL record its intervals in the same registry.
+
+#### Scenario: Server restart after materialization
+
+- **WHEN** the feature server restarts after a materialization run
+- **THEN** it serves the same feature services, and the next materialization starts from the previous end
+
+### Requirement: Online feature serving
+A feature server SHALL serve `get-online-features` for the feature services, in-cluster, to Go Fraud. One request carrying the integration, customer and payment-method keys and request-context fields SHALL return every view of the service, with each view's event timestamp.
+
+#### Scenario: One lookup for all views
+
+- **WHEN** Go Fraud requests `payment_risk_v2` for one (integration, customer, payment method)
+- **THEN** one response carries the customer and payment-method stream values, the request features and their event timestamps
+
+### Requirement: Shared request feature transformation
+The project SHALL define `request_context` as a RequestSource and a pure Python on-demand `request_features` view that outputs `amount_minor`, both account ages, `ip_shipping_country_mismatch`, `item_count`, `has_device`, `customer_amount_to_30d_avg`, `payment_method_amount_to_30d_avg` and `scored_hour_utc`. `payment_risk_v2` SHALL include this view. Go SHALL send raw request values and SHALL NOT compute model request features; rules SHALL keep their own logic.
+
+#### Scenario: Same request online and offline
+
+- **WHEN** identical request values are passed through historical retrieval and the feature server
+- **THEN** request_features outputs are identical, including nullable mismatch and boolean false
+
+#### Scenario: Request feature derivation
+- **WHEN** the view is evaluated
+- **THEN** each ratio is the request amount over the entity stream view's `amount_sum_minor_30d` per `attempt_count_30d`, null when either is null or zero, and Go also nulls it when that view is unavailable
+
+#### Scenario: Ages and flags
+- **WHEN** account creation or country is absent
+- **THEN** the age is null, mismatch is null when either country is absent, the hour is the UTC hour of `scored_at`, and `has_device` reflects fingerprint presence
+
 ## REMOVED Requirements
 
 ### Requirement: Materialization with overlap and an online check
