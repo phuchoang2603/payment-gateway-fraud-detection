@@ -1,1 +1,45 @@
-{}
+{
+  "global": {
+    "targetRevision": "c3f8928596e04b209a053fcced1a2f3555b6c020",
+    "imageTags": {
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/edge": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/payments": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/notifier": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/vault-simulator": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/processor-simulator": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/connect-debezium": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/live-simulator": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-metadata": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-spark": "pr-155-2bf9cd5438a131c87d421c5c850ae8555c2da0b2",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/feast": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/streaming": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/rag-pipeline": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/rag-serving": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/agent-runtime": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/ml": "pr-155-2bf9cd5438a131c87d421c5c850ae8555c2da0b2",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/drift": "pr-155-2bf9cd5438a131c87d421c5c850ae8555c2da0b2",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/risk-serving": "pr-156-c3f8928596e04b209a053fcced1a2f3555b6c020"
+    },
+    "imageDigests": {
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection": "sha256:5e518332cbd54fdec0af8f0e59c68e45a9047911abaa8e802365a29f6473b034",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/edge": "sha256:6b96086171e084fc2042bd11f67c0838055a871830ded6f2d3e49b7151cd832a",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/payments": "sha256:e9131a3eb21bdbad2bc64b17ed4d5150d7ece10ca0c438e46e1f6cce8e6da2cc",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/notifier": "sha256:7a91c5734a5e5271e1e1030e210466f56b2a02167a5fddcc2ad867dfae6cd154",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/vault-simulator": "sha256:23359c6913cb8e1672df758a96c6f9944b9486932cb4f5063555e216f12f702e",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/processor-simulator": "sha256:9ee653bed0c8c56ef0d7df8154788dabd36be5e0184c48f38a9213f65073fc88",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/connect-debezium": "sha256:a320a804b800aa6c77574de5b69dda65573f5d205b18cb6a3ef6912b75fd4e9f",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/live-simulator": "sha256:5f35980d45a8679565cc604bfb12a79d65f105d9616f663912e986493ec1423d",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-metadata": "sha256:84cbfbca60a1d9e832e7f7efe52b676088a7e36457677bc679212ffe0a238de5",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/data-platform-spark": "sha256:c7a46f1f8467dd4264e1853d3acb7f7c3d76b71c3bcb3e8cc91d60aec1680d90",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/feast": "sha256:acb801562ca773f96368c03d44ea8e40974cfcb9392770237d2a247f4c395817",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/streaming": "sha256:6249cb4f4a9317e8c01924b91f9d863c6695051ed91cd93cd370e5ba57e3ceda",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/rag-pipeline": "sha256:650770731e1765a35d9fd3d23cffaa3ec3b847f94f957a00348c7377ce74abfd",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/rag-serving": "sha256:8abaaef7fdfd84e6ff7823f74e2458ce733b10002f16c0680f39585d6521ae5b",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/agent-runtime": "sha256:ca75a1d0b0b4e2d0f911c659ae395049c503e1d9fe688ef0f502ce151bc4f098",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/ml": "sha256:476850ec438313c8768dda991bae853d774f36c443dd27aba030edfe5858ae59",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/drift": "sha256:b27689fce4dee8f53a48a43d5f3962443a777424adabf80fb9f6099a1b2c2017",
+      "ghcr.io/phuchoang2603/payment-gateway-fraud-detection/risk-serving": "sha256:54fc7e2c82dd5ff0f76f50f961249f377b699937304c49b5b629d1f82e0b03c6"
+    }
+  }
+}
