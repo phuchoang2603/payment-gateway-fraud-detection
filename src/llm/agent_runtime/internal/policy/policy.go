@@ -180,11 +180,11 @@ func (p *Policy) BeforeModel(ctx agent.Context, req *model.LLMRequest) (*model.L
 			if !profile.offers(declaration.Name) {
 				continue
 			}
-			offered, err := hideBound(declaration, profile.Bind[declaration.Name])
+			visible, err := hideBound(declaration, profile.Bind[declaration.Name])
 			if err != nil {
 				return nil, err
 			}
-			declarations = append(declarations, offered)
+			declarations = append(declarations, visible)
 		}
 		if len(declarations) == 0 {
 			continue
