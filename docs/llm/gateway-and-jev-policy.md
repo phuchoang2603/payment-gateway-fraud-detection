@@ -9,7 +9,7 @@ One agentgateway `Gateway` in `llm` is the only entry to the agents (A2A), the m
 
 | Path | Backend | Used by |
 |---|---|---|
-| `/a2a/<agent>` | kagent's A2A endpoint for an entry agent (today `coordinator`), `/agents/gateway-llm/<agent>` on the kagent controller | analysts' clients, the benchmark |
+| `/a2a/<agent>` | kagent's A2A endpoint for an entry agent (`analyst-assistant`, `merchant-assistant`, `decline-reviewer`), `/agents/gateway-llm/<agent>` on the kagent controller | analysts' clients, the benchmark |
 | `/v1/chat/completions`, `/v1/embeddings` | `qwen35-4b` InferencePool (through the endpoint picker), `qwen3-embedding` | agents, the RAG pipeline, `rag-api`, the benchmark |
 | `/v1/systemone` | `d3-edge`, the Jev decision model (agentgateway's `SystemOne` format), on its own route without the prompt guard | clients with a key, and the LLM route's request screen |
 | `/mcp/<server>` | MCP server `<server>` (`knowledge` → `rag-api` `/mcp`, `risk` → `risk-serving` `/mcp`) | agents, kagent's tool discovery |

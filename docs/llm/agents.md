@@ -2,7 +2,7 @@
 
 Fraud analysts ask an agent about decline codes, risk decisions and payment behaviour; it answers from the knowledge base and cites the passages it used. Agents are read-only: they cannot change risk decisions, retry payments, issue refunds or promote models, and they never sit in the payment decision path.
 
-**Status:** built and running on dev: the `coordinator` entry agent with the `evidence-agent` and `risk-agent` sub-agents, the A2A route and request screening. The dev captures below do not establish production readiness.
+**Status:** the analyst and merchant entry agents and the decline reviewer are defined in the chart; the `coordinator` they replace ran on dev with the `evidence-agent` and `risk-agent` sub-agents, the A2A route and request screening. The dev captures below, which name the coordinator, are historical and do not establish production readiness.
 
 - Chart: [`infra/charts/gateway-llm`](../../infra/charts/gateway-llm): [`agents.yaml`](../../infra/charts/gateway-llm/templates/agents.yaml) (model config, MCP servers, templates, the entry agent, worker pool and its autoscaler), [`a2a.yaml`](../../infra/charts/gateway-llm/templates/a2a.yaml) (the A2A route), [`catalog.yaml`](../../infra/charts/gateway-llm/templates/catalog.yaml) and [`files/catalog.py`](../../infra/charts/gateway-llm/files/catalog.py) (registry, prompt seeds), prompt seeds in [`files/prompts/`](../../infra/charts/gateway-llm/files/prompts).
 - Runtime: kagent 1.0.1 with Agent Substrate 1.0.1, installed by the platform; the agent runtime image is [`src/llm/agent_runtime`](../../src/llm/agent_runtime).
@@ -13,20 +13,21 @@ Fraud analysts ask an agent about decline codes, risk decisions and payment beha
 |---|---|
 | kagent | Defining agents: model config, templates, tools, sub-agents, UI chat, the public A2A endpoint |
 | Agent Substrate | Running them: one gVisor actor per conversation, suspended to a snapshot when idle and resumed on any worker; the egress gateway that injects credentials |
-| Agent runtime (ours) | kagent's Go ADK runtime plus a Langfuse plugin: each model call's system prompt and A/B variant from Langfuse, linked to the trace |
+| Agent runtime (ours) | kagent's Go ADK runtime plus a Langfuse plugin (each model call's system prompt and A/B variant from Langfuse, linked to the trace) and a policy plugin (tool allow-list, bound arguments, identifier provenance, call limits, review contracts) |
 | agentgateway | Every A2A, model and tool call: per-client keys, request/token limits, action/jailbreak screening and PII masking |
 | `rag-api` | `search_knowledge` and `get_knowledge_chunk`, discovered through MCP `tools/list` |
 | `risk-serving` | `get_risk_features` and `score_payment_risk`, reading Feast and calling Triton |
+| `payments` | `get_payment_status` and `get_attempt_risk_inputs` for analysts; a merchant endpoint with `get_payment_status` for the one configured integration |
 | [Langfuse](langfuse.md) | Prompt management and agent traces |
 | agentregistry | The catalog of agents and MCP servers |
 
 ```mermaid
 flowchart LR
   client[Analyst, UI or API client] -->|A2A, client key| gw[agentgateway]
-  gw -->|/a2a/coordinator, signed token| ctrl[kagent controller]
+  gw -->|/a2a/analyst-assistant, signed token| ctrl[kagent controller]
   ctrl --> actor
   subgraph actor[Substrate actor: one conversation]
-    coord[coordinator] -->|transfer| ev[evidence_agent]
+    coord[analyst-assistant] -->|transfer| ev[evidence_agent]
     coord -->|transfer| risk[risk_agent]
   end
   actor -->|/v1, injected key| gw
@@ -51,11 +52,16 @@ One kagent `ModelConfig`, `default-model-config`, used by every agent: provider 
 
 | Agent | Deployed as | Tools | Role |
 |---|---|---|---|
-| `coordinator` 0.2.0 | kagent `Agent` behind `/a2a/coordinator` | sub-agents `evidence_agent`, `risk_agent` | Entry agent: hands each question to the specialist that owns it |
-| `evidence-agent` 0.3.0 | `AgentTemplate`, compiled into the coordinator | `knowledge` MCP server | Explains declines, policy and payment behaviour from the knowledge base, citing chunk ids |
-| `risk-agent` 0.3.0 | `AgentTemplate`, compiled into the coordinator | `risk` and `knowledge` MCP servers | Reads online features, re-scores supplied payment inputs with the served fraud model and cites the policy behind a decision; drivers are not attributions |
+| `analyst-assistant` 0.1.0 | kagent `Agent` behind `/a2a/analyst-assistant` | sub-agents `evidence_agent`, `risk_agent` | Entry agent for analysts: hands each question to the specialist that owns it |
+| `merchant-assistant` 0.1.0 | kagent `Agent` behind `/a2a/merchant-assistant` | sub-agent `merchant_evidence_agent`, `payments-merchant` MCP server, remote skill `review_decline` | Entry agent for merchants: reads payment status and asks the decline reviewer for a merchant-safe verdict |
+| `decline-reviewer` 0.1.0 | kagent `Agent` behind `/a2a/decline-reviewer` | `payments`, `risk` and `knowledge` MCP servers | Re-reads a declined payment and returns only `payment_id`, `reason_code`, `merchant_wording`, `review_outcome` and `retry_advice` |
+| `evidence-agent` 0.3.0 | `AgentTemplate`, compiled into the analyst assistant | `knowledge` MCP server | Explains declines, policy and payment behaviour from the knowledge base, citing chunk ids |
+| `merchant-evidence-agent` 0.1.0 | `AgentTemplate`, compiled into the merchant assistant | `knowledge-merchant` MCP server | The same from merchant and shared passages only |
+| `risk-agent` 0.4.0 | `AgentTemplate`, compiled into the analyst assistant | `payments`, `risk` and `knowledge` MCP servers | Reads recorded attempt inputs and online features, re-scores them with the served fraud model and cites the policy behind a decision; drivers are not attributions |
 
-The specialists are kagent Shared sub-agents: `subAgent` bindings compile their templates into the coordinator's runtime, and the coordinator transfers the conversation to one of them, which answers the analyst. A conversation is one actor and one trace, with no second network hop. Callers reach agents only through the gateway's `/a2a/coordinator` route.
+The specialists are kagent Shared sub-agents: `subAgent` bindings compile their templates into the entry agent's runtime, and the entry agent transfers the conversation to one of them, which answers the user. A conversation is one actor and one trace, with no second network hop. Callers reach agents only through the gateway's `/a2a/<agent>` routes.
+
+Each entry agent's runtime enforces a policy rendered from its chart values (`AGENT_POLICY`): the tools, transfers and remote skills it may use, arguments fixed by deployment (the reviewer's `integration_id` is `merchant.integrationId`, hidden from the model), identifiers that must come from the conversation, call limits per run, and, for the reviewer, an input and an output contract that publish only the validated review. The merchant never sees a score: the payments and knowledge tools it reaches are fixed to its integration and audience by their endpoints (`/merchant/mcp`), not by an argument or header.
 
 ### Evidence agent
 
@@ -139,7 +145,7 @@ Agents run on Agent Substrate in the tenant namespace `gateway-agents` (Pod Secu
 
 ## Registry
 
-The release catalog job publishes the MCP servers and every agent from the chart values to agentregistry. The coordinator's entry names its sub-agents and lists the MCP servers they use; the sub-agents are published too, marked as running inside the coordinator. Prompts are in Langfuse and tools come from the servers.
+The release catalog job publishes the MCP servers and every agent from the chart values to agentregistry. Each entry agent's entry names its sub-agents and lists the MCP servers they use; the sub-agents are published too, marked as running inside their entry agent. Prompts are in Langfuse and tools come from the servers.
 
 The two MCP servers, risk scoring and the knowledge base, both at 0.1.0:
 
