@@ -3,7 +3,7 @@ module github.com/phuchoang2603/payment-gateway-fraud-detection/fraud
 go 1.27.3
 
 require (
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/phuchoang2603/payment-gateway-fraud-detection/shared v0.0.0
 	github.com/pressly/goose/v3 v3.30.2
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0
